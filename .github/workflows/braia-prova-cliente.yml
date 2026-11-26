@@ -97,3 +97,34 @@ jobs:
           path: ${{ runner.temp }}/prova/telas
           if-no-files-found: warn
           retention-days: 14
+
+  reinicio:
+    # Partida do servico depois de reiniciar o host, num host DESCARTAVEL (conteiner com systemd como
+    # processo 1, criado e destruido pelo roteiro testes/provar-reinicio.sh). Nenhum host de verdade
+    # e reiniciado; nao e reinicio de hardware nem de kernel.
+    name: Linux x64 - servico depois de reiniciar o host (descartavel)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write        # so para ler uma release em rascunho; nada e escrito
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Provar a partida depois do reinicio (motor real)
+        shell: bash
+        env:
+          RASCUNHO: ${{ github.event_name == 'push' || inputs.rascunho }}
+          GH_TOKEN: ${{ (github.event_name == 'push' || inputs.rascunho) && github.token || '' }}
+        run: |
+          args=(--repositorio "$GITHUB_REPOSITORY" --pasta "$RUNNER_TEMP/reinicio")
+          if [ "$RASCUNHO" = true ]; then args+=(--privado); else unset GH_TOKEN; fi
+          bash testes/provar-reinicio.sh "${args[@]}"
+      - name: Guardar as telas
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prova-reinicio-linux-x64
+          path: ${{ runner.temp }}/reinicio/telas
+          if-no-files-found: warn
+          retention-days: 14
