@@ -2,7 +2,7 @@
 
 ## 0.3.2 — 26/11/2026 (canal de testes)
 
-Correções de dois defeitos que a auditoria da 0.3.1 encontrou. Nada muda para quem instala e usa;
+Correções de três defeitos que a auditoria da 0.3.1 encontrou. Nada muda para quem instala e usa;
 muda o que acontece ao parar e ao desinstalar.
 
 - **`braia parar` durante a partida.** Um pedido de parada feito enquanto a Braia ainda estava
@@ -17,6 +17,10 @@ muda o que acontece ao parar e ao desinstalar.
   mensagem "dados removidos". A remoção agora tira o atributo e apaga; se ainda assim sobrar algo
   (arquivo aberto por outro programa), o comando lista as pastas e termina com código 1 em vez de
   dizer que removeu. Vale também para a desinstalação do modo VPS.
+- **Pasta de descarte que ficava no disco (Windows).** Ao desinstalar, o executável em uso vai para
+  uma pasta `braia-testes.removendo-*`, apagada logo depois. A única tentativa acontecia 3 s depois,
+  e com o motor real a desinstalação demora mais que isso: a pasta (9 MB) ficava para sempre. A
+  remoção agora é repetida a cada 3 s, por até 3 minutos.
 - Bancadas: o motor simulado deixa arquivos somente leitura como o real; testes de unidade para os
   dois defeitos; a prova com o motor real guarda a tela do `braia parar` e lista o que sobrar.
 

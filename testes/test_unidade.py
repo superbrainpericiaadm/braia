@@ -265,5 +265,39 @@ class Parar(unittest.TestCase):
             self.assertFalse(amb.parar_arq.exists())
 
 
+@unittest.skipUnless(os.name == "nt", "a pasta de descarte so existe no Windows")
+class Descarte(unittest.TestCase):
+    """Defeito de 26/11/2026: com o motor real a desinstalacao demora mais do que a unica tentativa
+    de apagar a pasta de descarte, e ela (com o executavel, 9 MB) ficava no disco para sempre."""
+
+    def test_pasta_de_descarte_some_mesmo_com_o_executavel_ainda_em_uso(self):
+        import shutil
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp) / "bin"
+            pasta.mkdir()
+            em_uso = pasta / "em-uso.exe"
+            shutil.copy2(Path(os.environ["SystemRoot"]) / "System32" / "ping.exe", em_uso)
+            # um programa da pasta continua rodando por uns 9 s, como o executavel que esta desinstalando
+            proc = subprocess.Popen([str(em_uso), "-n", "10", "127.0.0.1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                time.sleep(0.5)
+                servico.remover_pasta_em_uso(pasta, Path(tmp))
+                descartes = list(Path(tmp).glob(f"{nucleo.MARCA}.removendo-*"))
+                self.assertEqual(len(descartes), 1)
+                self.assertFalse(pasta.exists())
+                time.sleep(6)       # a primeira tentativa ja passou e o programa ainda roda
+                self.assertTrue(descartes[0].exists(), "o ensaio precisa do executavel ainda em uso na primeira tentativa")
+                fim = time.monotonic() + 45
+                while time.monotonic() < fim and descartes[0].exists():
+                    time.sleep(0.5)
+                self.assertFalse(descartes[0].exists(), "a pasta de descarte ficou no disco")
+            finally:
+                proc.kill()
+                proc.wait()
+                time.sleep(4.5)     # deixa a limpeza atrasada terminar antes de a pasta temporaria sair
+
+
 if __name__ == "__main__":
     unittest.main()

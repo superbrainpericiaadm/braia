@@ -121,7 +121,11 @@ def remover_pasta_em_uso(pasta: Path, descarte_em: Path) -> None:
             pass
     # Linha unica (e nao lista): o Python escaparia as aspas de um jeito que o cmd nao entende, e a
     # pasta nunca seria apagada. Com /s o cmd tira so as aspas de fora.
-    linha = f'cmd.exe /d /s /c "ping -n 4 127.0.0.1 >nul & rmdir /s /q "{lixo}""'
+    # A remocao e repetida a cada 3 s, por ate 3 minutos: o executavel so pode ser apagado depois que
+    # este processo termina, e com o motor real a desinstalacao leva mais do que os 3 s de uma unica
+    # tentativa (a pasta de descarte, 9 MB, ficava para sempre ate a versao 0.3.1).
+    linha = (f'cmd.exe /d /s /c "for /l %i in (1,1,60) do @(ping -n 4 127.0.0.1 >nul & '
+             f'rmdir /s /q "{lixo}" 2>nul & if not exist "{lixo}" exit)"')
     sem_janela, novo_grupo, fora_do_job = 0x08000000, 0x00000200, 0x01000000
     for opcoes in (sem_janela | novo_grupo | fora_do_job, sem_janela | novo_grupo):
         try:

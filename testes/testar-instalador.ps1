@@ -434,6 +434,7 @@ try {
   Codigo 'desinstalar apagando os dados' 0
   Tem-Texto 'a desinstalacao informa que os dados foram removidos' 'dados removidos'
   Confere 'pasta de dados removida, inclusive o arquivo somente leitura' { Esperar 15 { -not (Test-Path -LiteralPath $Base) } }
+  Confere 'a pasta de descarte tambem sumiu depois de apagar os dados' { Esperar 30 { @(Get-ChildItem -LiteralPath $T -Force -Filter 'braia-testes.removendo-*').Count -eq 0 } }
   Confere 'o PATH do usuario ficou exatamente como antes da bancada' { (Path-Do-Usuario) -ceq $PathAntes }
 } catch {
   # Um erro inesperado da propria bancada nunca pode virar "tudo passou".
