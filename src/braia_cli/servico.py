@@ -67,7 +67,7 @@ def _garantir_executavel(amb: Ambiente) -> Path:
     """O servico aponta para o executavel no lugar fixo do sistema. Se este processo roda de outro
     lugar (por exemplo, de uma pasta de downloads), ele se copia para la."""
     if not CONGELADO:
-        raise ErroBraia("o modo vps precisa do executavel compilado (instale pelo instalador da release).", SAIDA_USO)
+        raise ErroBraia("o modo servidor precisa do executavel compilado (instale pelo instalador da release).", SAIDA_USO)
     atual = Path(sys.executable).resolve()
     alvo = amb.executavel
     if atual == alvo.resolve() if alvo.exists() else False:
@@ -243,7 +243,7 @@ class _Base:
         codigo, ms, _ = sonda(porta, ler_token(amb))
         s = "sudo " if SISTEMA != "windows" else ""
         eco("")
-        eco(f"{TITULO} {VERSAO}  |  modo vps (servico do sistema)  |  motor {motor.MOTOR['nome']} {motor.MOTOR['versao']}")
+        eco(f"{TITULO} {VERSAO}  |  modo servidor (servico do sistema)  |  motor {motor.MOTOR['nome']} {motor.MOTOR['versao']}")
         eco(f"  servico ................. {self.nome_nativo}: {self.situacao()}")
         eco(f"  inicia com a maquina .... {self.inicio_automatico()}")
         eco(f"  reinicio em falha ....... {self.politica_de_reinicio()}")
@@ -334,7 +334,7 @@ table inet {self.tabela} {{
         if not motor.instalado(amb):
             motor.requisitos(amb)       # falta de git ou de disco aparece agora, antes de qualquer mudanca
         if not Path("/run/systemd/system").is_dir() or not shutil.which("systemctl"):
-            raise ErroBraia("o modo vps no Linux usa o systemd, que nao esta ativo nesta maquina.", SAIDA_REQUISITO)
+            raise ErroBraia("o modo servidor no Linux usa o systemd, que nao esta ativo nesta maquina.", SAIDA_REQUISITO)
         nft = shutil.which("nft") or next((p for p in ("/usr/sbin/nft", "/sbin/nft") if os.path.exists(p)), None)
         if not nft:
             raise ErroBraia("falta o nftables: ele e obrigatorio para restringir a porta do servidor ao usuario do "
@@ -388,7 +388,7 @@ ExecReload={nft} -f {regra}
 WantedBy=multi-user.target
 """)
         gravar_atomico(self.unidade, f"""[Unit]
-Description={TITULO} - servidor (modo vps)
+Description={TITULO} - servidor (modo servidor)
 After=network-online.target {SERVICO_ISOLAMENTO}
 Wants=network-online.target
 Requires={SERVICO_ISOLAMENTO}
@@ -440,7 +440,7 @@ WantedBy=multi-user.target
         codigo, ms = 0, 0
         if ativo:
             codigo, ms, _ = sonda(porta, ler_token(amb)) if e_admin() or os.access(amb.env_arq, os.R_OK) else sonda(porta)
-        dados = {"modo": "vps", "versao": VERSAO, "servico": self.situacao(),
+        dados = {"modo": "servidor", "versao": VERSAO, "servico": self.situacao(),
                  "inicioAutomatico": self._sc("is-enabled", SERVICO_UNIDADE)[1].strip() == "enabled",
                  "porta": porta, "http": codigo, "respostaMs": ms, "ativoDesde": self._prop("ActiveEnterTimestamp"),
                  "reinicios": int(self._prop("NRestarts") or 0), "pid": int(self._prop("MainPID") or 0),
@@ -450,9 +450,9 @@ WantedBy=multi-user.target
             eco(json.dumps(dados))
             return 0 if codigo == 200 else SAIDA_ERRO
         if not self.unidade.exists():
-            eco(f"{TITULO} - modo vps: servico NAO INSTALADO nesta maquina")
+            eco(f"{TITULO} - modo servidor: servico NAO INSTALADO nesta maquina")
             return SAIDA_ERRO
-        eco(f"{TITULO} {VERSAO} - estado do servico (modo vps)")
+        eco(f"{TITULO} {VERSAO} - estado do servico (modo servidor)")
         eco(f"  servico ................. {SERVICO_UNIDADE}: {dados['servico']}" + (f" desde {dados['ativoDesde']}" if dados["servico"] == "active" else ""))
         eco(f"  inicia com a maquina .... {self.inicio_automatico()}")
         eco(f"  reinicio em falha ....... {self.politica_de_reinicio()} (reinicios desde a carga: {dados['reinicios']})")
@@ -634,15 +634,15 @@ class _Mac(_Base):
         conf = amb.ler_config()
         porta = conf.get("porta", amb.porta_padrao)
         codigo, ms, _ = sonda(porta, ler_token(amb)) if self.situacao() == "running" else (0, 0, b"")
-        dados = {"modo": "vps", "versao": VERSAO, "servico": self.situacao(), "inicioAutomatico": self.plist.exists(),
+        dados = {"modo": "servidor", "versao": VERSAO, "servico": self.situacao(), "inicioAutomatico": self.plist.exists(),
                  "porta": porta, "http": codigo, "respostaMs": ms, "motorInstalado": motor.instalado(amb)}
         if como_json:
             eco(json.dumps(dados))
             return 0 if codigo == 200 else SAIDA_ERRO
         if not self.plist.exists():
-            eco(f"{TITULO} - modo vps: servico NAO INSTALADO nesta maquina")
+            eco(f"{TITULO} - modo servidor: servico NAO INSTALADO nesta maquina")
             return SAIDA_ERRO
-        eco(f"{TITULO} {VERSAO} - estado do servico (modo vps)")
+        eco(f"{TITULO} {VERSAO} - estado do servico (modo servidor)")
         eco(f"  servico ................. {SERVICO_ROTULO}: {dados['servico']} (conta {self._usuario(amb) or '?'})")
         eco(f"  inicia com a maquina .... {self.inicio_automatico()}")
         eco(f"  reinicio em falha ....... {self.politica_de_reinicio()}")
@@ -751,7 +751,7 @@ class _Windows(_Base):
         else:
             _exigir(["sc.exe", "create", SERVICO_WINDOWS, "binPath=", caminho, "start=", "delayed-auto", "obj=", self.conta,
                      "DisplayName=", TITULO], "criar o servico")
-        _rodar(["sc.exe", "description", SERVICO_WINDOWS, f"{TITULO} - servidor (modo vps). Super Brain."])
+        _rodar(["sc.exe", "description", SERVICO_WINDOWS, f"{TITULO} - servidor (modo servidor). Super Brain."])
         _exigir(["sc.exe", "failure", SERVICO_WINDOWS, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/60000"],
                 "configurar o reinicio em caso de falha")
         _rodar(["sc.exe", "failureflag", SERVICO_WINDOWS, "1"])
@@ -781,16 +781,16 @@ class _Windows(_Base):
         conf = amb.ler_config()
         porta = conf.get("porta", amb.porta_padrao)
         codigo, ms, _ = sonda(porta, ler_token(amb)) if self.situacao() == "running" else (0, 0, b"")
-        dados = {"modo": "vps", "versao": VERSAO, "servico": self.situacao(),
+        dados = {"modo": "servidor", "versao": VERSAO, "servico": self.situacao(),
                  "inicioAutomatico": "AUTO_START" in _rodar(["sc.exe", "qc", SERVICO_WINDOWS])[1],
                  "porta": porta, "http": codigo, "respostaMs": ms, "motorInstalado": motor.instalado(amb)}
         if como_json:
             eco(json.dumps(dados))
             return 0 if codigo == 200 else SAIDA_ERRO
         if not self._existe():
-            eco(f"{TITULO} - modo vps: servico NAO INSTALADO nesta maquina")
+            eco(f"{TITULO} - modo servidor: servico NAO INSTALADO nesta maquina")
             return SAIDA_ERRO
-        eco(f"{TITULO} {VERSAO} - estado do servico (modo vps)")
+        eco(f"{TITULO} {VERSAO} - estado do servico (modo servidor)")
         eco(f"  servico ................. {SERVICO_WINDOWS}: {dados['servico']} (conta {self.conta})")
         eco(f"  inicia com a maquina .... {self.inicio_automatico()}")
         eco(f"  reinicio em falha ....... {self.politica_de_reinicio()}")
@@ -875,11 +875,11 @@ def implementacao() -> _Base:
         return _Mac()
     if SISTEMA == "windows":
         return _Windows()
-    raise ErroBraia(f"o modo vps nao existe para este sistema ({SISTEMA}).", SAIDA_REQUISITO)
+    raise ErroBraia(f"o modo servidor nao existe para este sistema ({SISTEMA}).", SAIDA_REQUISITO)
 
 
 def executar(amb: Ambiente) -> int:
-    """Ponto de entrada do gerenciador de servicos: roda o supervisor com a configuracao do modo vps."""
+    """Ponto de entrada do gerenciador de servicos: roda o supervisor com a configuracao do modo servidor."""
     from .supervisor import Supervisor
 
     conf = amb.ler_config()
@@ -890,7 +890,7 @@ def executar(amb: Ambiente) -> int:
 
     def rodar(parar_evento=None) -> int:
         def pronto(_sup) -> None:
-            eco(f"{TITULO} {VERSAO} | modo vps | iniciou com sucesso em http://127.0.0.1:{porta}")
+            eco(f"{TITULO} {VERSAO} | modo servidor | iniciou com sucesso em http://127.0.0.1:{porta}")
 
         try:
             return Supervisor(amb, porta, agendador=bool(conf.get("agendador", True)), enxuto=bool(conf.get("enxuto")),

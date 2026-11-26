@@ -1,10 +1,10 @@
-# Bancada do modo vps no Windows (Windows Service), com o motor simulado no lugar do motor de
+# Bancada do modo servidor no Windows (Windows Service), com o motor simulado no lugar do motor de
 # verdade e um servidor HTTPS local no lugar do GitHub.
 #
 # ATENCAO: precisa de PowerShell COMO ADMINISTRADOR e MEXE NA MAQUINA de verdade (cria e remove o
 # servico BraiaTestes, a pasta em Arquivos de Programas, a pasta em ProgramData e a entrada no PATH
 # do sistema). Feita para maquinas descartaveis (GitHub Actions) ou de testes. Recusa rodar se ja
-# houver uma Braia de testes instalada em modo vps.
+# houver uma Braia de testes instalada em modo servidor.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File testes\testar-servico.ps1 `
 #       -Atual saida\windows-x64\braia-0.3.0-windows-x64.exe `
@@ -83,7 +83,7 @@ function Path-Do-Sistema {
   try { return [string]$k.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } finally { $k.Close() }
 }
 
-# ------------------------------------------------------------------ versoes, ferramentas e pastas do modo vps
+# ------------------------------------------------------------------ versoes, ferramentas e pastas do modo servidor
 $iAtual = Json-Do-Braia $Atual 'versao --json'; $iAnt = Json-Do-Braia $Anterior 'versao --json'
 if (-not $iAtual -or -not $iAnt -or $iAtual.versao -eq $iAnt.versao) { Write-Host 'os dois executaveis precisam responder e ter versoes diferentes'; exit 2 }
 $VAtual = $iAtual.versao; $VAnt = $iAnt.versao; $Arq = $iAtual.arquitetura
@@ -104,7 +104,7 @@ $Base = Join-Path $env:ProgramData 'braia-testes'; $Conf = Join-Path $Base 'conf
 $MotorDir = Join-Path $env:ProgramData 'braia-motor-simulado'
 function Servico-Existe { return (Executar $Sc "query $Servico" 30).Codigo -ne 1060 }
 if ((Servico-Existe) -or (Test-Path -LiteralPath $Prog) -or (Test-Path -LiteralPath $Base)) {
-  Write-Host "ja existe uma Braia de testes em modo vps nesta maquina (servico $Servico, $Prog ou $Base); a bancada nao roda por cima dela"; exit 2
+  Write-Host "ja existe uma Braia de testes em modo servidor nesta maquina (servico $Servico, $Prog ou $Base); a bancada nao roda por cima dela"; exit 2
 }
 
 # ------------------------------------------------------------------ releases, certificado e servidor de teste
@@ -178,26 +178,26 @@ $PathAntes = Path-Do-Sistema
 $Ocupante = $null
 try {
   if (-not (Esperar 20 { $c = New-Object Net.Sockets.TcpClient; try { $c.Connect('127.0.0.1', $PortaSrv); $c.Connected } finally { $c.Close() } })) { Write-Host 'o servidor de testes nao subiu'; exit 2 }
-  Write-Host "== bancada do modo vps: windows-$Arq | atual $VAtual | anterior $VAnt | porta $PortaBraia | pasta $T"
+  Write-Host "== bancada do modo servidor: windows-$Arq | atual $VAtual | anterior $VAnt | porta $PortaBraia | pasta $T"
 
   Write-Host '-- A. porta ocupada por outro programa: recusa sem alterar nada'
   $Ocupante = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), $PortaOcupada
   $Ocupante.Start()
-  Instalar 'A-porta-ocupada' "-Modo vps -Porta $PortaOcupada"
+  Instalar 'A-porta-ocupada' "-Modo servidor -Porta $PortaOcupada"
   Codigo 'porta de outro programa e recusada' 22
   Tem-Texto 'explica e manda escolher outra porta' 'ja esta em uso por outro programa nesta maquina; nada foi alterado'
   Nega 'nenhum servico foi registrado' { Servico-Existe }
   Nega 'nenhuma pasta de dados foi criada' { Test-Path -LiteralPath $Base }
   Confere 'o outro programa continua dono da porta dele' { $Ocupante.Server.IsBound }
-  Instalar 'A-limpar' '-Modo vps -Desinstalar -ApagarDados'
+  Instalar 'A-limpar' '-Modo servidor -Desinstalar -ApagarDados'
   Codigo 'remover o executavel deixado pela tentativa' 0
   if (Esperar 30 { -not (Test-Path -LiteralPath $Prog) -and (Sem-Descarte) }) { Ok 'nada ficou na pasta de programas' } else { Nok 'nada ficou na pasta de programas' }
   $Ocupante.Stop(); $Ocupante = $null
 
   Write-Host '-- B. instalacao limpa pelo comando de uma linha'
-  Instalar 'B-instalar' "-Modo vps -Porta $PortaBraia"
-  Codigo '& ([scriptblock]::Create((irm ...))) -Modo vps instala e inicia o servico' 0
-  Tem-Texto 'o resumo informa versao e modo' "Braia de testes $VAtual  |  modo vps (servico do sistema)"
+  Instalar 'B-instalar' "-Modo servidor -Porta $PortaBraia"
+  Codigo '& ([scriptblock]::Create((irm ...))) -Modo servidor instala e inicia o servico' 0
+  Tem-Texto 'o resumo informa versao e modo' "Braia de testes $VAtual  |  modo servidor (servico do sistema)"
   Tem-Texto 'o resumo informa que iniciou com sucesso' 'iniciou com sucesso ..... SIM'
   Tem-Texto 'o resumo ensina a consultar o servico' 'Como consultar e operar:'
   Tem-Texto 'o resumo avisa que o motor e de teste' 'motor de TESTE'
@@ -231,7 +231,7 @@ try {
   Braia 'E-registros' 'servico registros 20'; Codigo 'servico registros' 0
 
   Write-Host '-- F. reinstalar sem repetir as opcoes preserva a configuracao'
-  Instalar 'F-reinstalar' '-Modo vps'
+  Instalar 'F-reinstalar' '-Modo servidor'
   Codigo 'reinstalar a mesma versao' 0
   Tem-Texto 'reconhece a instalacao existente' "instalacao existente .... versao $VAtual"
   Confere 'a porta escolhida antes foi preservada' { (Porta-Na-Config) -eq $PortaBraia }
@@ -241,11 +241,11 @@ try {
 
   Write-Host '-- G. versao explicita e volta'
   $PG = Pid-Do-Servico
-  Instalar 'G-anterior' "-Modo vps -Versao $VAnt"
+  Instalar 'G-anterior' "-Modo servidor -Versao $VAnt"
   Codigo "instalar a versao $VAnt por cima" 0
   Confere "o servico agora roda a $VAnt" { (Estado).versao -eq $VAnt }
   Confere 'o servico foi reiniciado para a troca de versao (PID novo)' { $n = Pid-Do-Servico; $n -ne 0 -and $n -ne $PG }
-  Instalar 'G-atual' '-Modo vps'
+  Instalar 'G-atual' '-Modo servidor'
   Codigo "atualizar para a $VAtual" 0
   Confere "o servico agora roda a $VAtual" { (Estado).versao -eq $VAtual }
   Confere 'a credencial de acesso foi preservada' { (Marca-Da-Credencial) -eq $HEnv }
@@ -253,9 +253,9 @@ try {
 
   Write-Host '-- H. falhas com o servico no ar preservam a instalacao'
   $PH = Pid-Do-Servico
-  Instalar 'H-download' '-Modo vps -Versao 9.9.9'
+  Instalar 'H-download' '-Modo servidor -Versao 9.9.9'
   Codigo 'versao que nao existe: falha de download' 30
-  Instalar 'H-integridade' ('-Modo vps -Sha256 ' + ('0' * 64))
+  Instalar 'H-integridade' ('-Modo servidor -Sha256 ' + ('0' * 64))
   Codigo '-Sha256 divergente: falha de integridade' 31
   Confere 'o servico nem foi reiniciado (mesmo PID)' { (Pid-Do-Servico) -eq $PH }
   Confere 'responde' { Responde }
@@ -274,18 +274,18 @@ try {
   $TokenSrv = ''
 
   Write-Host '-- J. desinstalar preservando dados, reinstalar e desinstalar apagando tudo'
-  Instalar 'J-desinstalar' '-Modo vps -Desinstalar'
+  Instalar 'J-desinstalar' '-Modo servidor -Desinstalar'
   Codigo 'desinstalar preservando os dados' 0
   Nega 'servico removido' { Servico-Existe }
   if (Esperar 30 { -not (Test-Path -LiteralPath $Prog) -and (Sem-Descarte) }) { Ok 'programa removido' } else { Nok 'programa removido' }
   if (Esperar 30 { Sem-Servidor }) { Ok 'nenhum processo em execucao' } else { Nok 'nenhum processo em execucao' }
   Confere 'configuracao e credencial preservadas' { (Marca-Da-Credencial) -eq $HEnv }
-  Instalar 'J-reinstalar' '-Modo vps'
+  Instalar 'J-reinstalar' '-Modo servidor'
   Codigo 'reinstalar depois de desinstalar' 0
   Confere 'a reinstalacao aproveitou a porta' { (Porta-Na-Config) -eq $PortaBraia }
   Confere 'a reinstalacao aproveitou a credencial' { (Marca-Da-Credencial) -eq $HEnv }
   Confere 'responde' { Responde }
-  Instalar 'J-apagar' '-Modo vps -Desinstalar -ApagarDados'
+  Instalar 'J-apagar' '-Modo servidor -Desinstalar -ApagarDados'
   Codigo 'desinstalar apagando os dados' 0
   Nega 'servico removido' { Servico-Existe }
   Nega 'pasta de dados e de configuracao removida' { Test-Path -LiteralPath $Base }
@@ -309,7 +309,7 @@ try {
 }
 
 Write-Host ''
-Write-Host "== resultado: $($script:Passou) passaram, $($script:Falhou) falharam (modo vps, windows-$Arq, atual $VAtual, anterior $VAnt)"
+Write-Host "== resultado: $($script:Passou) passaram, $($script:Falhou) falharam (modo servidor, windows-$Arq, atual $VAtual, anterior $VAnt)"
 if ($script:Falhou -gt 0) {
   Write-Host 'falhas:'; foreach ($f in $script:Falhas) { Write-Host "  - $f" }
   Write-Host "saidas guardadas em $T\saidas"

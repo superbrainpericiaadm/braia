@@ -7,14 +7,17 @@ de verdade em %LOCALAPPDATA%\braia-testes e recusa rodar onde a Braia de testes 
              [-Repositorio org/repo] [-Ramo main] [-Porta 59240] [-EsperaMotor 2400] [-Pasta DIR] [-Privado] [-ComApp]
 
 O que faz, nesta ordem:
-  1. instala com o comando documentado (irm ... | iex), que baixa o executavel da release, confere o
-     SHA-256, instala o motor e inicia a Braia em primeiro plano;
-  2. confere a tela, o estado, a porta, o PATH e o que mudou no ambiente do usuario;
-  3. encerra o processo da Braia e confere que a sessao acabou (porta fechada, sem processos);
-  4. inicia de novo pelo comando instalado e para com `braia parar`;
-  5. reinstala sem iniciar (configuracao e motor preservados);
-  6. desinstala apagando os dados e confere que o PATH e o ambiente voltaram ao que eram;
+  1. instala com o comando documentado do modo LOCAL (-Modo local; sem janela interativa nao ha como
+     responder a pergunta LOCAL ou VPS), que baixa o executavel da release, confere o SHA-256, instala
+     o motor, inicia a Braia em segundo plano, cria o atalho e termina sozinho;
+  2. confere a tela, o estado, a porta, o atalho, o PATH e o que mudou no ambiente do usuario;
+  3. encerra o processo da Braia a forca e confere que nada sobrou e que a queda ficou anotada;
+  4. inicia de novo pelo que o atalho executa (braia abrir) e para com `braia parar`;
+  5. reinstala sem iniciar e sem informar o modo (modo, configuracao e motor preservados);
+  6. desinstala apagando os dados e confere que o atalho, o PATH e o ambiente voltaram ao que eram;
   7. procura a credencial de acesso nas telas e nos registros guardados.
+-ComApp tambem instala e abre o aplicativo de mesa (a interface com a identidade Braia) e confere que
+ele carregou a conexao desta instalacao. Sem a opcao, a prova e so do motor e do atalho.
 -Privado usa o GitHub CLI autenticado (repositorio privado ou release em rascunho; a credencial vem
 pelo ambiente, GH_TOKEN, e nunca vai para a linha de comando).
 Saida: 0 se tudo passou | 1 se algo falhou | 2 se nao pode comecar.
@@ -47,18 +50,19 @@ $Conf = Join-Path $Base 'config'; $Registros = Join-Path $Base 'registros'
 $MarcaPartida = Join-Path $Base 'estado\ultima-partida.json'
 if (Test-Path -LiteralPath $Base) { Write-Host "esta maquina ja tem a Braia de testes em $Base; esta prova e so para maquina limpa"; exit 2 }
 if ($Porta -ne 59240) { $env:BRAIA_PORTA = "$Porta" }
-# O instalador tambem instala e abre o aplicativo de mesa (Windows x64). Esta prova e do servidor em
-# modo local; o aplicativo so entra com -ComApp.
+# O instalador tambem instala e abre o aplicativo de mesa. Sem -ComApp a prova e do motor e do atalho.
 if (-not $ComApp) { $env:BRAIA_SEM_APP = '1' }
+$Mesa = [Environment]::GetFolderPath('Desktop')
+$Lnk = if ($Mesa) { Join-Path $Mesa 'Braia.lnk' } else { '' }
+if ($Lnk -and (Test-Path -LiteralPath $Lnk)) { Write-Host "ja existe um atalho Braia em $Mesa; esta prova e so para maquina limpa"; exit 2 }
 
 $Url = "https://raw.githubusercontent.com/$Repositorio/$Ramo/install.ps1"
 if ($Privado) {
   $Obter = "(gh api -H 'Accept: application/vnd.github.raw' 'repos/$Repositorio/contents/install.ps1?ref=$Ramo' | Out-String)"
-  $LinhaColada = "$Obter | iex"
 } else {
   $Obter = "(irm $Url)"
-  $LinhaColada = "irm $Url | iex"
 }
+$LinhaColada = "& ([scriptblock]::Create($Obter)) -Modo local"
 
 $script:Passou = 0; $script:Falhou = 0; $script:Falhas = @(); $script:NumFilho = 0; $script:SAIDA = ''
 function Ok([string]$d) { $script:Passou++; Write-Host "PASSOU  $d" }
@@ -182,31 +186,44 @@ try {
   Write-Host "== prova com o motor real | $Repositorio ($Ramo) | porta $Porta | $(if ($Privado) { 'acesso pelo GitHub CLI' } else { 'endereco publico' }) | pasta $T"
   Write-Host "   comando: $LinhaColada"
 
-  Write-Host '-- 1. o comando de uma linha instala e inicia (motor de verdade)'
+  Write-Host '-- 1. o comando de uma linha (modo LOCAL) instala, inicia em segundo plano e termina sozinho (motor de verdade)'
   $script:SAIDA = Join-Path $Telas '01-instalar-e-iniciar.txt'
   $pInst = Iniciar-Filho $LinhaColada $script:SAIDA
-  $fim = (Get-Date).AddSeconds($EsperaMotor); $proximo = (Get-Date).AddSeconds(30); $subiu = $false
-  while ((Get-Date) -lt $fim) {
-    if ((Test-Path -LiteralPath $MarcaPartida) -and (Porta-Aberta) -and (Responde)) { $subiu = $true; break }
-    if ($pInst.HasExited) { break }
+  $fim = (Get-Date).AddSeconds($EsperaMotor); $proximo = (Get-Date).AddSeconds(30)
+  while ((Get-Date) -lt $fim -and -not $pInst.HasExited) {
     if ((Get-Date) -ge $proximo) { Write-Host ("   ... {0,4} s  {1}" -f [int]((Get-Date) - $Inicio).TotalSeconds, (Ultima-Linha $script:SAIDA)); $proximo = (Get-Date).AddSeconds(30) }
     Start-Sleep -Seconds 2
   }
-  $SegundosAteResponder = [int]((Get-Date) - $Inicio).TotalSeconds
-  if ($subiu) { Ok "a Braia iniciou e responde em 127.0.0.1:$Porta ($SegundosAteResponder s do comando ate a primeira resposta)" }
-  else { Nok 'a Braia iniciou e responde' "instalador encerrou: $($pInst.HasExited); veja $($script:SAIDA)" }
-  Start-Sleep -Seconds 3
+  $SegundosDoComando = [int]((Get-Date) - $Inicio).TotalSeconds
+  if (-not $pInst.HasExited) { try { $pInst.Kill() } catch { }; Nok "o instalador terminou sozinho em $EsperaMotor s" "veja $($script:SAIDA)" }
+  else { Confere "o instalador terminou sozinho com codigo 0 ($SegundosDoComando s do comando ate o fim)" { $pInst.ExitCode -eq 0 } }
+  $subiu = (Test-Path -LiteralPath $MarcaPartida) -and (Porta-Aberta) -and (Responde)
+  if ($subiu) { Ok "a Braia continua em execucao depois do instalador e responde em 127.0.0.1:$Porta" }
+  else { Nok 'a Braia continua em execucao depois do instalador e responde' "veja $($script:SAIDA)" }
   Tem-Texto 'o instalador conferiu o SHA-256 do executavel' 'SHA-256 confere'
   Tem-Texto 'o instalador provou que o executavel roda nesta maquina' 'roda nesta maquina e se identifica como'
-  Tem-Texto 'o instalador do motor foi conferido antes de rodar' 'instalador conferido (sha256'
-  Tem-Texto 'a tela informa que iniciou com sucesso' 'iniciou com sucesso ..... SIM'
-  Tem-Texto 'a tela informa o endereco local' "http://127.0.0.1:$Porta (somente esta maquina)"
-  Tem-Texto 'a tela informa que o inicio automatico esta desativado' 'inicio automatico ....... desativado'
+  Confere 'o instalador do motor foi conferido antes de rodar' { @(Get-ChildItem -LiteralPath $Registros -File -Recurse | Select-String -SimpleMatch -Pattern 'instalador conferido (sha256' -List).Count -gt 0 }
+  Tem-Texto 'o resumo informa o modo LOCAL e que iniciou com sucesso' 'modo LOCAL | iniciou com sucesso: SIM'
+  Tem-Texto 'a tela informa o endereco local' "http://127.0.0.1:$Porta, somente este computador"
+  Tem-Texto 'a tela diz o que acontece com o computador desligado' 'com ele desligado ou suspenso, nada roda'
+  Tem-Texto 'a tela separa a instalacao do motor da conexao do provedor de IA' 'provedor de IA: PENDENTE'
+  Tem-Texto 'a sessao do PowerShell continua aberta depois do instalador' 'CONTINUOU-DEPOIS-DO-INSTALADOR codigo=0'
+  if ($ComApp) {
+    Tem-Texto 'a interface com a identidade Braia abriu e carregou a conexao desta instalacao' 'interface: ABERTA'
+    Confere 'o aplicativo de mesa esta em execucao' { @(Get-Process -Name 'Braia' -ErrorAction SilentlyContinue).Count -ge 1 }
+  }
   if (-not $subiu) { throw 'sem a Braia em execucao o resto da prova nao faz sentido' }
 
   Write-Host '-- 2. estado, porta, PATH e ambiente'
   $j = Estado
   Confere 'estado: em execucao, respondendo 200, motor instalado, sem inicio automatico' { $j.emExecucao -and $j.http -eq 200 -and $j.motorInstalado -and -not $j.inicioAutomatico -and $j.modo -eq 'local' }
+  Confere 'o modo gravado e LOCAL' { (Executar $Bin 'modo' 60).Saida.Trim() -eq 'local' }
+  Confere 'atalho "Braia" criado na area de trabalho de verdade' { $Lnk -and (Test-Path -LiteralPath $Lnk) }
+  $atalho = $null; try { $atalho = (New-Object -ComObject WScript.Shell).CreateShortcut($Lnk) } catch { }
+  Confere 'o atalho aponta para o braia.exe instalado, com o comando abrir, e usa o icone dele' { $atalho -and $atalho.TargetPath -ieq $Bin -and $atalho.Arguments -like 'abrir*' -and $atalho.IconLocation -like "$Bin,*" }
+  $cron = Executar $Bin 'motor -- cron list' 240
+  Write-Host ("        motor -- cron list: codigo {0} | {1}" -f $cron.Codigo, ((($cron.Saida + ' ' + $cron.Erro).Trim() -replace '\s+', ' ') -replace '[^\x20-\x7E]', '?'))
+  Confere 'o agendador do motor de verdade responde sem provedor de IA (cron list)' { $cron.Codigo -eq 0 }
   $escutas = @(Get-NetTCPConnection -State Listen -LocalPort $Porta -ErrorAction SilentlyContinue)
   Write-Host ("        escutas na porta {0}: {1}" -f $Porta, (($escutas | ForEach-Object { $_.LocalAddress }) -join ', '))
   Confere 'a porta so escuta em 127.0.0.1' { $escutas.Count -ge 1 -and @($escutas | Where-Object { $_.LocalAddress -ne '127.0.0.1' }).Count -eq 0 }
@@ -244,27 +261,32 @@ try {
   Write-Host "        comando hermes novo no PATH: [$($hermesNovo -join '; ')]"
   Confere 'o motor nao publicou um comando hermes no PATH' { $hermesNovo.Count -eq 0 }
 
-  Write-Host '-- 3. encerrar o processo encerra a sessao'
+  Write-Host '-- 3. encerrar o processo a forca: nada sobra e a queda fica anotada'
   $pidBraia = Pid-Da-Braia
   Confere 'achei o processo da Braia' { $pidBraia -gt 0 -and (Get-Process -Id $pidBraia -ErrorAction SilentlyContinue) }
   if ($pidBraia -gt 0) { try { Stop-Process -Id $pidBraia -Force -ErrorAction Stop } catch { } }
   if (Esperar 60 { -not (Porta-Aberta) }) { Ok 'a porta fechou depois de encerrar o processo' } else { Nok 'a porta fechou depois de encerrar o processo' }
   if (Esperar 60 { @(Processos-Da-Braia).Count -eq 0 }) { Ok 'nao ficou processo da Braia nem do motor' }
   else { Nok 'nao ficou processo da Braia nem do motor' ((Processos-Da-Braia | ForEach-Object { "$($_.ProcessId) $($_.Name)" }) -join '; ') }
-  [void]$pInst.WaitForExit(60000)
-  Confere 'o instalador terminou depois que a Braia encerrou' { $pInst.HasExited }
-  Tem-Texto 'o resumo do instalador diz que iniciou com sucesso' 'iniciou com sucesso: SIM'
   $j = Estado
   Confere 'estado depois de encerrar: parada, motor instalado' { $j -and -not $j.emExecucao -and $j.motorInstalado }
 
-  Write-Host '-- 4. o comando instalado inicia de novo, e braia parar encerra'
+  Write-Host '-- 4. o que o atalho executa inicia de novo, e braia parar encerra'
   $script:SAIDA = Join-Path $Telas '04-iniciar-de-novo.txt'
   $t0 = Get-Date
-  $pBraia = Iniciar-Braia '' $script:SAIDA
-  if (Esperar 300 { Responde }) { Ok ("o comando braia iniciou de novo e responde ({0} s)" -f [int]((Get-Date) - $t0).TotalSeconds) } else { Nok 'o comando braia iniciou de novo e responde' "veja $($script:SAIDA)" }
-  Start-Sleep -Seconds 2
-  Tem-Texto 'a segunda partida informa que iniciou com sucesso' 'iniciou com sucesso ..... SIM'
+  $abrir = Executar $Bin 'abrir' 600
+  [IO.File]::WriteAllText($script:SAIDA, $abrir.Saida + $abrir.Erro)
+  # Sem o aplicativo de mesa (prova sem -ComApp) o `abrir` inicia o motor e avisa que falta a interface (codigo 11).
+  Confere ("o comando do atalho terminou com o codigo esperado ({0} s)" -f [int]((Get-Date) - $t0).TotalSeconds) { if ($ComApp) { $abrir.Codigo -eq 0 } else { $abrir.Codigo -in 0, 11 } }
+  if (Esperar 60 { Responde }) { Ok 'o motor voltou a responder pelo comando do atalho' } else { Nok 'o motor voltou a responder pelo comando do atalho' "veja $($script:SAIDA)" }
+  Tem-Texto 'a segunda partida informa que o motor respondeu' 'motor respondendo ....... SIM'
+  if ($ComApp) { Tem-Texto 'a interface abriu de novo pelo comando do atalho' 'interface ............... ABERTA' }
   Nega 'a segunda partida nao reinstala o motor' { Texto-Em $script:SAIDA 'instalando o motor' }
+  $j = Estado
+  Confere 'a queda brusca anterior ficou anotada no estado' { $j -and $j.ultimaQueda -and $j.ultimaQueda.detectadaEm }
+  $rec = Executar $Bin 'recuperacao' 240
+  Set-Content -LiteralPath (Join-Path $Telas '04a-recuperacao.txt') -Value ($rec.Saida + $rec.Erro) -Encoding utf8
+  Confere "'braia recuperacao' termina com codigo 0 e explica a politica de retomada" { $rec.Codigo -eq 0 -and $rec.Saida -match 'NAO e repetida sozinha' }
   $tParar = Get-Date
   $parar = Executar $Bin 'parar' 120
   # A tela do parar fica guardada: na primeira prova ele saiu com codigo diferente de zero e nao havia o que ler.
@@ -273,18 +295,18 @@ try {
   Write-Host ("        braia parar: codigo {0} (0x{0:X8}) em {1} s | saida: {2} | erro: {3}" -f $parar.Codigo, [int]((Get-Date) - $tParar).TotalSeconds, ($parar.Saida.Trim() -replace '\s+', ' '), (($parar.Erro.Trim() -replace '\s+', ' ') -replace '[^\x20-\x7E]', '?'))
   Confere 'braia parar terminou com codigo 0' { $parar.Codigo -eq 0 }
   if (Esperar 60 { -not (Porta-Aberta) }) { Ok 'a porta fechou depois do braia parar' } else { Nok 'a porta fechou depois do braia parar' }
-  [void]$pBraia.WaitForExit(60000)
-  Confere 'a Braia em primeiro plano terminou com codigo 0' { $pBraia.HasExited -and $pBraia.ExitCode -eq 0 }
   if (Esperar 30 { @(Processos-Da-Braia).Count -eq 0 }) { Ok 'nao ficou processo depois do braia parar' }
   else { Nok 'nao ficou processo depois do braia parar' ((Processos-Da-Braia | ForEach-Object { "$($_.ProcessId) $($_.Name)" }) -join '; ') }
+  if ($ComApp) { foreach ($x in @(Get-Process -Name 'Braia' -ErrorAction SilentlyContinue)) { try { Stop-Process -Id $x.Id -Force -ErrorAction SilentlyContinue } catch { } } }
 
   Confere 'depois da segunda partida a pasta do motor continua fora do PATH do usuario' { Path-Limpo }
 
-  Write-Host '-- 5. reinstalar sem iniciar preserva a configuracao e o motor'
+  Write-Host '-- 5. reinstalar sem iniciar e sem informar o modo preserva o modo, a configuracao e o motor'
   $script:SAIDA = Join-Path $Telas '05-reinstalar.txt'
   $p = Iniciar-Filho "& ([scriptblock]::Create($Obter)) -NaoIniciar" $script:SAIDA
   if (-not $p.WaitForExit(300000)) { try { $p.Kill() } catch { }; Nok 'a reinstalacao terminou em 5 minutos' } else { Confere 'a reinstalacao terminou com codigo 0' { $p.ExitCode -eq 0 } }
   Tem-Texto 'reconhece a instalacao existente' 'instalacao existente'
+  Tem-Texto 'manteve o modo LOCAL sem perguntar' 'modo LOCAL | NAO iniciada'
   Confere 'a credencial de acesso nao mudou' { (Sha (Join-Path $Conf 'servidor.env')) -eq $HEnv }
   Confere 'a configuracao nao mudou' { (Sha-Se-Existe (Join-Path $Conf 'braia.json')) -eq $HConf }
   $j = Estado
@@ -301,6 +323,7 @@ try {
   $p = Iniciar-Filho "& ([scriptblock]::Create($Obter)) -Desinstalar -ApagarDados" $script:SAIDA
   if (-not $p.WaitForExit(600000)) { try { $p.Kill() } catch { }; Nok 'a desinstalacao terminou em 10 minutos' } else { Confere 'a desinstalacao terminou com codigo 0' { $p.ExitCode -eq 0 } }
   Confere 'a pasta da Braia foi removida' { -not (Test-Path -LiteralPath $Base) }
+  Nega 'o atalho da area de trabalho saiu' { $Lnk -and (Test-Path -LiteralPath $Lnk) }
   if (Test-Path -LiteralPath $Base) {
     # O que sobrou, para achar a causa: quantos arquivos, quantos somente leitura e os maiores.
     $resto = @(Get-ChildItem -LiteralPath $Base -Recurse -File -Force -ErrorAction SilentlyContinue)

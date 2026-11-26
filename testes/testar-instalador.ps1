@@ -158,8 +158,12 @@ $Base = Join-Path $T 'base'
 $Guardar = Definir-Ambiente @{
   BRAIA_BASE = $Base; BRAIA_URL_BASE = "$Srv/releases/download"; BRAIA_API_BASE = "$Srv/api"
   BRAIA_MOTOR_BIN = (Join-Path $Aqui 'motor-simulado.cmd'); PYTHON_DO_TESTE = $Python; BRAIA_ESPERA_INICIO = '20'
-  GH_TOKEN = $null; GITHUB_TOKEN = $null; BRAIA_GITHUB_TOKEN = $null; BRAIA_MODO = $null; BRAIA_VERSAO = $null
+  GH_TOKEN = $null; GITHUB_TOKEN = $null; BRAIA_GITHUB_TOKEN = $null; BRAIA_VERSAO = $null
   BRAIA_PORTA = $null; BRAIA_REPOSITORIO = $null; MOTOR_SIMULADO_FALHA = $null; BRAIA_SEM_PATH = $null
+  # As secoes 1 a 16 exercitam o modo local em primeiro plano (o comportamento ate a 0.3.x, hoje pedido com
+  # -PrimeiroPlano); a secao 17 exercita o fluxo novo do computador do cliente.
+  BRAIA_MODO = 'local'; BRAIA_PRIMEIRO_PLANO = '1'; BRAIA_NAO_INTERATIVO = $null; BRAIA_VPS = $null; BRAIA_SEM_APP = $null
+  BRAIA_APP_EXE = $null; BRAIA_APP_DADOS = $null; BRAIA_ATALHOS_EM = $null
 }
 $Bin = Join-Path $Base 'bin\braia.exe'; $BinMarca = Join-Path $Base 'bin\braia-testes.exe'
 $Conf = Join-Path $Base 'config'; $Registros = Join-Path $Base 'registros'
@@ -282,7 +286,7 @@ try {
   Confere 'nenhum atalho na pasta Inicializar' { @(Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Startup')) -Filter '*braia-testes*' -ErrorAction SilentlyContinue).Count -eq 0 }
   Confere 'nenhuma tarefa agendada da Braia de testes' { -not ((Executar "$env:SystemRoot\System32\schtasks.exe" '/query /fo csv /nh' 120).Saida -match 'braia-testes|BraiaTestes') }
   $sc = Executar "$env:SystemRoot\System32\sc.exe" 'query BraiaTestes' 30
-  if ($sc.Codigo -eq 1060) { Ok 'nenhum Windows Service criado pelo modo local' } else { Pulado 'nenhum Windows Service criado pelo modo local' 'ja existe um servico BraiaTestes nesta maquina (instalacao em modo vps)' }
+  if ($sc.Codigo -eq 1060) { Ok 'nenhum Windows Service criado pelo modo local' } else { Pulado 'nenhum Windows Service criado pelo modo local' 'ja existe um servico BraiaTestes nesta maquina (instalacao em modo servidor)' }
   Confere "'braia estado' declara inicio automatico desativado" { (Executar $Bin 'estado' 60).Saida -match 'inicio automatico \.+ desativado' }
 
   Write-Host '-- 8. versao explicita, por rascunho, com credencial (repositorio privado)'
@@ -359,9 +363,9 @@ try {
   Instalar '12-modo' '-Modo outro -SemPath'; Codigo 'modo invalido' 2
   Instalar '12-versao' '-Versao abc -SemPath'; Codigo 'versao invalida' 2
   $eAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-  if ($eAdmin) { Pulado 'modo vps sem elevacao e recusado' 'esta sessao e de administrador' } else {
-    Instalar '12-vps-sem-admin' '-Modo vps -SemPath'
-    Codigo 'modo vps sem elevacao e recusado antes de qualquer mudanca' 10
+  if ($eAdmin) { Pulado 'modo servidor sem elevacao e recusado' 'esta sessao e de administrador' } else {
+    Instalar '12-servidor-sem-admin' '-Modo servidor -SemPath'
+    Codigo 'modo servidor sem elevacao e recusado antes de qualquer mudanca' 10
     Tem-Texto 'avisa que precisa de administrador' 'precisa de elevacao'
     $arquivosDeProgramas = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
     Nega 'nada foi criado na pasta de programas do sistema' { Test-Path -LiteralPath (Join-Path $arquivosDeProgramas 'braia-testes') }
@@ -377,6 +381,108 @@ try {
   Confere 'o comando braia-testes funciona e se apresenta com esse nome' { (Executar (Join-Path $base2 'bin\braia-testes.exe') '--help' 60).Saida -match '  braia-testes iniciar' }
   Instalar '13-remover' '-Desinstalar -ApagarDados' @{ BRAIA_BASE = $base2 }
   Confere 'a segunda instalacao foi removida por inteiro' { Esperar 15 { -not (Test-Path -LiteralPath $base2) } }
+
+  Write-Host '-- 17. computador do cliente: modo LOCAL em segundo plano, interface, atalho e parada'
+  # Daqui em diante vale o fluxo novo (sem BRAIA_PRIMEIRO_PLANO): o instalador conclui com `braia concluir`.
+  # Pasta propria; o aplicativo de mesa e o simulado (BRAIA_APP_EXE), que so adota a conexao e fica vivo.
+  $Base3 = Join-Path $T 'base3'; $Bin3 = Join-Path $Base3 'bin\braia.exe'; $Mesa = Join-Path $T 'mesa'; $DadosApp = Join-Path $T 'dados-app'
+  $Porta3 = $PortaBraia + 1
+  function Servidores3 { return @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*motor-simulado.py*' -and $_.CommandLine -like "*--port $Porta3*" }) }
+  function Responde3 { $j = Json-Do-Braia $Bin3 'estado --json'; return [bool]($j -and $j.http -eq 200) }
+  function Braia3([string]$Nome, [string]$Argumentos, [int]$LimiteS = 180) {
+    $script:SAIDA = Join-Path $T "saidas\$Nome.txt"
+    $r = Executar $Bin3 $Argumentos $LimiteS; $script:RC = $r.Codigo
+    [IO.File]::WriteAllText($script:SAIDA, $r.Saida + $r.Erro)
+  }
+  $antesCliente = Definir-Ambiente @{
+    BRAIA_BASE = $Base3; BRAIA_MODO = $null; BRAIA_PRIMEIRO_PLANO = $null; BRAIA_NAO_INTERATIVO = '1'; BRAIA_PORTA = $null
+    BRAIA_APP_EXE = (Join-Path $Aqui 'app-simulado.cmd'); BRAIA_APP_DADOS = $DadosApp; BRAIA_ATALHOS_EM = $Mesa; APP_SIMULADO_SEGUNDOS = '900'
+  }
+  try {
+    Instalar '17-sem-modo' '-SemPath'
+    Codigo 'sem -Modo e sem janela interativa: erro de uso' 2
+    Tem-Texto 'explica as opcoes de modo' 'falta escolher onde a Braia vai rodar'
+    Instalar '17-vps-sem-destino' '-Modo vps -SemPath'
+    Codigo 'modo vps sem destino e sem janela interativa: erro de uso' 2
+    Tem-Texto 'pede o endereco do servidor e aponta o modo servidor' 'precisa do endereco SSH do SEU servidor'
+    Instalar '17-vps-destino-invalido' "-Modo vps -Vps '-oProxyCommand=calc' -SemPath"
+    Codigo 'destino que parece opcao do ssh e recusado' 2
+    Instalar '17-vps-em-outro-modo' '-Modo local -Vps usuario@exemplo.invalid -SemPath'
+    Codigo '-Vps fora do modo vps e recusado' 2
+    Nega 'nada foi instalado pelos erros de uso' { Test-Path -LiteralPath $Bin3 }
+
+    Instalar '17-local' "-Modo local -Porta $Porta3 -SemPath"
+    Codigo 'modo LOCAL: o instalador termina sozinho, com o motor em segundo plano' 0
+    Tem-Texto 'o resumo informa modo, partida e interface' 'modo LOCAL | iniciou com sucesso: SIM | interface: ABERTA'
+    Tem-Texto 'a sessao do PowerShell continua aberta depois do instalador' 'CONTINUOU-DEPOIS-DO-INSTALADOR codigo=0'
+    Confere 'o motor continua em execucao depois que o instalador terminou' { Responde3 }
+    Confere 'ha um unico servidor em execucao' { @(Servidores3).Count -eq 1 }
+    Confere 'o modo ficou gravado' { (Executar $Bin3 'modo' 60).Saida.Trim() -eq 'local' }
+    Confere 'a interface recebeu a conexao desta instalacao' { $j = Get-Content -LiteralPath (Join-Path $DadosApp 'connection.json') -Raw | ConvertFrom-Json; $j.mode -eq 'remote' -and $j.remote.url -eq "http://127.0.0.1:$Porta3" -and $j.remote.label -like 'Braia LOCAL*' }
+    Confere 'a interface carregou a conexao (registro que so o aplicativo grava)' { (Get-Content -LiteralPath (Join-Path $DadosApp 'connections.json') -Raw) -match "127\.0\.0\.1:$Porta3" }
+    $Lnk = Join-Path $Mesa 'Braia.lnk'
+    Confere 'atalho "Braia" criado na area de trabalho' { Test-Path -LiteralPath $Lnk }
+    $atalho = (New-Object -ComObject WScript.Shell).CreateShortcut($Lnk)
+    # O alvo e braia.exe ou, quando ja ha outro 'braia' na maquina, braia-testes.exe: os dois ficam na pasta bin desta instalacao.
+    Confere 'o atalho aponta para o comando desta instalacao, com o argumento abrir' { ((Split-Path -Parent $atalho.TargetPath) -ieq (Split-Path -Parent $Bin3)) -and ((Split-Path -Leaf $atalho.TargetPath) -match '^braia(-testes)?\.exe$') -and (Test-Path -LiteralPath $atalho.TargetPath) -and $atalho.Arguments -eq 'abrir' }
+    Confere 'o atalho usa o icone do executavel da Braia' { $atalho.IconLocation -ieq "$($atalho.TargetPath),0" }
+    Confere 'atalhos de parar e de estado no menu' { (Test-Path -LiteralPath (Join-Path $Mesa 'menu\Braia - Parar.lnk')) -and (Test-Path -LiteralPath (Join-Path $Mesa 'menu\Braia - Estado.lnk')) }
+
+    Instalar '17-atualizar-sem-modo' '-SemPath'
+    Codigo 'reinstalar sem -Modo e sem janela interativa mantem o modo instalado' 0
+    Tem-Texto 'manteve o modo LOCAL' 'modo .................... LOCAL'
+    Confere 'nao abriu um segundo servidor' { @(Servidores3).Count -eq 1 }
+
+    Braia3 '17-parar' 'parar'
+    Codigo "'braia parar' encerra o motor em segundo plano" 0
+    Confere 'porta fechada depois de parar' { Esperar 10 { -not (Porta-Aberta $Porta3) } }
+    Confere 'nenhum processo do motor sobrou' { Esperar 10 { @(Servidores3).Count -eq 0 } }
+    Confere "'braia estado' informa que esta parada" { (Executar $Bin3 'estado' 60).Saida -match 'em execucao \.+ nao' }
+
+    # O que o atalho faz: o alvo do .lnk com os argumentos do .lnk.
+    $script:SAIDA = Join-Path $T 'saidas\17-atalho.txt'
+    $r = Executar $atalho.TargetPath $atalho.Arguments 240; $script:RC = $r.Codigo; [IO.File]::WriteAllText($script:SAIDA, $r.Saida + $r.Erro)
+    Codigo 'o atalho abre a Braia de novo depois de fechada (motor e interface)' 0
+    Confere 'o motor voltou a responder pelo atalho' { Responde3 }
+    Tem-Texto 'o atalho confirma a interface aberta' 'interface ............... ABERTA'
+    $script:SAIDA = Join-Path $T 'saidas\17-atalho-2.txt'
+    $r = Executar $atalho.TargetPath $atalho.Arguments 240; $script:RC = $r.Codigo; [IO.File]::WriteAllText($script:SAIDA, $r.Saida + $r.Erro)
+    Codigo 'usar o atalho com tudo ja no ar nao falha' 0
+    Confere 'e nao abre um segundo servidor' { @(Servidores3).Count -eq 1 }
+
+    $bruto3 = 0; try { $bruto3 = [int]((Get-Content -LiteralPath (Join-Path $Base3 'estado\execucao.json') -Raw | ConvertFrom-Json).pid) } catch { }
+    try { Stop-Process -Id $bruto3 -Force -ErrorAction Stop } catch { }
+    if (Esperar 40 { -not (Porta-Aberta $Porta3) -and @(Servidores3).Count -eq 0 }) { Ok 'queda brusca do motor em segundo plano: servidor e agendador morrem junto' } else { Nok 'queda brusca do motor em segundo plano: servidor e agendador morrem junto' }
+    Braia3 '17-apos-queda' 'abrir' 240
+    Codigo 'abre de novo depois de uma queda brusca' 0
+    Confere 'sem servidor duplicado depois da queda' { @(Servidores3).Count -eq 1 }
+    Confere "'braia estado' informa que a sessao anterior nao encerrou normalmente" { (Executar $Bin3 'estado' 60).Saida -match 'ultima queda' }
+    Confere "'braia recuperacao' explica o que acontece com o que estava em andamento" { (Executar $Bin3 'recuperacao' 60).Saida -match 'NAO e repetida sozinha' }
+    Braia3 '17-parar-2' 'parar'
+    Braia3 '17-apos-parada-limpa' 'abrir' 240
+    Codigo 'abre de novo depois de uma parada normal' 0
+    Nega 'depois de uma parada normal a marca de queda sai' { (Executar $Bin3 'estado' 60).Saida -match 'ultima queda' }
+
+    $linha3 = @(Get-Content -LiteralPath (Join-Path $Base3 'config\servidor.env') | Where-Object { $_ -like 'HERMES_DASHBOARD_SESSION_TOKEN=*' }) | Select-Object -First 1
+    $Token3 = if ($linha3) { ($linha3 -split '=', 2)[1].Trim('"') } else { '' }
+    Confere 'achei a credencial de acesso desta instalacao para a varredura' { $Token3.Length -ge 20 }
+    Nega 'credencial de acesso ausente das telas do fluxo novo' { @(Get-ChildItem -LiteralPath (Join-Path $T 'saidas') -File | Select-String -SimpleMatch -Pattern $Token3 -List).Count -gt 0 }
+    Nega 'credencial de acesso ausente dos registros' { @(Get-ChildItem -LiteralPath (Join-Path $Base3 'registros') -File -Recurse | Select-String -SimpleMatch -Pattern $Token3 -List).Count -gt 0 }
+    $run3 = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+    Confere 'nenhuma entrada de inicio automatico criada pelo modo LOCAL' { -not ($run3 -and (@($run3.PSObject.Properties | Where-Object { "$($_.Value)" -like "*$Base3*" }).Count -gt 0)) }
+
+    Instalar '17-desinstalar' '-Desinstalar -ApagarDados'
+    Codigo 'desinstalar sem -Modo usa o modo instalado e apaga os dados' 0
+    Confere 'motor encerrado pela desinstalacao' { Esperar 15 { @(Servidores3).Count -eq 0 } }
+    Nega 'atalhos removidos' { (Test-Path -LiteralPath $Lnk) -or (Test-Path -LiteralPath (Join-Path $Mesa 'menu\Braia.lnk')) -or (Test-Path -LiteralPath (Join-Path $Mesa 'menu\Braia - Parar.lnk')) }
+    Confere 'pasta de dados removida' { Esperar 20 { -not (Test-Path -LiteralPath $Base3) } }
+    Nega 'dados do aplicativo removidos' { Test-Path -LiteralPath (Join-Path $DadosApp 'connection.json') }
+  } finally {
+    try { New-Item -ItemType Directory -Force -Path $DadosApp | Out-Null; [IO.File]::WriteAllText((Join-Path $DadosApp 'app-simulado.fechar'), '') } catch { }
+    if (Test-Path -LiteralPath $Bin3) { [void](Executar $Bin3 'parar' 60) }
+    foreach ($m in @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and ($_.CommandLine -like '*app-simulado.py*' -or ($_.CommandLine -like '*motor-simulado.py*' -and $_.CommandLine -like "*--port $Porta3*")) })) { try { Stop-Process -Id $m.ProcessId -Force -ErrorAction SilentlyContinue } catch { } }
+    [void](Definir-Ambiente $antesCliente)
+  }
 
   Write-Host '-- 14. credenciais fora das telas e dos registros; so os enderecos esperados'
   $linhaEnv = @(Get-Content -LiteralPath (Join-Path $Conf 'servidor.env') | Where-Object { $_ -like 'HERMES_DASHBOARD_SESSION_TOKEN=*' }) | Select-Object -First 1

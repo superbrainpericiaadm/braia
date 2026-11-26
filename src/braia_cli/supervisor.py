@@ -161,6 +161,7 @@ class Supervisor:
             except OSError:
                 pass
             self._limpar_orfaos()
+            self._anotar_queda_anterior()
             # O estado de uma sessao que caiu ja foi usado acima; daqui em diante o arquivo so existe
             # quando esta sessao o gravou, e o PID que ele guarda e sempre o de uma Braia viva.
             try:
@@ -221,6 +222,26 @@ class Supervisor:
                 except OSError:
                     pass
             trava.soltar()
+
+    def _anotar_queda_anterior(self) -> None:
+        """Uma sessao que encerra normalmente apaga o proprio arquivo de estado. Se ele sobrou, a sessao
+        anterior foi interrompida (queda, encerramento forcado, falta de energia ou desligamento com a
+        Braia aberta). Fica anotado para `braia estado` e `braia recuperacao`; quando a anterior
+        encerrou normalmente, a anotacao antiga sai."""
+        marca = self.amb.estado / "ultima-queda.json"
+        anterior = ler_execucao(self.amb)
+        try:
+            if anterior.get("pid"):
+                dados = {"detectadaEm": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                         "sessaoIniciadaEm": anterior.get("inicio", ""), "versao": anterior.get("versao", ""),
+                         "porta": anterior.get("porta"), "modo": anterior.get("modo", self.amb.modo)}
+                gravar_atomico(marca, json.dumps(dados) + "\n")
+                self.registro.escrever("braia", "a sessao anterior (iniciada em " + (dados["sessaoIniciadaEm"] or "?")
+                                       + ") nao encerrou normalmente; o que estava em andamento segue a politica do motor")
+            else:
+                marca.unlink()
+        except OSError:
+            pass
 
     def _pai_sumiu(self) -> bool:
         """O executavel de arquivo unico roda em dois processos: o de fora (que a pessoa ve) e este.

@@ -62,6 +62,9 @@ chmod +x "$AQUI/motor-simulado.py"
 # ------------------------------------------------------------------ ambiente isolado
 export HOME="$T/casa"; mkdir -p "$HOME"; unset XDG_DATA_HOME XDG_CONFIG_HOME GH_TOKEN GITHUB_TOKEN BRAIA_GITHUB_TOKEN BRAIA_BASE BRAIA_MODO BRAIA_VERSAO
 export SHELL=/bin/bash
+# As secoes 1 a 15 exercitam o modo local em primeiro plano (o comportamento ate a 0.3.x, hoje pedido com
+# --primeiro-plano); a secao 16 exercita o fluxo novo do computador do cliente.
+export BRAIA_MODO=local BRAIA_PRIMEIRO_PLANO=1
 export CURL_CA_BUNDLE="$T/cert.pem"
 export BRAIA_URL_BASE="https://127.0.0.1:$PORTA_SRV/releases/download"
 export BRAIA_API_BASE="https://127.0.0.1:$PORTA_SRV/api"
@@ -246,8 +249,8 @@ codigo "BRAIA_SEM_PATH=1 instala" 0
 nega "BRAIA_SEM_PATH=1 nao mexe no arquivo do terminal" grep -qsF "braia-testes (instalador)" "$CASA3/.bashrc"
 HOME="$CASA3" bash "$RAIZ/install.sh" --desinstalar --apagar-dados > "$T/saidas/12-ambiente-remover.txt" 2>&1 </dev/null
 if [ "$(id -u)" != 0 ]; then
-  instalar 12-vps-sem-root --modo vps
-  codigo "modo vps sem elevacao e recusado antes de qualquer mudanca" 10
+  instalar 12-servidor-sem-root --modo servidor
+  codigo "modo servidor sem elevacao e recusado antes de qualquer mudanca" 10
   tem_texto "avisa que precisa de sudo" "precisa de elevacao. Repita o comando com sudo"
 fi
 
@@ -294,6 +297,113 @@ instalar 15-apagar --desinstalar --apagar-dados
 codigo "desinstalar apagando os dados" 0
 nega "pasta de dados removida" test -e "$PROG"
 nega "pasta de configuracao removida" test -e "$CONF"
+
+echo "-- 16. computador do cliente: modo LOCAL em segundo plano, interface, atalho e parada"
+# Daqui em diante vale o fluxo novo (sem BRAIA_PRIMEIRO_PLANO): o instalador conclui com `braia concluir`.
+# Casa propria; o aplicativo de mesa e o simulado (BRAIA_APP_EXE), que so adota a conexao e fica vivo.
+CASA4="$T/casa4"; mkdir -p "$CASA4/Desktop"; PORTA4=$((PORTA_BRAIA + 1)); DADOS_APP="$T/dados-app"
+if [ "$SIS" = macos ]; then PROG4="$CASA4/Library/Application Support/braia-testes"; else PROG4="$CASA4/.local/share/braia-testes"; fi
+BIN4="$PROG4/bin/braia"
+chmod +x "$AQUI/app-simulado.py"
+cliente() {  # cliente <nome da saida> [opcoes do instalador...]   (sem terminal: BRAIA_NAO_INTERATIVO=1)
+  SAIDA="$T/saidas/$1.txt"; shift
+  env -u BRAIA_MODO -u BRAIA_PRIMEIRO_PLANO HOME="$CASA4" BRAIA_NAO_INTERATIVO=1 BRAIA_SEM_PATH=1 BRAIA_APP_EXE="$AQUI/app-simulado.py" \
+    BRAIA_APP_DADOS="$DADOS_APP" APP_SIMULADO_SEGUNDOS=900 bash "$RAIZ/install.sh" "$@" > "$SAIDA" 2>&1 </dev/null; RC=$?
+}
+braia4() { env -u BRAIA_MODO -u BRAIA_PRIMEIRO_PLANO HOME="$CASA4" BRAIA_NAO_INTERATIVO=1 BRAIA_APP_EXE="$AQUI/app-simulado.py" BRAIA_APP_DADOS="$DADOS_APP" APP_SIMULADO_SEGUNDOS=900 "$BIN4" "$@"; }
+responde4()      { braia4 estado --json 2>/dev/null | grep -q '"http": 200'; }
+porta4_fechada() { ! (exec 3<>"/dev/tcp/127.0.0.1/$PORTA4") 2>/dev/null; }
+sem_motor4()     { ! pgrep -f "motor-simulado[.]py serve --host 127.0.0.1 --port $PORTA4" >/dev/null; }
+um_servidor4()   { [ "$(pgrep -f "motor-simulado[.]py serve --host 127.0.0.1 --port $PORTA4" | wc -l | tr -d ' ')" = 1 ]; }
+fechar_cliente() { : > "$DADOS_APP/app-simulado.fechar" 2>/dev/null; [ -x "$BIN4" ] && braia4 parar >/dev/null 2>&1; pkill -f "app-simulado[.]py" 2>/dev/null; true; }
+trap 'fechar_cliente; encerrar_tudo' EXIT
+
+cliente 16-sem-modo
+codigo "sem --modo e sem terminal: erro de uso" 2
+tem_texto "explica as opcoes de modo" "falta escolher onde a Braia vai rodar"
+nega "nada foi instalado" test -e "$BIN4"
+cliente 16-vps-sem-destino --modo vps
+codigo "modo vps sem destino e sem terminal: erro de uso" 2
+tem_texto "pede o endereco do servidor e aponta o modo servidor" "precisa do endereco SSH do SEU servidor"
+cliente 16-vps-destino-invalido --modo vps --vps "-oProxyCommand=true"
+codigo "destino que parece opcao do ssh e recusado" 2
+cliente 16-vps-em-outro-modo --modo local --vps usuario@exemplo.invalid
+codigo "--vps fora do modo vps e recusado" 2
+nega "nada foi instalado pelos erros de uso" test -e "$BIN4"
+
+cliente 16-local --modo local --porta "$PORTA4"
+codigo "modo LOCAL: o instalador termina sozinho, com o motor em segundo plano" 0
+tem_texto "o resumo informa modo, partida e interface" "modo LOCAL | iniciou com sucesso: SIM | interface: ABERTA"
+confere "o motor continua em execucao depois que o instalador terminou" responde4
+confere "ha um unico servidor em execucao" um_servidor4
+confere "o modo ficou gravado" sh -c "[ \"\$(HOME='$CASA4' '$BIN4' modo)\" = local ]"
+confere "a interface recebeu a conexao desta instalacao" grep -q "\"url\": \"http://127.0.0.1:$PORTA4\"" "$DADOS_APP/connection.json"
+confere "a conexao tem o rotulo do modo LOCAL" grep -q "Braia LOCAL" "$DADOS_APP/connection.json"
+confere "a interface carregou a conexao (registro que so o aplicativo grava)" grep -q "127.0.0.1:$PORTA4" "$DADOS_APP/connections.json"
+confere "conexao do aplicativo com permissao so do dono" sh -c "[ \"\$(stat -c %a '$DADOS_APP/connection.json' 2>/dev/null || stat -f %Lp '$DADOS_APP/connection.json')\" = 600 ]"
+if [ "$SIS" = macos ]; then
+  LANCADOR="$CASA4/Applications/Braia.app/Contents/MacOS/abrir"
+  confere "atalho: Braia.app criado em ~/Applications" test -x "$LANCADOR"
+  confere "atalho: icone da Braia dentro do pacote" test -s "$CASA4/Applications/Braia.app/Contents/Resources/braia.icns"
+  confere "atalho: alias na Mesa aponta para o Braia.app" sh -c "[ \"\$(readlink '$CASA4/Desktop/Braia')\" = '$CASA4/Applications/Braia.app' ]"
+  abrir_pelo_atalho() { env -u BRAIA_MODO -u BRAIA_PRIMEIRO_PLANO HOME="$CASA4" BRAIA_NAO_INTERATIVO=1 BRAIA_APP_EXE="$AQUI/app-simulado.py" BRAIA_APP_DADOS="$DADOS_APP" APP_SIMULADO_SEGUNDOS=900 "$LANCADOR"; }
+else
+  ATALHO_MENU="$CASA4/.local/share/applications/braia-testes.desktop"; ATALHO_MESA="$CASA4/Desktop/braia-testes.desktop"
+  confere "atalho: .desktop no menu de aplicativos (XDG)" test -s "$ATALHO_MENU"
+  confere "atalho: .desktop na area de trabalho, executavel" test -x "$ATALHO_MESA"
+  # O alvo e bin/braia ou, quando ja ha outro 'braia' na maquina, bin/braia-testes: os dois sao desta instalacao.
+  confere "atalho: aponta para o comando desta instalacao, com o argumento abrir" grep -qE "^Exec=\"$PROG4/bin/braia(-testes)?\" abrir" "$ATALHO_MESA"
+  confere "atalho: usa o icone da Braia copiado para a instalacao" sh -c "test -s \"\$(sed -n 's/^Icon=//p' '$ATALHO_MESA' | head -1)\""
+  confere "atalho: tem as acoes de parar e de estado" sh -c "grep -q '^Exec=.* parar' '$ATALHO_MESA' && grep -q '^Exec=.* estado' '$ATALHO_MESA'"
+  if command -v desktop-file-validate >/dev/null 2>&1; then confere "atalho: valido pelo desktop-file-validate" desktop-file-validate "$ATALHO_MESA"; fi
+  abrir_pelo_atalho() { env -u BRAIA_MODO -u BRAIA_PRIMEIRO_PLANO HOME="$CASA4" BRAIA_NAO_INTERATIVO=1 BRAIA_APP_EXE="$AQUI/app-simulado.py" BRAIA_APP_DADOS="$DADOS_APP" APP_SIMULADO_SEGUNDOS=900 sh -c "$(sed -n 's/^Exec=//p' "$ATALHO_MESA" | head -1)"; }
+fi
+
+cliente 16-atualizar-sem-modo
+codigo "reinstalar sem --modo e sem terminal mantem o modo instalado" 0
+tem_texto "manteve o modo LOCAL" "modo .................... LOCAL"
+confere "nao abriu um segundo servidor" um_servidor4
+
+SAIDA="$T/saidas/16-parar.txt"; braia4 parar > "$SAIDA" 2>&1; RC=$?
+codigo "'braia parar' encerra o motor em segundo plano" 0
+confere "porta fechada depois de parar" porta4_fechada
+confere "nenhum processo do motor sobrou" sem_motor4
+confere "'braia estado' informa que esta parada" sh -c "HOME='$CASA4' '$BIN4' estado | grep -q 'em execucao ............. nao'"
+
+SAIDA="$T/saidas/16-atalho.txt"; abrir_pelo_atalho > "$SAIDA" 2>&1; RC=$?
+codigo "o atalho abre a Braia de novo depois de fechada (motor e interface)" 0
+confere "o motor voltou a responder pelo atalho" responde4
+tem_texto "o atalho confirma a interface aberta" "interface ............... ABERTA"
+SAIDA="$T/saidas/16-atalho-2.txt"; abrir_pelo_atalho > "$SAIDA" 2>&1; RC=$?
+codigo "usar o atalho com tudo ja no ar nao falha" 0
+confere "e nao abre um segundo servidor" um_servidor4
+
+kill -KILL "$(sed -n 's/.*"pid": \([0-9]*\).*/\1/p' "$PROG4/estado/execucao.json" 2>/dev/null)" 2>/dev/null
+esperar 40 porta4_fechada; esperar 10 sem_motor4
+SAIDA="$T/saidas/16-apos-queda.txt"; braia4 abrir > "$SAIDA" 2>&1; RC=$?
+codigo "abre de novo depois de uma queda brusca (kill -9)" 0
+confere "sem servidor duplicado depois da queda" um_servidor4
+confere "'braia estado' informa que a sessao anterior nao encerrou normalmente" sh -c "HOME='$CASA4' '$BIN4' estado | grep -q 'ultima queda'"
+confere "'braia recuperacao' explica o que acontece com o que estava em andamento" sh -c "HOME='$CASA4' '$BIN4' recuperacao | grep -q 'NAO e repetida sozinha'"
+braia4 parar >/dev/null 2>&1
+SAIDA="$T/saidas/16-apos-parada-limpa.txt"; braia4 abrir > "$SAIDA" 2>&1; RC=$?
+codigo "abre de novo depois de uma parada normal" 0
+nega "depois de uma parada normal a marca de queda sai" sh -c "HOME='$CASA4' '$BIN4' estado | grep -q 'ultima queda'"
+
+TOKEN4="$(sed -n 's/^HERMES_DASHBOARD_SESSION_TOKEN=//p' "$CASA4/.config/braia-testes/servidor.env" "$PROG4/config/servidor.env" 2>/dev/null | tr -d '"' | head -1)"
+[ -n "$TOKEN4" ] && printf '%s\n' "$TOKEN4" > "$T/token-cliente.txt"
+confere "achei a credencial de acesso desta instalacao para a varredura" test -s "$T/token-cliente.txt"
+nega "credencial de acesso ausente das telas do fluxo novo" grep -rqF -f "$T/token-cliente.txt" "$T/saidas"
+nega "credencial de acesso ausente dos registros" grep -rqF -f "$T/token-cliente.txt" "$PROG4/registros"
+nega "nenhum inicio automatico criado pelo modo LOCAL" sh -c "test -e '$CASA4/.config/autostart' || test -e '$CASA4/.config/systemd' || test -e '$CASA4/Library/LaunchAgents'"
+
+cliente 16-desinstalar --desinstalar --apagar-dados
+codigo "desinstalar sem --modo usa o modo instalado e apaga os dados" 0
+confere "motor encerrado pela desinstalacao" sem_motor4
+nega "atalhos removidos" sh -c "test -e '$CASA4/Desktop/braia-testes.desktop' || test -e '$CASA4/.local/share/applications/braia-testes.desktop' || test -e '$CASA4/Applications/Braia.app' || test -L '$CASA4/Desktop/Braia'"
+nega "pasta de dados removida" test -e "$PROG4"
+nega "dados do aplicativo removidos" test -e "$DADOS_APP/connection.json"
+fechar_cliente
 
 echo
 echo "== resultado: $PASSOU passaram, $FALHOU falharam ($SIS-$ARQ, atual $V_ATUAL, anterior $V_ANT)"

@@ -166,7 +166,7 @@ jobs:
         if: ${{ !cancelled() && steps.guardar.outcome == 'success' }}
         run: python -m unittest discover -s testes -p "test_*.py"
 
-      - name: Instalacao em uma linha, modo local (usuario comum no Linux e no macOS)
+      - name: Instalacao em uma linha no computador do cliente (modo LOCAL em primeiro e em segundo plano, atalho, interface simulada)
         id: instalador
         if: ${{ !cancelled() && steps.guardar.outcome == 'success' }}
         run: |
@@ -179,7 +179,7 @@ jobs:
             bash testes/testar-instalador.sh "$PWD/$atual" "$PWD/$anterior" "$RUNNER_TEMP/bancada"
           fi
 
-      - name: Servico do sistema, modo vps (systemd, LaunchDaemon ou Windows Service; com elevacao)
+      - name: Servico do sistema, modo servidor (systemd, LaunchDaemon ou Windows Service; com elevacao)
         id: servico
         if: ${{ !cancelled() && steps.guardar.outcome == 'success' }}
         run: |
@@ -209,8 +209,8 @@ jobs:
             echo "|---|---|"
             echo "| compilacao | $R_COMPILAR |"
             echo "| testes de unidade | $R_UNIDADE |"
-            echo "| instalacao em uma linha (modo local) | $R_INSTALADOR |"
-            echo "| servico do sistema (modo vps) | $R_SERVICO |"
+            echo "| instalacao em uma linha (computador do cliente) | $R_INSTALADOR |"
+            echo "| servico do sistema (modo servidor) | $R_SERVICO |"
           } >> "$GITHUB_STEP_SUMMARY"
           # As saidas das bancadas ficam legiveis para o envio abaixo (a bancada de servico roda como root).
           if [ "$FAMILIA" != windows ]; then sudo chmod -R a+rX "$RUNNER_TEMP/bancada-servico/saidas" 2>/dev/null || true; fi

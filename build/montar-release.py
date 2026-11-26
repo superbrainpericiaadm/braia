@@ -34,7 +34,7 @@ ALVOS = [
     ("windows-x64", "Windows x64", ".exe"), ("windows-arm64", "Windows ARM64", ".exe"),
 ]
 ETAPAS = [("compilacao", "compilacao"), ("unidade", "testes de unidade"),
-          ("instalacao_local", "instalacao em uma linha (modo local)"), ("servico_vps", "servico do sistema (modo vps)")]
+          ("instalacao_local", "instalacao em uma linha (modos do computador do cliente)"), ("servico_vps", "servico do sistema (modo servidor)")]
 TEXTO = {"success": "passou", "failure": "FALHOU", "skipped": "nao executado", "cancelled": "cancelado", "": "sem registro"}
 
 
@@ -120,30 +120,47 @@ def main() -> int:
     agora = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     manifesto = {"produto": versao_json["marca"], "canal": versao_json["canal"], "versao": versao, "tag": f"v{versao}",
                  "repositorio": repositorio, "commit": a.commit, "gerado_utc": agora, "motor": versao_json.get("motor", {}),
-                 "arquivos": arquivos, "indisponiveis": indisponiveis}
+                 "aplicativo": versao_json.get("aplicativo", {}), "arquivos": arquivos, "indisponiveis": indisponiveis}
     (saida / "manifesto.json").write_text(json.dumps(manifesto, indent=2, ensure_ascii=True) + "\n",
                                           encoding="ascii", newline="\n")
 
     bruto = f"https://raw.githubusercontent.com/{repositorio}/main"
+    app = versao_json.get("aplicativo") or {}
+    com_app = ", ".join(f"`{alvo}`" for alvo in sorted(app.get("arquivos") or {})) or "nenhuma"
+    ps = f"& ([scriptblock]::Create((irm {bruto}/install.ps1)))"
     linhas = [f"# Braia de testes {versao}", "",
               "Release de **testes** da Super Brain. Nao e a versao de producao.", "",
               "## Instalar em uma linha", "",
-              "| Sistema | Modo | Onde colar | Comando |", "|---|---|---|---|",
-              f"| Linux e macOS | local | Terminal, usuario comum | `curl -fsSL {bruto}/install.sh \\| bash` |",
-              f"| Linux e macOS | vps | Terminal da maquina remota | `curl -fsSL {bruto}/install.sh \\| sudo bash -s -- --modo vps` |",
-              f"| Windows | local | PowerShell, usuario comum | `irm {bruto}/install.ps1 \\| iex` |",
-              f"| Windows | vps | PowerShell como Administrador, na maquina remota | `& ([scriptblock]::Create((irm {bruto}/install.ps1))) -Modo vps` |",
+              "O comando principal pergunta onde a Braia vai rodar. **LOCAL**: motor, agendador, dados e interface no "
+              "computador. **VPS**: motor, agendador e dados no servidor do cliente (Linux com systemd); o computador so "
+              "abre a interface, por tunel SSH.", "",
+              "| Sistema | Comando principal (terminal comum, sem administrador) |", "|---|---|",
+              f"| Windows | `irm {bruto}/install.ps1 \\| iex` |",
+              f"| Linux | `curl -fsSL {bruto}/install.sh \\| bash` |",
+              f"| macOS | `curl -fsSL {bruto}/install.sh \\| bash` |", "",
+              "| Sistema | Modo | Comando |", "|---|---|---|",
+              f"| Windows | LOCAL | `{ps} -Modo local` |",
+              f"| Windows | VPS | `{ps} -Modo vps -Vps usuario@endereco` |",
+              f"| Linux e macOS | LOCAL | `curl -fsSL {bruto}/install.sh \\| bash -s -- --modo local` |",
+              f"| Linux e macOS | VPS | `curl -fsSL {bruto}/install.sh \\| bash -s -- --modo vps --vps usuario@endereco` |",
+              f"| Linux e macOS, no proprio servidor | servidor | `curl -fsSL {bruto}/install.sh \\| sudo bash -s -- --modo servidor` |",
+              f"| Windows, no proprio servidor | servidor | PowerShell como Administrador: `{ps} -Modo servidor` |",
+              "", "No modo VPS, o que roda no computador e a interface, o atalho e o tunel; o motor, o agendador e os dados "
+              "ficam no servidor e continuam com o computador desligado. O modo `servidor` e o que ate a 0.3.x se chamava `vps`.",
               "", f"Para esta versao exata, acrescente `--versao {versao}` (ou `-Versao {versao}` no Windows). "
               "Com o repositorio privado, ou enquanto a release for rascunho, veja `docs/INSTALACAO.md`.", "",
+              f"Interface com a identidade Braia (aplicativo de mesa {app.get('versao', '?')}, release `{app.get('tag', '?')}`): "
+              f"disponivel para {com_app}. Nas demais plataformas o motor e instalado e a interface fica indisponivel "
+              "(o instalador informa; nenhum painel generico e aberto no lugar).", "",
               "## Arquivos e verificacao", "",
-              "| Plataforma | Arquivo | Unidade | Instalacao local | Servico (vps) |", "|---|---|---|---|---|"]
+              "| Plataforma | Arquivo | Unidade | Instalacao (cliente) | Servico (servidor) |", "|---|---|---|---|---|"]
     for item in arquivos:
         v = item["verificacao"]
         linhas.append(f"| {item['titulo']} | `{item['arquivo']}` | {TEXTO.get(v['unidade'], v['unidade'])} | "
                       f"{TEXTO.get(v['instalacao_local'], v['instalacao_local'])} | {TEXTO.get(v['servico_vps'], v['servico_vps'])} |")
     for item in indisponiveis:
         linhas.append(f"| {item['titulo']} | indisponivel: {item['motivo']} | - | - | - |")
-    linhas += ["", "As colunas vem dos executores do GitHub Actions desta compilacao, com o motor simulado. "
+    linhas += ["", "As colunas vem dos executores do GitHub Actions desta compilacao, com o motor e o aplicativo simulados. "
                "Elas nao substituem a homologacao na maquina de um cliente.", "",
                "Integridade: os instaladores conferem o SHA-256 de cada executavel contra o `SHA256SUMS.txt` desta release "
                "antes de instalar. Os executaveis nao tem assinatura de codigo.", "",

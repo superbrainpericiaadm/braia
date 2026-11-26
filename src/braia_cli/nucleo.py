@@ -54,6 +54,8 @@ COMANDO: str = _comando_chamado()
 MOTOR: dict = DADOS["motor"]
 PORTA_LOCAL = int(DADOS["portas"]["local"])
 PORTA_VPS = int(DADOS["portas"]["vps"])
+PORTA_TUNEL = int(DADOS["portas"].get("tunel", 59250))     # modo VPS: ponta local do tunel SSH
+APLICATIVO: dict = DADOS.get("aplicativo") or {}            # aplicativo de mesa (interface com a identidade Braia)
 TITULO = "Braia de testes" if CANAL == "testes" else "Braia"
 
 if sys.platform.startswith("win"):
@@ -249,9 +251,12 @@ def garantir_token(amb: Ambiente) -> bool:
 _SEM_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def sonda(porta: int, token: str = "", limite: float = 8.0) -> tuple[int, int, bytes]:
+ROTA_COM_CREDENCIAL = "/api/sessions?limit=1"      # /api/status e publica no motor; esta exige a credencial
+
+
+def sonda(porta: int, token: str = "", limite: float = 8.0, caminho: str = "/api/status") -> tuple[int, int, bytes]:
     """Pergunta o estado ao servidor desta maquina. Devolve (codigo HTTP ou 0, ms, corpo)."""
-    pedido = urllib.request.Request(f"http://127.0.0.1:{porta}/api/status")
+    pedido = urllib.request.Request(f"http://127.0.0.1:{porta}{caminho}")
     if token:
         pedido.add_header("X-Hermes-Session-Token", token)
     t0 = time.monotonic()
@@ -501,6 +506,13 @@ def ler_execucao(amb: Ambiente) -> dict:
         return {}
 
 
+def recurso(nome: str) -> Path:
+    """Arquivo que acompanha o executavel (icones da marca usados nos atalhos)."""
+    if CONGELADO:
+        return Path(getattr(sys, "_MEIPASS", "")) / "recursos" / nome
+    return Path(__file__).resolve().parents[2] / "build" / "recursos" / nome
+
+
 def informacoes_de_versao() -> dict:
     b = DADOS.get("build", {})
     return {
@@ -508,4 +520,5 @@ def informacoes_de_versao() -> dict:
         "motor": MOTOR["nome"], "motorVersao": MOTOR["versao"], "motorCommit": MOTOR["commit"],
         "compilacao": {"origem": b.get("origem", ""), "commit": b.get("commit", ""), "data": b.get("data", "")},
         "congelado": CONGELADO,
+        "aplicativo": {"versao": APLICATIVO.get("versao", ""), "disponivelAqui": f"{SISTEMA}-{ARQ}" in (APLICATIVO.get("arquivos") or {})},
     }

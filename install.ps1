@@ -1,30 +1,42 @@
 # Braia de testes (Super Brain) - instalador de uma linha para Windows (x64 e ARM64).
 #
-#   Modo local  (PowerShell comum, SEM administrador; a Braia roda em primeiro plano nesta janela):
+#   Comando principal (PowerShell comum, SEM administrador; pergunta LOCAL ou VPS):
 #     irm https://raw.githubusercontent.com/<organizacao>/<repositorio>/main/install.ps1 | iex
 #
-#   Modo vps    (PowerShell aberto COMO ADMINISTRADOR na maquina remota; a Braia vira Windows Service):
-#     & ([scriptblock]::Create((irm https://raw.githubusercontent.com/<organizacao>/<repositorio>/main/install.ps1))) -Modo vps
+#   LOCAL    motor, agendador, dados e interface NESTE computador:
+#     & ([scriptblock]::Create((irm <endereco do install.ps1>))) -Modo local
+#   VPS      motor, agendador e dados no SEU servidor (Linux); este computador so abre a interface (tunel SSH):
+#     & ([scriptblock]::Create((irm <endereco do install.ps1>))) -Modo vps -Vps usuario@endereco
+#   SERVIDOR esta maquina E o servidor (PowerShell COMO ADMINISTRADOR; a Braia vira Windows Service):
+#     & ([scriptblock]::Create((irm <endereco do install.ps1>))) -Modo servidor
 #
 # O que faz: detecta a arquitetura, baixa o braia.exe da release (HTTPS), confere o SHA-256, prova que
-# o executavel roda nesta maquina, instala e inicia no modo pedido. Se algo falhar (download,
-# integridade, artefato incompativel ou partida), a instalacao anterior continua valendo. Nenhuma
-# credencial vai para a linha de comando ou para a tela.
+# o executavel roda nesta maquina, instala e conclui no modo pedido (interface, atalho, partida). Se
+# algo falhar (download, integridade, artefato incompativel ou partida), a instalacao anterior continua
+# valendo. Nenhuma credencial vai para a linha de comando ou para a tela.
 #
-# Parametros: -Modo local|vps  -Versao X.Y.Z  -Porta N  -NaoIniciar  -Enxuto  -Sha256 HEX
+# Parametros: -Modo local|vps|servidor  -Vps usuario@endereco[:porta]  -PortaRemota N  -Sim
+#             -Versao X.Y.Z  -Porta N  -NaoIniciar  -PrimeiroPlano  -SemApp  -SemAtalho  -Enxuto  -Sha256 HEX
 #             -ExigirAtestado  -SemPath  -Repositorio org/repo  -Desinstalar [-ApagarDados]  -Ajuda
-# Ambiente:   BRAIA_MODO, BRAIA_VERSAO, BRAIA_PORTA, BRAIA_SEM_PATH=1, BRAIA_REPOSITORIO, GH_TOKEN ou BRAIA_GITHUB_TOKEN
-#             (repositorio privado; so leitura), BRAIA_URL_BASE (espelho HTTPS), BRAIA_API_BASE.
+# Ambiente:   BRAIA_MODO, BRAIA_VPS, BRAIA_VERSAO, BRAIA_PORTA, BRAIA_SEM_PATH=1, BRAIA_SEM_APP=1, BRAIA_NAO_INTERATIVO=1,
+#             BRAIA_PRIMEIRO_PLANO=1 (o mesmo que -PrimeiroPlano, no modo local), BRAIA_REPOSITORIO, GH_TOKEN ou BRAIA_GITHUB_TOKEN (repositorio privado; so leitura),
+#             BRAIA_URL_BASE (espelho HTTPS), BRAIA_API_BASE.
 # Saida ($LASTEXITCODE): 0 ok | 2 uso | 10 precisa de administrador | 11 requisito | 30 download
 #             31 integridade | 32 artefato incompativel | 33 outra instalacao em andamento | demais: do braia.
 [CmdletBinding()]
 param(
   [string]$Modo,
+  [string]$Vps,
+  [int]$PortaRemota = 0,
+  [switch]$Sim,
   [string]$Versao,
   [int]$Porta = 0,
   [string]$Repositorio,
   [string]$Sha256,
   [switch]$NaoIniciar,
+  [switch]$PrimeiroPlano,
+  [switch]$SemApp,
+  [switch]$SemAtalho,
   [switch]$Enxuto,
   [switch]$ExigirAtestado,
   [switch]$SemPath,
@@ -34,7 +46,7 @@ param(
 )
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
-$BraiaVersaoPadrao = '0.3.2'
+$BraiaVersaoPadrao = '0.4.0'
 $BraiaRepositorioPadrao = 'superbrainpericiaadm/braia-testes'
 $BraiaMarca = 'braia-testes'
 $BraiaComando = 'braia'
@@ -42,6 +54,8 @@ $BraiaComando = 'braia'
 
 $BraiaOpcoes = @{
   Modo = $Modo; Versao = $Versao; Porta = $Porta; Repositorio = $Repositorio; Sha256 = $Sha256
+  Vps = $Vps; PortaRemota = $PortaRemota; Sim = [bool]$Sim; PrimeiroPlano = [bool]$PrimeiroPlano
+  SemApp = ([bool]$SemApp -or $env:BRAIA_SEM_APP -eq '1'); SemAtalho = [bool]$SemAtalho
   NaoIniciar = [bool]$NaoIniciar; Enxuto = [bool]$Enxuto; ExigirAtestado = [bool]$ExigirAtestado; SemPath = ([bool]$SemPath -or $env:BRAIA_SEM_PATH -eq '1')
   Desinstalar = [bool]$Desinstalar; ApagarDados = [bool]$ApagarDados; Ajuda = [bool]$Ajuda
   VersaoPadrao = $BraiaVersaoPadrao; RepositorioPadrao = $BraiaRepositorioPadrao; Marca = $BraiaMarca; Comando = $BraiaComando
@@ -84,17 +98,69 @@ $BraiaOpcoes = @{
   function Mostrar-Ajuda {
     Diz 'Braia de testes (Super Brain) - instalador para Windows'
     Diz ''
-    Diz '  Modo local (PowerShell comum; a Braia roda em primeiro plano nesta janela):'
+    Diz '  Comando principal (PowerShell comum; pergunta LOCAL ou VPS):'
     Diz '    irm <endereco do install.ps1> | iex'
-    Diz '  Modo vps (PowerShell como Administrador; a Braia vira Windows Service):'
-    Diz '    & ([scriptblock]::Create((irm <endereco do install.ps1>))) -Modo vps'
+    Diz '  LOCAL (tudo neste computador):'
+    Diz '    & ([scriptblock]::Create((irm <endereco do install.ps1>))) -Modo local'
+    Diz '  VPS (roda no SEU servidor Linux; este computador so abre a interface):'
+    Diz '    & ([scriptblock]::Create((irm <endereco do install.ps1>))) -Modo vps -Vps usuario@endereco'
+    Diz '  SERVIDOR (esta maquina e o servidor; PowerShell como Administrador; Windows Service):'
+    Diz '    & ([scriptblock]::Create((irm <endereco do install.ps1>))) -Modo servidor'
     Diz ''
-    Diz '  -Modo local|vps   -Versao X.Y.Z   -Porta N   -NaoIniciar   -Enxuto   -Sha256 HEX'
-    Diz '  -ExigirAtestado   -SemPath   -Repositorio org/repo   -Desinstalar [-ApagarDados]'
-    Diz '  Ambiente: BRAIA_MODO, BRAIA_VERSAO, BRAIA_PORTA, BRAIA_SEM_PATH=1, BRAIA_REPOSITORIO, GH_TOKEN ou BRAIA_GITHUB_TOKEN,'
-    Diz '            BRAIA_URL_BASE (espelho HTTPS), BRAIA_API_BASE.'
+    Diz '  -Modo local|vps|servidor   -Vps usuario@endereco[:porta]   -PortaRemota N   -Sim'
+    Diz '  -Versao X.Y.Z   -Porta N   -NaoIniciar   -PrimeiroPlano   -SemApp   -SemAtalho   -Enxuto'
+    Diz '  -Sha256 HEX   -ExigirAtestado   -SemPath   -Repositorio org/repo   -Desinstalar [-ApagarDados]'
+    Diz '  Ambiente: BRAIA_MODO, BRAIA_VPS, BRAIA_VERSAO, BRAIA_PORTA, BRAIA_SEM_PATH=1, BRAIA_SEM_APP=1, BRAIA_NAO_INTERATIVO=1,'
+    Diz '            BRAIA_REPOSITORIO, GH_TOKEN ou BRAIA_GITHUB_TOKEN, BRAIA_URL_BASE (espelho HTTPS), BRAIA_API_BASE.'
     Diz '  Saida: 0 ok | 2 uso | 10 precisa de administrador | 11 requisito | 30 download | 31 integridade'
     Diz '         32 artefato incompativel | 33 outra instalacao em andamento | demais: codigo do braia.'
+  }
+
+  # ---------------------------------------------------------------------------- modo (LOCAL, VPS ou servidor)
+  function Ha-Terminal {      # ha uma pessoa numa janela de console? (colado com `irm | iex`, a entrada continua sendo o teclado)
+    if ($env:BRAIA_NAO_INTERATIVO -eq '1') { return $false }
+    try { return ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) } catch { return $false }
+  }
+  function Modo-Ja-Instalado {      # 'local' ou 'vps' quando ha instalacao deste usuario; '' quando nao ha
+    $base = if ($env:BRAIA_BASE) { $env:BRAIA_BASE } else { Join-Path $env:LOCALAPPDATA $Marca }
+    $exe = Join-Path (Join-Path $base 'bin') "$Comando.exe"
+    if (-not (Test-Path -LiteralPath $exe)) { return '' }
+    try {
+      $r = Rodar-Nativo $exe @('modo')
+      if ($r.Codigo -eq 0 -and (@($r.Saida -split "`n")[0]).Trim() -eq 'vps') { return 'vps' }
+    } catch { }
+    return 'local'
+  }
+  function Escolher-Modo {
+    $atual = Modo-Ja-Instalado
+    $semTerminal = ("falta escolher onde a Braia vai rodar, e nao ha janela interativa para perguntar. Repita com:`n" +
+      "    -Modo local                             (tudo neste computador)`n" +
+      "    -Modo vps -Vps usuario@endereco         (roda no seu servidor; este computador so abre a interface)`n" +
+      "    -Modo servidor                          (esta maquina e o servidor; PowerShell como Administrador)`n" +
+      "  Exemplo:  & ([scriptblock]::Create((irm <endereco do install.ps1>))) -Modo local")
+    if (-not (Ha-Terminal)) {
+      if ($atual) { return $atual }      # atualizacao sem terminal: o modo instalado e mantido
+      Falhar $S.Uso $semTerminal
+    }
+    Diz ''
+    Diz 'Braia de testes - onde a Braia vai rodar?'
+    Diz ''
+    Diz '  1) LOCAL  - neste computador. Motor, agendador, dados e interface ficam aqui.'
+    Diz '              Com o computador desligado ou suspenso, nada roda.'
+    Diz '  2) VPS    - no SEU servidor (Linux). Ele roda tudo, mesmo com este computador desligado;'
+    Diz '              este computador so abre a interface. Voce informa o endereco SSH do servidor.'
+    Diz '  3) SERVIDOR - esta maquina E o servidor: a Braia vira Windows Service aqui (precisa de Administrador).'
+    Diz ''
+    $pergunta = if ($atual) { "Escolha [1/2/3] (Enter mantem o modo instalado: $atual)" } else { 'Escolha [1/2/3]' }
+    try { $resposta = [string](Read-Host $pergunta) }
+    catch { if ($atual) { return $atual }; Falhar $S.Uso $semTerminal }
+    switch (($resposta -replace '\s', '').ToLowerInvariant()) {
+      '1' { return 'local' } 'local' { return 'local' }
+      '2' { return 'vps' } 'vps' { return 'vps' }
+      '3' { return 'servidor' } 'servidor' { return 'servidor' }
+      '' { if ($atual) { return $atual }; Falhar $S.Uso 'nenhum modo escolhido. Repita e responda 1, 2 ou 3 (ou use -Modo).' }
+      default { Falhar $S.Uso "resposta nao reconhecida: '$resposta'. Repita e responda 1, 2 ou 3 (ou use -Modo)." }
+    }
   }
 
   # ---------------------------------------------------------------------------- download (so HTTPS)
@@ -211,7 +277,9 @@ $BraiaOpcoes = @{
     if ($Op.Ajuda) { Mostrar-Ajuda; $global:LASTEXITCODE = 0; return }
 
     # ---- opcoes (parametro > variavel de ambiente > padrao)
-    $Modo = if ($Op.Modo) { $Op.Modo } elseif ($env:BRAIA_MODO) { $env:BRAIA_MODO } else { 'local' }
+    $Modo = if ($Op.Modo) { $Op.Modo } elseif ($env:BRAIA_MODO) { $env:BRAIA_MODO } else { '' }
+    $VpsDestino = if ($Op.Vps) { $Op.Vps } elseif ($env:BRAIA_VPS) { $env:BRAIA_VPS } else { '' }
+    $PortaRemota = [int]$Op.PortaRemota
     $Versao = if ($Op.Versao) { $Op.Versao } elseif ($env:BRAIA_VERSAO) { $env:BRAIA_VERSAO } else { $Op.VersaoPadrao }
     $Repo = if ($Op.Repositorio) { $Op.Repositorio } elseif ($env:BRAIA_REPOSITORIO) { $env:BRAIA_REPOSITORIO } else { $Op.RepositorioPadrao }
     $Porta = if ($Op.Porta) { [int]$Op.Porta } elseif ($env:BRAIA_PORTA) { [int]$env:BRAIA_PORTA } else { 0 }
@@ -224,7 +292,24 @@ $BraiaOpcoes = @{
     }
     $Versao = $Versao -replace '^v', ''
     $Modo = $Modo.ToLowerInvariant()
-    if ($Modo -notin 'local', 'vps') { Falhar $S.Uso "modo invalido: '$Modo' (use: -Modo local  ou  -Modo vps)" }
+    if (-not $Modo -and $VpsDestino) { $Modo = 'vps' }
+    if (-not $Modo -and $Op.Desinstalar) { $Modo = Modo-Ja-Instalado; if (-not $Modo) { $Modo = 'local' } }
+    if (-not $Modo) { $Modo = Escolher-Modo }
+    if ($Modo -notin 'local', 'vps', 'servidor') { Falhar $S.Uso "modo invalido: '$Modo' (use: -Modo local, -Modo vps -Vps usuario@endereco  ou  -Modo servidor)" }
+    if ($VpsDestino) {
+      if ($Modo -ne 'vps') { Falhar $S.Uso "-Vps so vale com -Modo vps (recebi -Modo $Modo)." }
+      if ($VpsDestino -notmatch '^([A-Za-z0-9_][A-Za-z0-9._-]*@)?[A-Za-z0-9][A-Za-z0-9._-]*(:[0-9]{1,5})?$') {
+        Falhar $S.Uso "destino invalido em -Vps: '$VpsDestino' (use usuario@endereco, usuario@endereco:porta ou um apelido do seu arquivo .ssh\config)"
+      }
+    }
+    if ($Modo -eq 'vps' -and -not $VpsDestino -and -not $Op.Desinstalar -and -not (Ha-Terminal) -and (Modo-Ja-Instalado) -ne 'vps') {
+      Falhar $S.Uso ("o modo vps precisa do endereco SSH do SEU servidor, e nao ha janela interativa para perguntar. Repita com:`n" +
+        "    -Modo vps -Vps usuario@endereco[:porta]`n" +
+        "  Se ESTA maquina e o servidor, o modo e outro (PowerShell como Administrador):  -Modo servidor")
+    }
+    if ($Op.PrimeiroPlano -and $Modo -ne 'local') { Falhar $S.Uso '-PrimeiroPlano so vale no modo local.' }
+    $PrimeiroPlano = [bool]($Op.PrimeiroPlano -or ($env:BRAIA_PRIMEIRO_PLANO -eq '1' -and $Modo -eq 'local'))
+    if ($PortaRemota -and ($PortaRemota -lt 1024 -or $PortaRemota -gt 65535)) { Falhar $S.Uso "porta invalida em -PortaRemota: $PortaRemota (use um numero de 1024 a 65535)" }
     if ($Versao -notmatch '^\d+\.\d+\.\d+([-+][0-9A-Za-z.]+)?$') { Falhar $S.Uso "versao invalida: '$Versao' (exemplo: -Versao 0.3.0)" }
     if ($Repo -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { Falhar $S.Uso "repositorio invalido: '$Repo' (formato: organizacao/repositorio)" }
     if ($Porta -and ($Porta -lt 1024 -or $Porta -gt 65535)) { Falhar $S.Uso "porta invalida: $Porta (use um numero de 1024 a 65535)" }
@@ -255,7 +340,7 @@ $BraiaOpcoes = @{
       default { Falhar $S.Incompativel "arquitetura sem executavel da Braia: $arqSo. Disponiveis: x64 (Intel/AMD de 64 bits) e arm64." }
     }
     $EAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-    if ($Modo -eq 'local') {
+    if ($Modo -ne 'servidor') {
       $Prog = if ($env:BRAIA_BASE) { $env:BRAIA_BASE } else { Join-Path $env:LOCALAPPDATA $Marca }
     } else {
       $arquivosDeProgramas = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
@@ -269,25 +354,27 @@ $BraiaOpcoes = @{
 
     # ---- desinstalar
     if ($Op.Desinstalar) {
-      if ($Modo -eq 'vps' -and -not $EAdmin) { Falhar $S.Privilegio 'remover o servico do sistema precisa de elevacao: abra o PowerShell como Administrador e repita.' }
+      if ($Modo -eq 'servidor' -and -not $EAdmin) { Falhar $S.Privilegio 'remover o servico do sistema precisa de elevacao: abra o PowerShell como Administrador e repita.' }
       if (-not (Test-Path -LiteralPath $Exe)) {
-        [void](Ajustar-Path $BinDir ($Modo -eq 'vps') $true)
+        [void](Ajustar-Path $BinDir ($Modo -eq 'servidor') $true)
         Diz "A Braia nao esta instalada neste modo ($Modo) nesta maquina; nada a remover."
         $global:LASTEXITCODE = 0; return
       }
       $argumentos = @('--confirmo'); if ($Op.ApagarDados) { $argumentos += '--apagar-dados' }
       $ErrorActionPreference = 'Continue'
-      if ($Modo -eq 'vps') { & $Exe servico desinstalar @argumentos } else { & $Exe desinstalar @argumentos }
+      if ($Modo -eq 'servidor') { & $Exe servico desinstalar @argumentos } else { & $Exe desinstalar @argumentos }
       $rc = $LASTEXITCODE
       $ErrorActionPreference = 'Stop'
-      [void](Ajustar-Path $BinDir ($Modo -eq 'vps') $true)
+      [void](Ajustar-Path $BinDir ($Modo -eq 'servidor') $true)
       $global:LASTEXITCODE = $rc; return
     }
 
     Diz 'Braia de testes - instalador (Super Brain)'
     Diz "  sistema ................. windows $Arq"
-    if ($Modo -eq 'local') { Diz '  modo .................... local (primeiro plano nesta janela; sem inicio automatico)' }
-    else { Diz '  modo .................... vps (Windows Service; inicia com a maquina e reinicia em caso de falha)' }
+    if ($Modo -eq 'local' -and $PrimeiroPlano) { Diz '  modo .................... local (primeiro plano nesta janela; sem inicio automatico)' }
+    elseif ($Modo -eq 'local') { Diz '  modo .................... LOCAL (motor, agendador, dados e interface neste computador)' }
+    elseif ($Modo -eq 'vps') { Diz ("  modo .................... VPS (roda no seu servidor" + $(if ($VpsDestino) { " $VpsDestino" } else { '' }) + '; este computador so abre a interface)') }
+    else { Diz '  modo .................... servidor (Windows Service; inicia com a maquina e reinicia em caso de falha)' }
     Diz "  versao .................. $Versao (release v$Versao de $Repo)"
     if (Test-Path -LiteralPath $Exe) {
       $E.TinhaAnterior = $true
@@ -295,9 +382,23 @@ $BraiaOpcoes = @{
       $E.VersaoAnterior = if ($existente -and $existente.versao) { "versao $($existente.versao)" } else { 'versao desconhecida' }
       Diz "  instalacao existente .... $($E.VersaoAnterior) (configuracao e dados serao preservados)"
     }
-    if ($Modo -eq 'vps' -and -not $EAdmin) {
-      Falhar $S.Privilegio ("o modo vps registra um Windows Service e precisa de elevacao.`n" +
+    if ($Modo -eq 'servidor' -and -not $EAdmin) {
+      Falhar $S.Privilegio ("o modo servidor registra um Windows Service e precisa de elevacao.`n" +
         "  Abra o PowerShell como Administrador (botao direito > Executar como administrador) e repita o comando.")
+    }
+    if ($Modo -eq 'vps') {
+      # Ate a 0.3.x o Windows Service se chamava "modo vps". Quem repete aquele comando no servidor recebe o novo nome.
+      $arquivosDeProgramas = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+      if ($EAdmin -and (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $arquivosDeProgramas $Marca) 'bin') "$Comando.exe"))) {
+        Falhar $S.Uso ("nesta maquina a Braia esta instalada como SERVIDOR (Windows Service; ate a versao 0.3.x esse modo se chamava 'vps').`n" +
+          "  Para atualizar ou reinstalar o servidor, use (PowerShell como Administrador):  -Modo servidor`n" +
+          "  O modo vps de agora e para o SEU computador: ele instala a interface e conecta ao seu servidor Linux por SSH.")
+      }
+      $ssh = Get-Command ssh.exe -ErrorAction SilentlyContinue
+      if (-not $ssh -and -not (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'))) {
+        Falhar $S.Requisito ("falta o cliente SSH do Windows (ssh.exe); o modo vps conecta ao seu servidor por ele.`n" +
+          "  Instale em: Configuracoes > Sistema > Recursos opcionais > Adicionar recurso > Cliente OpenSSH, e repita o comando.")
+      }
     }
 
     # ---- uma instalacao por vez nesta pasta
@@ -369,9 +470,12 @@ $BraiaOpcoes = @{
 
     # A Braia local em execucao continua com o executavel antigo ate ser encerrada; nao abrimos uma segunda.
     $jaRodando = $false
-    if ($Modo -eq 'local' -and $E.TinhaAnterior) {
+    if ($Modo -ne 'servidor' -and $E.TinhaAnterior) {
       $estadoAtual = Ler-Json-Do-Braia $Exe @('estado', '--json')
-      $jaRodando = [bool]($estadoAtual -and $estadoAtual.emExecucao)
+      if ($estadoAtual) {
+        if ($estadoAtual.PSObject.Properties['motorLocalEmExecucao']) { $jaRodando = [bool]$estadoAtual.motorLocalEmExecucao }
+        else { $jaRodando = [bool]$estadoAtual.emExecucao }
+      }
     }
 
     # ---- troca: um .exe em uso pode ser renomeado, nao sobrescrito; o anterior fica guardado
@@ -416,10 +520,10 @@ $BraiaOpcoes = @{
     $outroBraia = Get-Command $Comando -ErrorAction SilentlyContinue | Where-Object { $_.Source -ne $Exe } | Select-Object -First 1
     $noPath = $false
     if (-not $Op.SemPath) {
-      $mudou = Ajustar-Path $BinDir ($Modo -eq 'vps') $false
+      $mudou = Ajustar-Path $BinDir ($Modo -eq 'servidor') $false
       if (@($env:Path -split ';' | ForEach-Object { $_.TrimEnd('\').ToLowerInvariant() }) -notcontains $BinDir.TrimEnd('\').ToLowerInvariant()) { $env:Path = $env:Path.TrimEnd(';') + ';' + $BinDir }
       $noPath = $true
-      if ($mudou) { Diz "  PATH .................... $BinDir acrescentado ao PATH $(if ($Modo -eq 'vps') { 'do sistema' } else { 'do usuario' }) (vale nesta janela e nos proximos terminais)" }
+      if ($mudou) { Diz "  PATH .................... $BinDir acrescentado ao PATH $(if ($Modo -eq 'servidor') { 'do sistema' } else { 'do usuario' }) (vale nesta janela e nos proximos terminais)" }
     }
     if ($outroBraia) {
       Aviso "ja existe outro '$Comando' nesta maquina ($($outroBraia.Source)); ele foi mantido. O comando desta instalacao e: $Marca"
@@ -432,10 +536,10 @@ $BraiaOpcoes = @{
     if (-not $noPath) { $Chamar = "& '$ExeChamado'" }
     Limpar
 
-    # ---- modo vps: Windows Service
-    if ($Modo -eq 'vps') {
+    # ---- modo servidor: Windows Service
+    if ($Modo -eq 'servidor') {
       if ($Op.NaoIniciar) {
-        Diz ''; Diz "Braia de testes $Versao instalada | modo vps | servico NAO registrado (pedido: -NaoIniciar)"
+        Diz ''; Diz "Braia de testes $Versao instalada | modo servidor | servico NAO registrado (pedido: -NaoIniciar)"
         Diz "Para registrar e iniciar o servico (PowerShell como Administrador):  $Chamar servico instalar"
         $global:LASTEXITCODE = 0; return
       }
@@ -451,61 +555,65 @@ $BraiaOpcoes = @{
         if ($E.TinhaAnterior -and (Restaurar-Anterior)) {
           if ((Rodar-Nativo $Exe @('servico', 'iniciar')).Codigo -ne 0) { Aviso "a versao anterior foi restaurada, mas o servico nao voltou a iniciar; veja: $Chamar servico registros" }
         }
-        Falhar $rc "Braia de testes $Versao | modo vps | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
+        Falhar $rc "Braia de testes $Versao | modo servidor | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
       }
       $global:LASTEXITCODE = 0; return
     }
 
-    # ---- aplicativo de mesa (modo local, Windows x64): baixa da release app-*, confere o SHA-256,
-    # instala sem administrador e, depois que o servidor responder, aponta o aplicativo para esta
-    # maquina e o abre. Pular: BRAIA_SEM_APP=1. Falha aqui nunca derruba a instalacao do servidor.
-    $AppTag = 'app-0.2.1'; $AppArquivo = 'Braia-Testes-0.2.1-windows-x64-instalador.exe'
-    $AppSha = '7e5f8f27fb862c02f48e7d0322266cc1c29af0a8e12d77eb2013bca5253eec10'
-    $AppExe = ''
-    if ($Modo -eq 'local' -and $Arq -eq 'x64' -and $env:BRAIA_SEM_APP -ne '1' -and -not $env:BRAIA_BASE) {
+    # ---- modos local e vps (computador do cliente): interface, atalho, partida e abertura.
+    # Quem faz e o proprio `braia concluir`. Ele baixa o aplicativo de mesa da mesma origem do executavel;
+    # por isso recebe a credencial de download numa variavel propria, que ele tira do ambiente ao iniciar
+    # e nao repassa a nenhum programa (motor, aplicativo, ssh).
+    if (-not $PrimeiroPlano) {
+      $argumentos = @('concluir', '--modo', $Modo)
+      if ($VpsDestino) { $argumentos += @('--vps', $VpsDestino) }
+      if ($Porta -and $Modo -eq 'local') { $argumentos += @('--porta', "$Porta") }
+      if ($PortaRemota) { $argumentos += @('--porta-remota', "$PortaRemota") }
+      if ($Op.Enxuto) { $argumentos += '--enxuto' }
+      if ($Op.Sim) { $argumentos += '--sim' }
+      if ($Op.SemApp) { $argumentos += '--sem-app' }
+      if ($Op.SemAtalho) { $argumentos += '--sem-atalho' }
+      if ($Op.NaoIniciar) { $argumentos += '--nao-iniciar' }
+      $rc = -1
       try {
-        $AppExe = Join-Path $env:LOCALAPPDATA 'Programs\BraiaTestes\Braia.exe'
-        if (Test-Path -LiteralPath $AppExe) {
-          Diz '  aplicativo de mesa ...... ja instalado (mantido)'
-        } else {
-          $appTmp = Join-Path ([IO.Path]::GetTempPath()) ('braia-app-' + [IO.Path]::GetRandomFileName().Replace('.', ''))
-          New-Item -ItemType Directory -Path $appTmp | Out-Null
-          $appBaixado = Join-Path $appTmp $AppArquivo
-          $urlApp = if ($UrlBase) { "$UrlBase/$AppArquivo" } else { "https://github.com/$Repo/releases/download/$AppTag/$AppArquivo" }
-          Diz '  aplicativo de mesa ...... baixando (cerca de 120 MB)'
-          $h = @{}; if ($E.Token) { $h = @{ Authorization = "Bearer $($E.Token)" } }; Baixar-Https $urlApp $appBaixado $h
-          $shaApp = (Get-FileHash -LiteralPath $appBaixado -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($shaApp -ne $AppSha) { throw "SHA-256 do aplicativo nao confere (esperado $AppSha, obtido $shaApp)" }
-          $pi = Start-Process -FilePath $appBaixado -ArgumentList '/S' -PassThru -Wait
-          if ($pi.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $AppExe)) { throw "o instalador do aplicativo terminou com codigo $($pi.ExitCode)" }
-          Diz "  aplicativo de mesa ...... instalado: $AppExe"
-          Remove-Item -LiteralPath $appTmp -Recurse -Force -ErrorAction SilentlyContinue
-        }
-      } catch {
-        $AppExe = ''
-        Aviso "o aplicativo de mesa nao foi instalado ($($_.Exception.Message)). O servidor segue normalmente; para tentar de novo, rode o comando outra vez."
+        if ($E.Token) { $env:BRAIA_DOWNLOAD_TOKEN = $E.Token }
+        $ErrorActionPreference = 'Continue'       # a saida do braia vai direto para a janela
+        & $ExeChamado @argumentos
+        $rc = $LASTEXITCODE
+      } finally {
+        $ErrorActionPreference = 'Stop'
+        Remove-Item Env:BRAIA_DOWNLOAD_TOKEN -ErrorAction SilentlyContinue
       }
-    }
-    if ($AppExe -and -not $Op.NaoIniciar) {
-      # Ajudante oculto: espera o servidor responder (a primeira partida instala o motor e leva varios
-      # minutos), grava a conexao no aplicativo e o abre.
-      $portaApp = if ($Porta) { $Porta } else { 59240 }
-      $roteiro = "`$ErrorActionPreference='SilentlyContinue'; for (`$i=0; `$i -lt 270; `$i++) { try { if ((Invoke-WebRequest -Uri 'http://127.0.0.1:$portaApp' -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) { break } } catch { }; Start-Sleep -Seconds 5 }; & '$ExeChamado' conectar-app *> `$null; Start-Process -FilePath '$AppExe'"
-      try {
-        Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($roteiro)))
-        Diz '  aplicativo de mesa ...... abrira sozinho quando o servidor estiver no ar'
-      } catch { Aviso "nao consegui agendar a abertura do aplicativo: $($_.Exception.Message)" }
+      if ($rc -eq 0) {
+        if ($jaRodando) {
+          Diz 'O motor que JA ESTAVA em execucao neste computador continua sendo o da versao anterior (nada foi interrompido).'
+          Diz "Para passar a usar a versao instalada agora:  $Chamar parar   e depois   $Chamar abrir"
+        }
+        $E.Etapa = 'pronta'
+        $global:LASTEXITCODE = 0; return
+      }
+      if ($rc -in 2, 10, 11, 22, 23, 30, 31, 32) {
+        $E.Etapa = 'pronta'
+        Falhar $rc ("Braia de testes $Versao instalada | modo $Modo | a configuracao do modo NAO terminou (codigo $rc; detalhes acima).`n" +
+          "  O executavel esta instalado em $Exe. Depois de corrigir a causa, repita o comando de instalacao.")
+      }
+      if ($E.TinhaAnterior -and (Restaurar-Anterior)) {
+        Falhar $rc "Braia de testes $Versao | modo $Modo | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
+      }
+      if ($E.Etapa -eq 'trocada') { $E.Etapa = 'pronta' }
+      Falhar $rc ("Braia de testes $Versao | modo $Modo | iniciou com sucesso: NAO (codigo $rc; detalhes acima).`n" +
+        "  O executavel esta instalado em $Exe; depois de corrigir a causa, abra com:  $Chamar abrir")
     }
 
-    # ---- modo local: primeiro plano
+    # ---- modo local em primeiro plano (pedido: -PrimeiroPlano)
     if ($Op.NaoIniciar -or $jaRodando) {
       Diz ''
       if ($jaRodando) {
         Diz "Braia de testes $Versao instalada | modo local | a Braia JA ESTA em execucao nesta maquina (nao foi aberta outra)."
-        Diz "Para passar a usar a versao instalada agora:  $Chamar parar   e depois   $Chamar"
+        Diz "Para passar a usar a versao instalada agora:  $Chamar parar   e depois   $Chamar iniciar"
       } else {
         Diz "Braia de testes $Versao instalada | modo local | NAO iniciada (pedido: -NaoIniciar)"
-        Diz "Para iniciar (tambem depois de religar a maquina):  $Chamar"
+        Diz "Para iniciar (tambem depois de religar a maquina):  $Chamar iniciar"
       }
       $global:LASTEXITCODE = 0; return
     }
@@ -527,25 +635,25 @@ $BraiaOpcoes = @{
       Diz ''
       if (Test-Path -LiteralPath $marcaDePartida) {
         Diz "Braia de testes $Versao | modo local | iniciou com sucesso: SIM | sessao encerrada."
-        Diz "Inicio automatico desativado. Para iniciar de novo (tambem depois de religar a maquina):  $Chamar"
+        Diz "Inicio automatico desativado. Para iniciar de novo (tambem depois de religar a maquina):  $Chamar iniciar"
         $E.Etapa = 'pronta'
       } elseif ($rc -in -1, 0, 130) {
         Diz "Braia de testes $Versao instalada | modo local | iniciou com sucesso: NAO (interrompida antes de iniciar)."
-        Diz "Para iniciar:  $Chamar"
+        Diz "Para iniciar:  $Chamar iniciar"
         $E.Etapa = 'pronta'
       }
     }
     if ($E.Etapa -eq 'pronta') { $global:LASTEXITCODE = $(if ($rc -in -1, 0, 130) { 0 } else { $rc }); return }
     if ($rc -in 22, 23) {
       $E.Etapa = 'pronta'
-      Falhar $rc "Braia de testes $Versao instalada | modo local | iniciou com sucesso: NAO (codigo ${rc}: porta ocupada ou Braia ja em execucao; detalhes acima). A instalacao esta pronta; para iniciar:  $Chamar"
+      Falhar $rc "Braia de testes $Versao instalada | modo local | iniciou com sucesso: NAO (codigo ${rc}: porta ocupada ou Braia ja em execucao; detalhes acima). A instalacao esta pronta; para iniciar:  $Chamar iniciar"
     }
     if ($E.TinhaAnterior -and (Restaurar-Anterior)) {
       Falhar $rc "Braia de testes $Versao | modo local | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
     }
     if ($E.Etapa -eq 'trocada') { $E.Etapa = 'pronta' }
     Falhar $rc ("Braia de testes $Versao | modo local | iniciou com sucesso: NAO (codigo $rc; detalhes acima).`n" +
-      "  O executavel esta instalado em $Exe; depois de corrigir a causa, inicie com:  $Chamar")
+      "  O executavel esta instalado em $Exe; depois de corrigir a causa, inicie com:  $Chamar iniciar")
   } catch {
     $alvo = $_.TargetObject
     if ($alvo -and $alvo.PSObject.Properties['BraiaCodigo']) { $codigo = [int]$alvo.BraiaCodigo; $mensagem = [string]$alvo.Mensagem }

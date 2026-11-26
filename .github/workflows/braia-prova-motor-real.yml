@@ -1,9 +1,11 @@
 # Braia de testes (Super Brain) - prova do comando de uma linha com o MOTOR DE VERDADE.
 #
 # O fluxo de build e release testa a instalacao com um motor simulado. Este aqui roda, sob demanda,
-# num Windows limpo e descartavel, o comando documentado do modo local contra a release: baixa o
-# executavel, instala o motor de verdade (varios minutos, cerca de 3 GB), inicia, confere, encerra,
-# inicia de novo, reinstala e desinstala. Roteiro: testes/provar-release.ps1.
+# num Windows limpo e descartavel, o comando documentado do modo LOCAL contra a release: baixa o
+# executavel, instala o motor de verdade (varios minutos, cerca de 3 GB), inicia em segundo plano,
+# cria o atalho, confere, derruba, abre de novo pelo comando do atalho, para, reinstala e desinstala.
+# Com "com_app", tambem instala e abre o aplicativo de mesa (a interface com a identidade Braia).
+# Roteiro: testes/provar-release.ps1.
 #
 #   - release publicada ...... nenhuma credencial e usada (repositorio e release publicos)
 #   - release em RASCUNHO .... marque "rascunho": o trabalho usa o token do proprio GitHub Actions,
@@ -30,6 +32,10 @@ on:
         description: "A release desta versao ainda e RASCUNHO (usa o token do Actions para ler)"
         type: boolean
         default: false
+      com_app:
+        description: "Tambem instalar e abrir o aplicativo de mesa (interface com a identidade Braia)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -46,12 +52,14 @@ jobs:
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Provar o comando de uma linha (instala, inicia, encerra, reinicia, reinstala, desinstala)
+      - name: Provar o comando de uma linha (instala, inicia em segundo plano, atalho, derruba, reabre, para, reinstala, desinstala)
         shell: powershell
         env:
           RAMO: ${{ inputs.ramo }}
+          COM_APP: ${{ inputs.com_app }}
         run: |
-          & "$env:GITHUB_WORKSPACE\testes\provar-release.ps1" -Repositorio $env:GITHUB_REPOSITORY -Ramo $env:RAMO -Pasta (Join-Path $env:RUNNER_TEMP 'prova')
+          $extra = @{}; if ($env:COM_APP -eq 'true') { $extra.ComApp = $true }
+          & "$env:GITHUB_WORKSPACE\testes\provar-release.ps1" -Repositorio $env:GITHUB_REPOSITORY -Ramo $env:RAMO -Pasta (Join-Path $env:RUNNER_TEMP 'prova') @extra
           exit $LASTEXITCODE
       - name: Guardar as telas e os registros
         if: always()
@@ -75,9 +83,11 @@ jobs:
         shell: powershell
         env:
           RAMO: ${{ inputs.ramo }}
+          COM_APP: ${{ inputs.com_app }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          & "$env:GITHUB_WORKSPACE\testes\provar-release.ps1" -Repositorio $env:GITHUB_REPOSITORY -Ramo $env:RAMO -Pasta (Join-Path $env:RUNNER_TEMP 'prova') -Privado
+          $extra = @{}; if ($env:COM_APP -eq 'true') { $extra.ComApp = $true }
+          & "$env:GITHUB_WORKSPACE\testes\provar-release.ps1" -Repositorio $env:GITHUB_REPOSITORY -Ramo $env:RAMO -Pasta (Join-Path $env:RUNNER_TEMP 'prova') -Privado @extra
           exit $LASTEXITCODE
       - name: Guardar as telas e os registros
         if: always()

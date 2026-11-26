@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Bancada do modo vps (servico do sistema) no Linux (systemd) e no macOS (LaunchDaemon), com o motor
+# Bancada do modo servidor (servico do sistema) no Linux (systemd) e no macOS (LaunchDaemon), com o motor
 # simulado no lugar do motor de verdade e um servidor HTTPS local no lugar do GitHub.
 #
 # ATENCAO: precisa de root e MEXE NA MAQUINA de verdade (cria e remove o servico braia-testes, o
 # usuario do servico, a regra de porta). Feita para maquinas descartaveis (GitHub Actions) ou de
-# testes. Recusa rodar se ja houver uma Braia de testes instalada em modo vps.
+# testes. Recusa rodar se ja houver uma Braia de testes instalada em modo servidor.
 #
 #   sudo bash testes/testar-servico.sh <executavel da versao atual> <executavel da versao anterior> [pasta]
 #
@@ -30,7 +30,7 @@ if [ "$SIS" = macos ]; then BASE=/usr/local/var/braia-testes; CONF=/usr/local/et
 else BASE=/var/lib/braia-testes; CONF=/etc/braia-testes; PROG=/opt/braia-testes; fi
 BIN="$PROG/bin/braia"
 for existente in "$BASE" "$CONF" "$PROG"; do
-  [ -e "$existente" ] && { echo "ja existe uma Braia de testes em modo vps nesta maquina ($existente); a bancada nao roda por cima dela"; exit 2; }
+  [ -e "$existente" ] && { echo "ja existe uma Braia de testes em modo servidor nesta maquina ($existente); a bancada nao roda por cima dela"; exit 2; }
 done
 
 ok()  { PASSOU=$((PASSOU + 1)); printf 'PASSOU  %s\n' "$1"; }
@@ -62,7 +62,7 @@ limpar_tudo() {
   kill "$PID_SRV" "$PID_OCUPA" 2>/dev/null
   # rede de seguranca: se a bancada parar no meio, a maquina nao fica com o servico de teste
   if [ -e "$PROG" ] || [ -e "$BASE" ] || [ -e "$CONF" ]; then
-    bash "$RAIZ/install.sh" --modo vps --desinstalar --apagar-dados >/dev/null 2>&1
+    bash "$RAIZ/install.sh" --modo servidor --desinstalar --apagar-dados >/dev/null 2>&1
   fi
   rm -rf "$MOTOR_DIR"
 }
@@ -97,23 +97,23 @@ else
   outro_usuario() { runuser -u nobody -- "$@"; }
 fi
 
-echo "== bancada do modo vps: $SIS-$ARQ | atual $V_ATUAL | anterior $V_ANT | porta $PORTA_BRAIA | pasta $T"
+echo "== bancada do modo servidor: $SIS-$ARQ | atual $V_ATUAL | anterior $V_ANT | porta $PORTA_BRAIA | pasta $T"
 
 echo "-- A. porta ocupada por outro programa: recusa sem alterar nada"
-uma_linha A-porta-ocupada --modo vps --porta "$PORTA_OCUPADA"
+uma_linha A-porta-ocupada --modo servidor --porta "$PORTA_OCUPADA"
 codigo "porta de outro programa e recusada" 22
 tem_texto "explica e manda escolher outra porta" "ja esta em uso por outro programa nesta maquina; nada foi alterado"
 nega "nenhuma pasta de dados foi criada" test -e "$BASE"
 nega "nenhum servico foi registrado" registrado
 confere "o outro programa continua atendendo na porta dele" curl -s -o /dev/null --max-time 5 "http://127.0.0.1:$PORTA_OCUPADA/"
-uma_linha A-limpar --modo vps --desinstalar --apagar-dados
+uma_linha A-limpar --modo servidor --desinstalar --apagar-dados
 codigo "remover o executavel deixado pela tentativa" 0
 nega "nada ficou na pasta de programas" test -e "$PROG"
 
 echo "-- B. instalacao limpa pelo comando de uma linha"
-uma_linha B-instalar --modo vps --porta "$PORTA_BRAIA"
-codigo "curl ... | bash -s -- --modo vps instala e inicia o servico" 0
-tem_texto "o resumo informa versao e modo" "Braia de testes $V_ATUAL  |  modo vps (servico do sistema)"
+uma_linha B-instalar --modo servidor --porta "$PORTA_BRAIA"
+codigo "curl ... | bash -s -- --modo servidor instala e inicia o servico" 0
+tem_texto "o resumo informa versao e modo" "Braia de testes $V_ATUAL  |  modo servidor (servico do sistema)"
 tem_texto "o resumo informa que iniciou com sucesso" "iniciou com sucesso ..... SIM"
 tem_texto "o resumo ensina a consultar o servico" "Como consultar e operar:"
 tem_texto "o resumo avisa que o motor e de teste" "motor de TESTE"
@@ -155,7 +155,7 @@ confere "responde de novo" responde
 "$BIN" servico registros 20 > "$T/saidas/F-registros.txt" 2>&1; RC=$?; SAIDA="$T/saidas/F-registros.txt"; codigo "servico registros" 0
 
 echo "-- G. reinstalar sem repetir as opcoes preserva a configuracao"
-uma_linha G-reinstalar --modo vps
+uma_linha G-reinstalar --modo servidor
 codigo "reinstalar a mesma versao" 0
 tem_texto "reconhece a instalacao existente" "instalacao existente .... versao $V_ATUAL"
 confere "a porta escolhida antes foi preservada" grep -q "\"porta\": $PORTA_BRAIA" "$CONF/braia.json"
@@ -165,11 +165,11 @@ confere "responde" responde
 
 echo "-- H. versao explicita e volta"
 P_H="$(pid_principal)"
-uma_linha H-anterior --modo vps --versao "$V_ANT"
+uma_linha H-anterior --modo servidor --versao "$V_ANT"
 codigo "instalar a versao $V_ANT por cima" 0
 nega "o servico foi reiniciado para a troca de versao (PID novo)" mesmo_pid "$P_H"
 confere "o servico agora roda a $V_ANT" roda_a_versao "$V_ANT"
-uma_linha H-atual --modo vps
+uma_linha H-atual --modo servidor
 codigo "atualizar para a $V_ATUAL" 0
 confere "o servico agora roda a $V_ATUAL" roda_a_versao "$V_ATUAL"
 confere "a credencial de acesso foi preservada" credencial_igual
@@ -177,10 +177,10 @@ confere "um unico servidor depois das trocas" um_servidor
 
 echo "-- I. falhas com o servico no ar preservam a instalacao"
 P2="$(pid_principal)"
-uma_linha I-download --modo vps --versao 9.9.9
+uma_linha I-download --modo servidor --versao 9.9.9
 codigo "versao que nao existe: falha de download" 30
 tem_texto "informa que a instalacao anterior continua valendo" "nao foi alterada e continua valendo"
-uma_linha I-integridade --modo vps --sha256 0000000000000000000000000000000000000000000000000000000000000000
+uma_linha I-integridade --modo servidor --sha256 0000000000000000000000000000000000000000000000000000000000000000
 codigo "--sha256 divergente: falha de integridade" 31
 confere "o servico nem foi reiniciado (mesmo PID)" mesmo_pid "$P2"
 confere "responde" responde
@@ -199,18 +199,18 @@ nega "segredo impresso pelo motor nao chega ao registro" grep -rF "SEGREDO-DE-TE
 rm -f "$T/token-servidor.txt"
 
 echo "-- K. desinstalar preservando dados, reinstalar e desinstalar apagando tudo"
-uma_linha K-desinstalar --modo vps --desinstalar
+uma_linha K-desinstalar --modo servidor --desinstalar
 codigo "desinstalar preservando os dados" 0
 nega "servico removido" registrado
 nega "programa removido" test -e "$PROG"
 if esperar 15 sem_servidor; then ok "nenhum processo em execucao"; else nok "nenhum processo em execucao"; fi
 confere "configuracao e credencial preservadas" credencial_igual
-uma_linha K-reinstalar --modo vps
+uma_linha K-reinstalar --modo servidor
 codigo "reinstalar depois de desinstalar" 0
 confere "a reinstalacao aproveitou a porta" grep -q "\"porta\": $PORTA_BRAIA" "$CONF/braia.json"
 confere "a reinstalacao aproveitou a credencial" credencial_igual
 confere "responde" responde
-uma_linha K-apagar --modo vps --desinstalar --apagar-dados
+uma_linha K-apagar --modo servidor --desinstalar --apagar-dados
 codigo "desinstalar apagando os dados" 0
 nega "pasta de dados removida" test -e "$BASE"
 nega "pasta de configuracao removida" test -e "$CONF"
@@ -223,6 +223,6 @@ if [ "$SIS" = linux ]; then
 fi
 
 echo
-echo "== resultado: $PASSOU passaram, $FALHOU falharam (modo vps, $SIS-$ARQ, atual $V_ATUAL, anterior $V_ANT)"
+echo "== resultado: $PASSOU passaram, $FALHOU falharam (modo servidor, $SIS-$ARQ, atual $V_ATUAL, anterior $V_ANT)"
 [ "$FALHOU" = 0 ] || { printf 'falhas:%b\n' "$FALHAS"; echo "saidas guardadas em $T/saidas"; exit 1; }
 exit 0

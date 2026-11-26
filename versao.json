@@ -1,6 +1,6 @@
 {
   "_": "Fonte unica de versao da distribuicao em uma linha da Braia de testes. Os instaladores, o executavel e o fluxo do GitHub Actions leem daqui.",
-  "braia": "0.3.2",
+  "braia": "0.4.0",
   "canal": "testes",
   "marca": "braia-testes",
   "comando": "braia",
@@ -16,7 +16,19 @@
   },
   "portas": {
     "local": 59240,
-    "vps": 59230
+    "vps": 59230,
+    "tunel": 59250
+  },
+  "_aplicativo": "Aplicativo de mesa (interface com a identidade Braia), publicado em release propria do mesmo repositorio. O SHA-256 de cada arquivo fica fixado aqui e vai embutido no executavel braia, que o confere antes de instalar.",
+  "aplicativo": {
+    "versao": "0.2.1",
+    "tag": "app-0.2.1",
+    "arquivos": {
+      "windows-x64": {
+        "arquivo": "Braia-Testes-0.2.1-windows-x64-instalador.exe",
+        "sha256": "7e5f8f27fb862c02f48e7d0322266cc1c29af0a8e12d77eb2013bca5253eec10"
+      }
+    }
   },
   "compilacao": {
     "python": "3.12",
