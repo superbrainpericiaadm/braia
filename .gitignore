@@ -1,0 +1,10 @@
+# Gerados na compilacao (nunca versionar)
+/saida/
+/.trabalho/
+/src/braia_cli/_build.py
+/build/versao-windows.txt
+__pycache__/
+*.pyc
+*.spec.bak
+# Bancada de testes
+/testes/.bancada/

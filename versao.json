@@ -1,0 +1,26 @@
+{
+  "_": "Fonte unica de versao da distribuicao em uma linha da Braia de testes. Os instaladores, o executavel e o fluxo do GitHub Actions leem daqui.",
+  "braia": "0.3.0",
+  "canal": "testes",
+  "marca": "braia-testes",
+  "comando": "braia",
+  "repositorio": "superbrainpericiaadm/braia-testes",
+  "_repositorio": "Repositorio do GitHub que hospeda as releases de testes (criado em 26/11/2026, privado). Para trocar, edite aqui e rode build/sincronizar-versao.py.",
+  "motor": {
+    "nome": "Hermes Agent",
+    "versao": "0.21.7",
+    "repositorio": "https://github.com/NousResearch/hermes-agent",
+    "commit": "71d34bad1045610252eda02ee79549436896e784",
+    "instalador_sh_sha256": "034845e34289813ff5fb7fd3e071ec69f6b14aee8ba297a477b31dda6374cb86",
+    "instalador_ps1_sha256": "61824d6b47be29ab793d0e72872cf56cd7a3e99cbe40abeb177a6c9eef52f485"
+  },
+  "portas": {
+    "local": 59240,
+    "vps": 59230
+  },
+  "compilacao": {
+    "python": "3.12",
+    "pyinstaller": "6.22.3",
+    "glibc_alvo": "2.35"
+  }
+}

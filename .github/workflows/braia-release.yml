@@ -1,0 +1,306 @@
+# Braia de testes (Super Brain) - compila o `braia` nas seis plataformas, testa a instalacao em uma
+# linha em cada uma e, quando pedido, cria a release RASCUNHO com os executaveis.
+#
+#   - pull request ................. compila e testa; nao cria release
+#   - "Run workflow" (manual) ...... compila e testa; cria o rascunho se "criar_rascunho" for marcado
+#   - push de uma tag vX.Y.Z ....... compila, testa e cria o rascunho (a tag tem de ser a do versao.json)
+#
+# O rascunho NUNCA e publicado por este fluxo: publicar e uma decisao de uma pessoa, na pagina da
+# release. Uma release ja publicada nunca e sobrescrita (suba a versao no versao.json).
+#
+# Cada alvo e compilado no executor NATIVO (o PyInstaller nao faz compilacao cruzada). Os testes de
+# instalacao usam o motor simulado (testes/motor-simulado.py) e um servidor HTTPS local no lugar do
+# GitHub: nenhuma credencial entra neles. A unica credencial do fluxo e o token do proprio GitHub
+# Actions, usado so pelo ultimo trabalho, pelo ambiente, para criar o rascunho.
+name: Braia de testes - build e release
+
+on:
+  workflow_dispatch:
+    inputs:
+      criar_rascunho:
+        description: "Criar (ou atualizar) a release RASCUNHO v<versao do versao.json> com os executaveis"
+        type: boolean
+        default: false
+      exigir_testes:
+        description: "So criar o rascunho se as seis plataformas compilarem e passarem em todos os testes"
+        type: boolean
+        default: true
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "src/**"
+      - "build/**"
+      - "testes/**"
+      - "install.sh"
+      - "install.ps1"
+      - "versao.json"
+      - ".github/workflows/braia-release.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: braia-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  # Numero da "versao anterior" usada so pela bancada (o mesmo codigo compilado com outro numero,
+  # para exercitar atualizacao e volta de versao). Nunca e distribuida.
+  ANTERIOR: "0.0.1"
+
+jobs:
+  conferir:
+    name: Conferir versao e instaladores
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      versao: ${{ steps.versao.outputs.versao }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Versao do versao.json (e tag, quando houver)
+        id: versao
+        run: |
+          versao="$(python -c 'import json; print(json.load(open("versao.json"))["braia"])')"
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+          echo "versao do versao.json: $versao"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$versao" ]; then
+            echo "::error::a tag $GITHUB_REF_NAME nao corresponde ao versao.json (esperado v$versao)"
+            exit 1
+          fi
+          if [ "$versao" = "$ANTERIOR" ]; then
+            echo "::error::a versao $versao e reservada para a bancada de testes"
+            exit 1
+          fi
+      - name: Instaladores e documentacao em dia com o versao.json
+        run: python build/sincronizar-versao.py --conferir
+      - name: Sintaxe dos roteiros
+        run: |
+          for f in install.sh build/*.sh testes/*.sh; do bash -n "$f"; done
+          python -m compileall -q src build testes
+      - name: O install.ps1 e ASCII puro (o PowerShell 5.1 le o texto colado sem saber a codificacao)
+        run: |
+          if LC_ALL=C grep -n '[^[:print:][:space:]]' install.ps1; then
+            echo "::error::install.ps1 tem caracteres fora do ASCII"; exit 1
+          fi
+      - name: Os instaladores so citam os enderecos esperados
+        run: |
+          # Enderecos https escritos nos instaladores: so o GitHub (o espelho e a API de teste vem por variavel).
+          fora="$(grep -ohE 'https://[A-Za-z0-9./_-]+' install.sh install.ps1 | sed -E 's#^https://([^/]+).*#\1#' | sort -u \
+                  | grep -vE '^(github\.com|api\.github\.com|raw\.githubusercontent\.com|cli\.github\.com)$' || true)"
+          if [ -n "$fora" ]; then echo "::error::endereco inesperado nos instaladores: $fora"; exit 1; fi
+      - name: Testes de unidade
+        run: python -m unittest discover -s testes -p "test_*.py"
+
+  alvo:
+    name: ${{ matrix.alvo }}
+    needs: conferir
+    runs-on: ${{ matrix.executor }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { alvo: linux-x64,     familia: linux,   sufixo: "",     executor: ubuntu-24.04 }
+          - { alvo: linux-arm64,   familia: linux,   sufixo: "",     executor: ubuntu-24.04-arm }
+          - { alvo: macos-x64,     familia: macos,   sufixo: "",     executor: macos-15-intel }
+          - { alvo: macos-arm64,   familia: macos,   sufixo: "",     executor: macos-15 }
+          - { alvo: windows-x64,   familia: windows, sufixo: ".exe", executor: windows-2025 }
+          - { alvo: windows-arm64, familia: windows, sufixo: ".exe", executor: windows-11-arm }
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSAO: ${{ needs.conferir.outputs.versao }}
+      ALVO: ${{ matrix.alvo }}
+      FAMILIA: ${{ matrix.familia }}
+      SUFIXO: ${{ matrix.sufixo }}
+      EXECUTOR: ${{ matrix.executor }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Compilar (executor nativo; primeiro a versao da bancada, depois a de verdade)
+        id: compilar
+        run: |
+          case "$FAMILIA" in
+            linux)
+              BRAIA_VERSAO_DE_TESTE="$ANTERIOR" bash build/compilar-linux.sh "$RUNNER_TEMP/braia-build"
+              bash build/compilar-linux.sh "$RUNNER_TEMP/braia-build" ;;
+            macos)
+              py="$(python3 -c 'import sys; print(sys.executable)')"
+              BRAIA_VERSAO_DE_TESTE="$ANTERIOR" bash build/compilar-macos.sh "$py" "$RUNNER_TEMP/braia-build"
+              bash build/compilar-macos.sh "$py" "$RUNNER_TEMP/braia-build" ;;
+            windows)
+              BRAIA_VERSAO_DE_TESTE="$ANTERIOR" powershell -NoProfile -ExecutionPolicy Bypass -File build/compilar-windows.ps1
+              powershell -NoProfile -ExecutionPolicy Bypass -File build/compilar-windows.ps1 ;;
+          esac
+          ls -l "saida/$ALVO"
+          test -f "saida/$ALVO/braia-$VERSAO-$ALVO$SUFIXO"
+          test -f "saida/teste-$ANTERIOR-$ALVO/braia-$ANTERIOR-$ALVO$SUFIXO"
+
+      - name: Guardar o executavel
+        id: guardar
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: braia-${{ matrix.alvo }}
+          path: |
+            saida/${{ matrix.alvo }}/braia-*
+            saida/${{ matrix.alvo }}/SHA256SUMS.txt
+            saida/${{ matrix.alvo }}/build-info.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Testes de unidade
+        id: unidade
+        if: ${{ !cancelled() && steps.guardar.outcome == 'success' }}
+        run: python -m unittest discover -s testes -p "test_*.py"
+
+      - name: Instalacao em uma linha, modo local (usuario comum no Linux e no macOS)
+        id: instalador
+        if: ${{ !cancelled() && steps.guardar.outcome == 'success' }}
+        run: |
+          atual="saida/$ALVO/braia-$VERSAO-$ALVO$SUFIXO"
+          anterior="saida/teste-$ANTERIOR-$ALVO/braia-$ANTERIOR-$ALVO$SUFIXO"
+          if [ "$FAMILIA" = windows ]; then
+            powershell -NoProfile -ExecutionPolicy Bypass -File testes/testar-instalador.ps1 \
+              -Atual "$atual" -Anterior "$anterior" -Pasta "$RUNNER_TEMP\\bancada" -ComPath
+          else
+            bash testes/testar-instalador.sh "$PWD/$atual" "$PWD/$anterior" "$RUNNER_TEMP/bancada"
+          fi
+
+      - name: Servico do sistema, modo vps (systemd, LaunchDaemon ou Windows Service; com elevacao)
+        id: servico
+        if: ${{ !cancelled() && steps.guardar.outcome == 'success' }}
+        run: |
+          atual="saida/$ALVO/braia-$VERSAO-$ALVO$SUFIXO"
+          anterior="saida/teste-$ANTERIOR-$ALVO/braia-$ANTERIOR-$ALVO$SUFIXO"
+          if [ "$FAMILIA" = windows ]; then
+            powershell -NoProfile -ExecutionPolicy Bypass -File testes/testar-servico.ps1 \
+              -Atual "$atual" -Anterior "$anterior" -Pasta "$RUNNER_TEMP\\bancada-servico"
+          else
+            sudo bash testes/testar-servico.sh "$PWD/$atual" "$PWD/$anterior" "$RUNNER_TEMP/bancada-servico"
+          fi
+
+      - name: Resultado desta plataforma
+        if: ${{ always() }}
+        env:
+          R_COMPILAR: ${{ steps.compilar.outcome }}
+          R_UNIDADE: ${{ steps.unidade.outcome }}
+          R_INSTALADOR: ${{ steps.instalador.outcome }}
+          R_SERVICO: ${{ steps.servico.outcome }}
+        run: |
+          mkdir -p resultado
+          printf '{"alvo":"%s","executor":"%s","compilacao":"%s","unidade":"%s","instalacao_local":"%s","servico_vps":"%s"}\n' \
+            "$ALVO" "$EXECUTOR" "$R_COMPILAR" "$R_UNIDADE" "$R_INSTALADOR" "$R_SERVICO" > "resultado/resultado-$ALVO.json"
+          {
+            echo "### $ALVO ($EXECUTOR)"
+            echo "| etapa | desfecho |"
+            echo "|---|---|"
+            echo "| compilacao | $R_COMPILAR |"
+            echo "| testes de unidade | $R_UNIDADE |"
+            echo "| instalacao em uma linha (modo local) | $R_INSTALADOR |"
+            echo "| servico do sistema (modo vps) | $R_SERVICO |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # As saidas das bancadas ficam legiveis para o envio abaixo (a bancada de servico roda como root).
+          if [ "$FAMILIA" != windows ]; then sudo chmod -R a+rX "$RUNNER_TEMP/bancada-servico/saidas" 2>/dev/null || true; fi
+
+      - name: Guardar o resultado
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: resultado-${{ matrix.alvo }}
+          path: resultado/resultado-${{ matrix.alvo }}.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Guardar as telas das bancadas (so quando algo falha)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: telas-${{ matrix.alvo }}
+          path: |
+            ${{ runner.temp }}/bancada/saidas
+            ${{ runner.temp }}/bancada-servico/saidas
+          if-no-files-found: ignore
+          retention-days: 7
+
+  rascunho:
+    name: Release rascunho
+    needs: [conferir, alvo]
+    # Roda mesmo se alguma plataforma falhar: o montador decide (exigir_testes) e registra o que faltou.
+    if: ${{ always() && needs.conferir.result == 'success' && (github.ref_type == 'tag' || inputs.criar_rascunho) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write       # criar o rascunho e anexar os arquivos
+      id-token: write       # atestado de procedencia (Sigstore)
+      attestations: write
+    env:
+      VERSAO: ${{ needs.conferir.outputs.versao }}
+      EXIGIR_TESTES: ${{ github.event_name != 'workflow_dispatch' || inputs.exigir_testes }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Baixar os executaveis
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: braia-*
+          path: baixados
+      - name: Baixar os resultados
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: resultado-*
+          path: resultados
+          merge-multiple: true
+      - name: Montar a release (SHA256SUMS.txt, manifesto.json e notas)
+        run: |
+          python3 build/montar-release.py --baixados baixados --resultados resultados --saida dist \
+            --notas "$RUNNER_TEMP/notas.md" --exigir-testes "$EXIGIR_TESTES" \
+            --repositorio "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA"
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          cat "$RUNNER_TEMP/notas.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Atestado de procedencia dos executaveis
+        id: atestado
+        # Em repositorio privado o atestado depende do plano do GitHub; sem ele a release continua
+        # valendo (a integridade e conferida pelo SHA-256) e as notas dizem que o atestado nao existe.
+        continue-on-error: true
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: dist/braia-*
+      - name: Criar ou atualizar a release RASCUNHO
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATESTADO: ${{ steps.atestado.outcome }}
+        run: |
+          tag="v$VERSAO"
+          if [ "$ATESTADO" = success ]; then
+            echo "Atestado de procedencia: gerado (confira com \`gh attestation verify <arquivo> --repo $GITHUB_REPOSITORY\`; o instalador confere com \`--exigir-atestado\`)." >> "$RUNNER_TEMP/notas.md"
+          else
+            echo "Atestado de procedencia: NAO gerado nesta compilacao. Nao use \`--exigir-atestado\` com esta release." >> "$RUNNER_TEMP/notas.md"
+          fi
+          rascunho="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo ausente)"
+          case "$rascunho" in
+            ausente)
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
+                --title "Braia de testes $VERSAO" --notes-file "$RUNNER_TEMP/notas.md" dist/* ;;
+            true)
+              gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber dist/*
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease \
+                --title "Braia de testes $VERSAO" --notes-file "$RUNNER_TEMP/notas.md" ;;
+            *)
+              echo "::error::a release $tag ja esta publicada e nao e sobrescrita; suba a versao no versao.json"
+              exit 1 ;;
+          esac
+          echo "Rascunho $tag pronto: revise e publique na pagina de releases do repositorio." >> "$GITHUB_STEP_SUMMARY"

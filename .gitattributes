@@ -1,0 +1,12 @@
+# Roteiros de terminal sempre com fim de linha LF (um CRLF quebra o `curl | bash`).
+*.sh   text eol=lf
+*.py   text eol=lf
+*.spec text eol=lf
+*.lock text eol=lf
+*.yml  text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+# O instalador do Windows funciona com LF e com CRLF; LF mantem o SHA-256 igual em qualquer maquina.
+*.ps1  text eol=lf
+*.cmd  text eol=crlf
+*.ico  binary

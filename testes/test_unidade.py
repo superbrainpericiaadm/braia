@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Testes de unidade do `braia` (sem rede, sem motor, sem elevacao).
+
+    python -m unittest discover -s testes -p "test_*.py" -v
+
+Cobrem o que a bancada do instalador nao enxerga de fora: a leitura da linha de comando (o
+defeito de 26/11/2026, em que `servico instalar --porta N` ignorava a porta), a mascara de
+credenciais, a mescla de configuracao em reinstalacoes e a prova de que quem responde na
+porta e o nosso servidor.
+"""
+import json
+import os
+import socket
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from braia_cli import __main__ as cli  # noqa: E402
+from braia_cli import nucleo, servico  # noqa: E402
+
+
+class LinhaDeComando(unittest.TestCase):
+    def analisar(self, *args):
+        return cli._analisador().parse_args(list(args))
+
+    def test_servico_instalar_le_todas_as_opcoes(self):
+        a = self.analisar("servico", "instalar", "--porta", "59262", "--enxuto", "--sem-agendador",
+                          "--permitir-usuario", "ana", "--permitir-usuario", "bia", "--usuario", "caio")
+        self.assertEqual(a.acao, "instalar")
+        self.assertEqual(a.porta, 59262)
+        self.assertTrue(a.enxuto)
+        self.assertTrue(a.sem_agendador)
+        self.assertEqual(a.permitir_usuario, ["ana", "bia"])
+        self.assertEqual(a.usuario, "caio")
+        self.assertEqual(a.resto, [])
+
+    def test_servico_opcoes_antes_da_acao(self):
+        a = self.analisar("servico", "--porta", "59262", "instalar")
+        self.assertEqual((a.acao, a.porta), ("instalar", 59262))
+
+    def test_servico_desinstalar(self):
+        a = self.analisar("servico", "desinstalar", "--apagar-dados", "--confirmo")
+        self.assertTrue(a.apagar_dados and a.confirmo)
+
+    def test_servico_estado_json_e_registros(self):
+        self.assertTrue(self.analisar("servico", "estado", "--json").json)
+        self.assertEqual(self.analisar("servico", "registros", "200").resto, ["200"])
+
+    def test_servico_configurar_repassa_argumentos(self):
+        self.assertEqual(self.analisar("servico", "configurar", "auth", "list").resto, ["auth", "list"])
+
+    def test_iniciar(self):
+        a = self.analisar("iniciar", "--porta", "59241", "--enxuto", "--sem-agendador", "--detalhado")
+        self.assertEqual(a.porta, 59241)
+        self.assertTrue(a.enxuto and a.sem_agendador and a.detalhado)
+
+    def test_motor_repassa_tudo(self):
+        self.assertEqual(self.analisar("motor", "--", "auth", "list").resto, ["--", "auth", "list"])
+
+    def test_acao_desconhecida_e_recusada(self):
+        with self.assertRaises(SystemExit):
+            self.analisar("servico", "explodir")
+
+
+class Mascara(unittest.TestCase):
+    def test_credenciais_somem(self):
+        # Valores de mentira, montados aqui para que nenhum texto com cara de credencial fique no repositorio.
+        corpo = "abcdefghijklmnop"
+        casos = [f"authorization: Bearer {corpo}1234", "token=abcdefgh12345678", f'X-Api-Key: "sk-{corpo}"',
+                 "ghp_" + corpo + "qrstuvwxyz0123456789", "HERMES_DASHBOARD_SESSION_TOKEN=abcDEF123456789_-xyz",
+                 "senha: minhasenhasecreta1", "github_pat_" + "11ABCDEFG0" + corpo[:14] + "_opqrstuv"]
+        for texto in casos:
+            limpo = nucleo.mascarar(texto)
+            self.assertIn("<oculto>", limpo, texto)
+            for pedaco in ("abcdefghijklmnop", "abcdefgh12345678", "abcDEF123456789", "minhasenhasecreta1"):
+                self.assertNotIn(pedaco, limpo, texto)
+
+    def test_texto_comum_fica(self):
+        texto = "servidor respondendo em 127.0.0.1:59240 (versao 0.3.0)"
+        self.assertEqual(nucleo.mascarar(texto), texto)
+
+
+class Portas(unittest.TestCase):
+    def test_validar(self):
+        self.assertEqual(nucleo.validar_porta("59240"), 59240)
+        for ruim in (80, 0, 70000, "abc"):
+            with self.assertRaises(nucleo.ErroBraia):
+                nucleo.validar_porta(ruim)
+
+    def test_porta_em_uso(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            s.listen(1)
+            self.assertTrue(nucleo.porta_em_uso(s.getsockname()[1]))
+            porta = s.getsockname()[1]
+        self.assertFalse(nucleo.porta_em_uso(porta))
+
+
+class AmbienteFalso:
+    """So o que as funcoes de servico usam do Ambiente, numa pasta temporaria."""
+
+    def __init__(self, pasta: Path):
+        self.base = pasta
+        self.conf = pasta / "config"
+        self.estado = pasta / "estado"
+        self.conf_arq = self.conf / "braia.json"
+        self.env_arq = self.conf / "servidor.env"
+        self.exec_arq = self.estado / "execucao.json"
+        self.porta_padrao = 59230
+        self.conf.mkdir(parents=True)
+        self.estado.mkdir(parents=True)
+
+    def ler_config(self):
+        try:
+            return json.loads(self.conf_arq.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+
+class Servico(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.amb = AmbienteFalso(Path(self.tmp.name))
+        os.environ.pop("BRAIA_MOTOR_BIN", None)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_configuracao_padrao(self):
+        conf = servico._config_mesclada(self.amb, {})
+        self.assertEqual(conf, {"porta": 59230, "enxuto": False, "agendador": True, "permitidos": []})
+
+    def test_reinstalar_preserva_o_que_ja_estava(self):
+        self.amb.conf_arq.write_text(json.dumps({"porta": 59262, "enxuto": True, "permitidos": ["ana"]}), encoding="utf-8")
+        conf = servico._config_mesclada(self.amb, {"porta": None, "enxuto": False, "permitidos": ["bia"]})
+        self.assertEqual(conf["porta"], 59262)
+        self.assertTrue(conf["enxuto"])
+        self.assertEqual(conf["permitidos"], ["ana", "bia"])
+
+    def test_porta_pedida_vale(self):
+        self.assertEqual(servico._config_mesclada(self.amb, {"porta": 59262})["porta"], 59262)
+
+    def test_porta_de_outro_programa_e_recusada(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            s.listen(1)
+            porta = s.getsockname()[1]
+            with self.assertRaises(nucleo.ErroBraia) as erro:
+                servico._porta_disponivel(self.amb, porta, servico_ativo=False)
+            self.assertEqual(erro.exception.codigo, nucleo.SAIDA_PORTA_OCUPADA)
+            # mesmo com um servico nosso "ativo", a porta so e aceita se for a dele
+            self.amb.exec_arq.write_text(json.dumps({"pid": os.getpid(), "porta": porta + 1}), encoding="utf-8")
+            with self.assertRaises(nucleo.ErroBraia):
+                servico._porta_disponivel(self.amb, porta, servico_ativo=True)
+            self.amb.exec_arq.write_text(json.dumps({"pid": os.getpid(), "porta": porta}), encoding="utf-8")
+            servico._porta_disponivel(self.amb, porta, servico_ativo=True)      # reinstalacao: aceita
+
+    def test_resposta_de_outro_programa_nao_conta(self):
+        import http.server
+        import threading
+
+        class Ok(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+            def log_message(self, *_):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Ok)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            porta = srv.server_address[1]
+            agora = time.time()
+            # ha um programa respondendo 200 na porta, mas nenhuma marca de partida do nosso supervisor
+            self.assertFalse(servico._nosso_servidor_responde(self.amb, porta, agora))
+            marca = self.amb.estado / "ultima-partida.json"
+            marca.write_text(json.dumps({"porta": porta + 1}), encoding="utf-8")
+            self.assertFalse(servico._nosso_servidor_responde(self.amb, porta, agora))       # marca de outra porta
+            marca.write_text(json.dumps({"porta": porta}), encoding="utf-8")
+            os.utime(marca, (agora - 600, agora - 600))
+            self.assertFalse(servico._nosso_servidor_responde(self.amb, porta, agora))       # marca de partida antiga
+            os.utime(marca, (agora, agora))
+            self.assertTrue(servico._nosso_servidor_responde(self.amb, porta, agora))
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()
