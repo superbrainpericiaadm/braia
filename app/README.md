@@ -38,6 +38,24 @@ Braia-Testes-<versão>-macos-<x64|arm64>.dmg
 Linux x64, macOS x64, macOS arm64 e Windows x64 são obrigatórios. Linux arm64 e Windows arm64
 são tentativas opcionais do fluxo; só valem quando o `manifesto-app.json` da release os lista.
 
+## O que a prova de abertura mostrou
+
+Resultado da execução 45889763871 (commit `6630ed9`), que montou o rascunho `app-0.3.0`:
+
+- **Linux, Ubuntu 24.04, x64 e arm64.** O `.deb` instala um perfil AppArmor próprio e abriu com
+  o isolamento do Chromium ativo. O AppImage abriu sem a `libfuse2`, mas com `--no-sandbox`
+  (sem o isolamento do Chromium): o lançador do AppImage acrescenta esse parâmetro sozinho
+  quando o sistema não permite user namespaces sem privilégio, caso do Ubuntu 24.04. O `.rpm`
+  não foi instalado nem aberto (não há executor Fedora/RHEL); só o conteúdo foi conferido.
+- **macOS 15, x64 e arm64.** Abriu com `open`. O Gatekeeper rejeita a assinatura local na
+  avaliação (`spctl`), como esperado sem Developer ID e notarização; a prova registra isso e
+  não contorna.
+- **Windows Server 2025, x64.** O instalador com `/S` instala sem abrir o aplicativo.
+- **Windows arm64.** Não há instalador: a compilação parou na instalação das dependências (o
+  módulo nativo `get-windows` não tem binário pronto para arm64 e não compilou no executor).
+
+A prova é de abertura, sem servidor da Braia na máquina: a tela registrada é a de conexão.
+
 ## Assinatura
 
 Não há certificados nesta entrega. O instalador do Windows sai sem assinatura Authenticode; o

@@ -165,6 +165,34 @@ def main() -> int:
         "Limites conhecidos: o instalador do Windows nao tem assinatura Authenticode; o aplicativo do macOS tem "
         "assinatura local (ad-hoc), sem Developer ID e sem notarizacao da Apple; os pacotes Linux nao tem assinatura GPG.",
         "",
+    ]
+
+    # Limites que saem das proprias provas: quem abriu sem o isolamento do Chromium e quem nao foi aberto.
+    def marca(item, chave):
+        return str(item["prova_de_abertura"]["detalhes"].get(chave, "")).lower()
+
+    sem_isolamento = [i for i in itens if marca(i, "processos_com_no_sandbox") == "true"]
+    com_isolamento = [i for i in itens if marca(i, "processos_com_no_sandbox") == "false"]
+    if sem_isolamento:
+        executores_ditos = sorted({i["prova_de_abertura"]["executor"] or "executor nao informado" for i in sem_isolamento})
+        texto = (
+            "Isolamento do Chromium no Linux: na prova (" + "; ".join(executores_ditos) + "), "
+            + ", ".join(f"`{i['arquivo']}`" for i in sem_isolamento)
+            + (" abriram" if len(sem_isolamento) > 1 else " abriu")
+            + " com os processos em `--no-sandbox`, isto e, sem o isolamento do Chromium. Esse parametro e "
+            "acrescentado pelo proprio lancador do pacote quando o sistema nao permite user namespaces sem privilegio."
+        )
+        if com_isolamento:
+            texto += " Sem esse parametro na prova: " + ", ".join(f"`{i['arquivo']}`" for i in com_isolamento) + "."
+        linhas += [texto, ""]
+    sem_prova = [i for i in itens if i["prova_de_abertura"]["resultado"] == "nao_executado"]
+    if sem_prova:
+        linhas += [
+            "Sem prova de abertura nesta execucao (nao foi instalado nem aberto): "
+            + ", ".join(f"`{i['arquivo']}`" for i in sem_prova) + ".",
+            "",
+        ]
+    linhas += [
         "Integridade: `SHA256SUMS.txt`. Origem e resultado de cada arquivo: `manifesto-app.json`.",
         "",
     ]
