@@ -126,9 +126,13 @@ if ($r.desinstalador_existe) {
   $u = Start-Process -FilePath $desinstalador -ArgumentList '/S' -PassThru
   $null = $u.Handle
   $null = $u.WaitForExit(120000)
-  for ($i = 0; $i -lt 60 -and (Test-Path $exe); $i++) { Start-Sleep -Seconds 2 }
+  # O desinstalador continua trabalhando depois de devolver o controle: apaga os arquivos e,
+  # por ultimo, os atalhos. Espera os dois antes de registrar o resultado.
+  $atalhoArea = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Braia.lnk'
+  for ($i = 0; $i -lt 90 -and ((Test-Path $exe) -or (Test-Path $atalhoArea)); $i++) { Start-Sleep -Seconds 2 }
   $r.desinstalou = (-not (Test-Path $exe))
-  $r.atalho_removido = (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Braia.lnk')))
+  $r.atalho_removido = (-not (Test-Path $atalhoArea))
+  $r.pasta_de_instalacao_removida = (-not (Test-Path $pastaApp))
   $r.dados_preservados = (@($novas | Where-Object { Test-Path (Join-Path $env:APPDATA $_) }).Count -eq $novas.Count)
   Write-Host "desinstalou: $($r.desinstalou) | atalho removido: $($r.atalho_removido) | dados preservados: $($r.dados_preservados)"
 }

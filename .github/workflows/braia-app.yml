@@ -215,6 +215,15 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
           path: saida/
+      # As mesmas evidencias, sem os pacotes: artefato pequeno para conferir a prova.
+      - name: Guardar so as evidencias
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: evidencias-linux-${{ matrix.arch }}
+          retention-days: 90
+          if-no-files-found: warn
+          path: saida/evidencias-linux-${{ matrix.arch }}/
 
   macos:
     name: macOS ${{ matrix.arch }} - compilar, empacotar e provar
@@ -275,6 +284,15 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
           path: saida/
+      # As mesmas evidencias, sem os pacotes: artefato pequeno para conferir a prova.
+      - name: Guardar so as evidencias
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: evidencias-macos-${{ matrix.arch }}
+          retention-days: 90
+          if-no-files-found: warn
+          path: saida/evidencias-macos-${{ matrix.arch }}/
 
   windows:
     name: Windows ${{ matrix.arch }} - compilar, empacotar e provar
@@ -352,6 +370,15 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
           path: saida/
+      # As mesmas evidencias, sem os pacotes: artefato pequeno para conferir a prova.
+      - name: Guardar so as evidencias
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: evidencias-windows-${{ matrix.arch }}
+          retention-days: 90
+          if-no-files-found: warn
+          path: saida/evidencias-windows-${{ matrix.arch }}/
 
   rascunho:
     name: Release em rascunho
