@@ -1,0 +1,47 @@
+/* BRAIA - identidade permanente do app desktop, valida em TODOS os temas (24/11/2026).
+   Fica embutida no index.html da COPIA PROPRIA do app (BRAIA-Desktop-Teste\app); nao depende da skin ativa.
+   Logo = modelo 1 da pasta "logo braia" (BRA + IA), desenhado por mascara: "BRA" usa a cor de texto do proprio
+   tema (currentColor) e "IA" usa a cor primaria do tema (--dt-primary). Nenhuma cor nova e definida; no tema
+   'braia' o "IA" segue o vermelho da marca (#D4142C). Posicao e area sao as do letreiro original. */
+
+/* 1) Letreiro da sessao nova: o texto original continua na pagina e dimensiona a linha; o logo e pintado por cima. */
+:root [data-slot='aui_intro'] .wordmark[aria-label='HERMES AGENT' i] {
+  mix-blend-mode: normal;
+}
+:root [data-slot='aui_intro'] .wordmark[aria-label='HERMES AGENT' i] > span:not([aria-hidden]) > span {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+}
+:root [data-slot='aui_intro'] .wordmark[aria-label='HERMES AGENT' i] > span:not([aria-hidden]) > span::before,
+:root [data-slot='aui_intro'] .wordmark[aria-label='HERMES AGENT' i] > span:not([aria-hidden]) > span::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  right: auto;
+  height: 58%;
+  aspect-ratio: 1586 / 261;
+  transform: translate(-50%, -50%);
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+}
+:root [data-slot='aui_intro'] .wordmark[aria-label='HERMES AGENT' i] > span:not([aria-hidden]) > span::before {
+  background: currentColor;
+  -webkit-mask-image: url('./braia-logo/braia-logo-bra.png');
+}
+:root [data-slot='aui_intro'] .wordmark[aria-label='HERMES AGENT' i] > span:not([aria-hidden]) > span::after {
+  background: var(--dt-primary, currentColor);
+  -webkit-mask-image: url('./braia-logo/braia-logo-ia.png');
+}
+:root[data-hermes-theme='braia'] [data-slot='aui_intro'] .wordmark[aria-label='HERMES AGENT' i] > span:not([aria-hidden]) > span::after {
+  background: #D4142C;
+}
+
+/* 2) Rodape: so o nome (rotulo da conexao), sem o icone do Hermes. As skins da propria BRAIA ja fazem isso. */
+:root:not([data-hermes-theme^='braia']) [data-slot='statusbar'] [data-slot='connection-glyph'] {
+  display: none;
+}
+:root:not([data-hermes-theme^='braia']) [data-slot='statusbar'] [data-slot='connection-switcher'] {
+  min-width: 4rem;
+}

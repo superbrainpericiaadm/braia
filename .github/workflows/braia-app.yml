@@ -1,0 +1,423 @@
+# Braia de testes - aplicativo de mesa (Electron) para Linux, macOS e Windows.
+#
+# Em cada sistema, no executor nativo da arquitetura:
+#   fonte publica do Hermes Agent no commit fixado em app/versao.json  ->  npm ci
+#   ->  sobreposicao da Braia  ->  compilacao (variante Light, cliente somente remoto)
+#   ->  melhorias sobre o dist  ->  empacotamento  ->  prova de ABERTURA com imagem da tela.
+#
+# Plataformas obrigatorias: Linux x64, macOS x64 (Intel), macOS arm64 (Apple Silicon) e
+# Windows x64. Linux arm64 e Windows arm64 sao opcionais (entradas do fluxo): a falha deles
+# nao barra o rascunho, e o resultado fica registrado no manifesto.
+#
+# Este fluxo NUNCA publica. Com "criar_rascunho", e so com as quatro obrigatorias aprovadas,
+# ele cria ou atualiza a release app-<versao> como RASCUNHO; uma release ja publicada nao e
+# sobrescrita. Publicar e decisao de uma pessoa.
+#
+# Sem certificados nesta entrega: o instalador do Windows sai sem assinatura Authenticode e o
+# aplicativo do macOS sai com assinatura local (ad-hoc), sem Developer ID nem notarizacao.
+# Nenhuma credencial entra nos pacotes: o endereco padrao do servidor e 127.0.0.1, sem token.
+name: Braia - aplicativo de mesa
+
+on:
+  workflow_dispatch:
+    inputs:
+      criar_rascunho:
+        description: Criar ou atualizar a release em rascunho app-<versao> (nunca publica)
+        type: boolean
+        default: false
+      linux_arm64:
+        description: Tentar tambem Linux ARM64 (opcional; a falha nao barra o rascunho)
+        type: boolean
+        default: false
+      windows_arm64:
+        description: Tentar tambem Windows ARM64 (opcional; a falha nao barra o rascunho)
+        type: boolean
+        default: false
+  push:
+    branches: ["app-*"]
+    paths:
+      - "app/**"
+      - ".github/workflows/braia-app.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: braia-app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HERMES_REPO: NousResearch/hermes-agent
+  HERMES_DESKTOP_VARIANT: light
+  CI: "1"
+
+jobs:
+  versao:
+    name: Ler app/versao.json
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      braia: ${{ steps.v.outputs.braia }}
+      commit: ${{ steps.v.outputs.commit }}
+      node: ${{ steps.v.outputs.node }}
+      marca: ${{ steps.v.outputs.marca }}
+      servidor: ${{ steps.v.outputs.servidor }}
+      ambiente: ${{ steps.v.outputs.ambiente }}
+      linux: ${{ steps.v.outputs.linux }}
+      windows: ${{ steps.v.outputs.windows }}
+      rascunho: ${{ steps.v.outputs.rascunho }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - id: v
+        env:
+          EVENTO: ${{ github.event_name }}
+          CRIAR_RASCUNHO: ${{ inputs.criar_rascunho }}
+          LINUX_ARM64: ${{ inputs.linux_arm64 }}
+          WINDOWS_ARM64: ${{ inputs.windows_arm64 }}
+        run: |
+          set -euo pipefail
+          campo() { jq -er "$1" app/versao.json; }
+          braia="$(campo .braia)"
+          [[ "$braia" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::versao invalida em app/versao.json: $braia"; exit 1; }
+          [[ "$(campo .hermes.commit)" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::commit do Hermes invalido em app/versao.json"; exit 1; }
+          linux='[{"arch":"x64","executor":"ubuntu-24.04","opcional":false}]'
+          if [ "$LINUX_ARM64" = "true" ]; then
+            linux='[{"arch":"x64","executor":"ubuntu-24.04","opcional":false},{"arch":"arm64","executor":"ubuntu-24.04-arm","opcional":true}]'
+          fi
+          windows='[{"arch":"x64","executor":"windows-2025","opcional":false}]'
+          if [ "$WINDOWS_ARM64" = "true" ]; then
+            windows='[{"arch":"x64","executor":"windows-2025","opcional":false},{"arch":"arm64","executor":"windows-11-arm","opcional":true}]'
+          fi
+          rascunho=false
+          if [ "$EVENTO" = "workflow_dispatch" ] && [ "$CRIAR_RASCUNHO" = "true" ]; then rascunho=true; fi
+          {
+            echo "braia=$braia"
+            echo "commit=$(campo .hermes.commit)"
+            echo "node=$(campo .node)"
+            echo "marca=$(campo .marca)"
+            echo "servidor=$(campo .servidorPadrao)"
+            echo "ambiente=$(jq -c '{HERMES_HOME: null, HERMES_DESKTOP_USER_DATA_DIR: null, HERMES_DATA_DIR_SUFFIX: .dadosSufixo}' app/versao.json)"
+            echo "linux=$linux"
+            echo "windows=$windows"
+            echo "rascunho=$rascunho"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  linux:
+    name: Linux ${{ matrix.arch }} - compilar e empacotar
+    needs: versao
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.versao.outputs.linux) }}
+    runs-on: ${{ matrix.executor }}
+    continue-on-error: ${{ matrix.opcional }}
+    # Compilar DENTRO do Ubuntu 22.04 (glibc 2.35): direto no executor ubuntu-24.04 os modulos
+    # nativos sairiam exigindo glibc 2.39 e o aplicativo nao abriria no Ubuntu 22.04.
+    container: ubuntu:22.04
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    env:
+      BRAIA_DESKTOP_BRAND: ${{ needs.versao.outputs.marca }}
+      BRAIA_REMOTE_URL: ${{ needs.versao.outputs.servidor }}
+      HERMES_BUNDLE_ENV_JSON: ${{ needs.versao.outputs.ambiente }}
+    steps:
+      # No container nao ha git nem compilador: instalar antes do checkout (senao ele baixa sem .git).
+      - name: Ferramentas do sistema (git, compilador, rpmbuild, cabecalhos X11, binutils para a trava de glibc)
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git ca-certificates curl build-essential python3 pkg-config rpm libx11-dev libxi-dev \
+            binutils xz-utils file jq
+          git config --global --add safe.directory '*'
+      - name: Fonte da Braia
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: braia
+          persist-credentials: false
+      - name: Fonte do Hermes Agent no commit fixado
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ${{ env.HERMES_REPO }}
+          ref: ${{ needs.versao.outputs.commit }}
+          path: hermes-agent
+          persist-credentials: false
+      - name: Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ needs.versao.outputs.node }}
+          cache: npm
+          cache-dependency-path: hermes-agent/package-lock.json
+      - name: Compilar
+        run: bash braia/app/compilar.sh hermes-agent info
+      - name: Empacotar (AppImage, deb, rpm) e trava de glibc
+        run: bash braia/app/linux/empacotar-linux.sh hermes-agent "${{ matrix.arch }}" pacotes info
+      - name: Guardar pacotes para a prova
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pacotes-linux-${{ matrix.arch }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            pacotes/
+            info/
+
+  prova-linux:
+    name: Linux ${{ matrix.arch }} - prova de abertura
+    needs: [versao, linux]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.versao.outputs.linux) }}
+    # Fora do container: Ubuntu 24.04 de verdade, usuario comum, como na maquina de quem instala.
+    runs-on: ${{ matrix.executor }}
+    continue-on-error: ${{ matrix.opcional }}
+    timeout-minutes: 30
+    env:
+      VERSAO: ${{ needs.versao.outputs.braia }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Fonte da Braia
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: braia
+          persist-credentials: false
+      - name: Pacotes compilados
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pacotes-linux-${{ matrix.arch }}
+          path: recebido
+      - name: Ferramentas da prova (tela virtual e captura)
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            xvfb xdotool imagemagick x11-utils x11-apps jq
+      - name: Prova de abertura (.deb e AppImage)
+        run: |
+          mkdir -p saida
+          cp recebido/pacotes/Braia-Testes-* saida/
+          bash braia/app/provas/provar-linux.sh saida "$VERSAO" "$ARCH" evidencias
+      - name: Juntar evidencias
+        if: always()
+        run: |
+          mkdir -p "saida/evidencias-linux-$ARCH"
+          cp -r evidencias/. "saida/evidencias-linux-$ARCH/" 2>/dev/null || true
+          cp -r recebido/info "saida/evidencias-linux-$ARCH/compilacao" 2>/dev/null || true
+          if [ -f "evidencias/prova-linux-$ARCH.json" ]; then cp "evidencias/prova-linux-$ARCH.json" saida/; fi
+      - name: Guardar pacotes e evidencias
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-linux-${{ matrix.arch }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: saida/
+
+  macos:
+    name: macOS ${{ matrix.arch }} - compilar, empacotar e provar
+    needs: versao
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, executor: macos-15-intel }
+          - { arch: arm64, executor: macos-15 }
+    runs-on: ${{ matrix.executor }}
+    timeout-minutes: 90
+    env:
+      BRAIA_DESKTOP_BRAND: ${{ needs.versao.outputs.marca }}
+      BRAIA_REMOTE_URL: ${{ needs.versao.outputs.servidor }}
+      HERMES_BUNDLE_ENV_JSON: ${{ needs.versao.outputs.ambiente }}
+      VERSAO: ${{ needs.versao.outputs.braia }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Fonte da Braia
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: braia
+          persist-credentials: false
+      - name: Fonte do Hermes Agent no commit fixado
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ${{ env.HERMES_REPO }}
+          ref: ${{ needs.versao.outputs.commit }}
+          path: hermes-agent
+          persist-credentials: false
+      - name: Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ needs.versao.outputs.node }}
+          cache: npm
+          cache-dependency-path: hermes-agent/package-lock.json
+      - name: Compilar
+        run: bash braia/app/compilar.sh hermes-agent info
+      # Sem certificado Developer ID nem credencial de notarizacao: Braia.app com assinatura
+      # local (ad-hoc), .zip e .dmg. Nada no sistema e desligado ou contornado.
+      - name: Empacotar (Braia.app, zip, dmg) com assinatura local
+        run: bash braia/app/macos/empacotar-macos.sh hermes-agent "$ARCH" saida info
+      - name: Prova de abertura (.zip e .dmg)
+        run: bash braia/app/provas/provar-macos.sh saida "$VERSAO" "$ARCH" evidencias
+      - name: Juntar evidencias
+        if: always()
+        run: |
+          mkdir -p "saida/evidencias-macos-$ARCH"
+          cp -R evidencias/. "saida/evidencias-macos-$ARCH/" 2>/dev/null || true
+          cp -R info "saida/evidencias-macos-$ARCH/compilacao" 2>/dev/null || true
+          if [ -f "evidencias/prova-macos-$ARCH.json" ]; then cp "evidencias/prova-macos-$ARCH.json" saida/; fi
+      - name: Guardar pacotes e evidencias
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-macos-${{ matrix.arch }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: saida/
+
+  windows:
+    name: Windows ${{ matrix.arch }} - compilar, empacotar e provar
+    needs: versao
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.versao.outputs.windows) }}
+    runs-on: ${{ matrix.executor }}
+    continue-on-error: ${{ matrix.opcional }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      BRAIA_DESKTOP_BRAND: ${{ needs.versao.outputs.marca }}
+      BRAIA_REMOTE_URL: ${{ needs.versao.outputs.servidor }}
+      HERMES_BUNDLE_ENV_JSON: ${{ needs.versao.outputs.ambiente }}
+      VERSAO: ${{ needs.versao.outputs.braia }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      # A sobreposicao troca trechos exatos da fonte e os roteiros .sh rodam no Git Bash:
+      # nada de converter fim de linha para CRLF no checkout.
+      - name: Git sem conversao de fim de linha e com caminhos longos
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - name: Fonte da Braia
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: braia
+          persist-credentials: false
+      - name: Fonte do Hermes Agent no commit fixado
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ${{ env.HERMES_REPO }}
+          ref: ${{ needs.versao.outputs.commit }}
+          path: hermes-agent
+          persist-credentials: false
+      - name: Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ needs.versao.outputs.node }}
+          cache: npm
+          cache-dependency-path: hermes-agent/package-lock.json
+      - name: Compilar
+        run: bash braia/app/compilar.sh hermes-agent info
+      # O "npm run builder" do Hermes so admite MSIX no Windows (Windows 11 22H2 e assinatura).
+      # O instalador NSIS, que roda em Windows 10 e 11, e fechado por um roteiro proprio que usa
+      # as etapas de preparacao do Hermes e chama o Electron Builder direto.
+      - name: Empacotar (instalador NSIS)
+        run: |
+          node braia/app/windows/empacotar-windows-fonte.mjs --fonte hermes-agent --arch "$ARCH"
+          mkdir -p saida
+          cp "hermes-agent/apps/desktop/release/Braia-Testes-$VERSAO-windows-$ARCH-instalador.exe" saida/
+          ls -la hermes-agent/apps/desktop/release
+          ( cd saida && sha256sum Braia-Testes-* | tee ../info/sha256.txt )
+      - name: Prova de abertura (instalador em modo silencioso)
+        shell: powershell
+        run: |
+          & braia\app\provas\provar-windows.ps1 -Pacotes saida -Versao $env:VERSAO -Arquitetura $env:ARCH -Saida evidencias
+          exit $LASTEXITCODE
+      - name: Juntar evidencias
+        if: always()
+        run: |
+          mkdir -p "saida/evidencias-windows-$ARCH"
+          cp -r evidencias/. "saida/evidencias-windows-$ARCH/" 2>/dev/null || true
+          cp -r info "saida/evidencias-windows-$ARCH/compilacao" 2>/dev/null || true
+          if [ -f "evidencias/prova-windows-$ARCH.json" ]; then cp "evidencias/prova-windows-$ARCH.json" saida/; fi
+      - name: Guardar pacotes e evidencias
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-windows-${{ matrix.arch }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: saida/
+
+  rascunho:
+    name: Release em rascunho
+    # So com "criar_rascunho" e com todas as plataformas obrigatorias aprovadas (as opcionais
+    # tem continue-on-error e nao barram). montar-manifesto.py confere de novo arquivo a arquivo.
+    needs: [versao, linux, prova-linux, macos, windows]
+    if: ${{ needs.versao.outputs.rascunho == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSAO: ${{ needs.versao.outputs.braia }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Pacotes e provas de todas as plataformas
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: app-*
+          path: recebido
+          merge-multiple: true
+      - name: Montar a pasta da release (SHA256SUMS.txt e manifesto-app.json)
+        run: |
+          python3 app/montar-manifesto.py --recebido recebido --saida dist --notas "$RUNNER_TEMP/notas.md"
+          ls -la dist
+          cat "$RUNNER_TEMP/notas.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Atestado de origem dos pacotes
+        continue-on-error: true
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: dist/Braia-Testes-*
+      - name: Criar ou atualizar a release em RASCUNHO (nunca publica)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="app-$VERSAO"
+          titulo="Braia - aplicativo de mesa $VERSAO (testes)"
+          rascunho="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo ausente)"
+          case "$rascunho" in
+            ausente)
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
+                --title "$titulo" --notes-file "$RUNNER_TEMP/notas.md" dist/*
+              ;;
+            true)
+              gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber dist/*
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
+                --title "$titulo" --notes-file "$RUNNER_TEMP/notas.md"
+              ;;
+            *)
+              echo "::error::a release $tag ja esta publicada e nao e sobrescrita"
+              exit 1
+              ;;
+          esac
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets \
+            --jq '{tag: .tagName, rascunho: .isDraft, prerelease: .isPrerelease, arquivos: [.assets[].name]}'
+      - name: Guardar a pasta da release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-app-${{ needs.versao.outputs.braia }}
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            dist/SHA256SUMS.txt
+            dist/manifesto-app.json

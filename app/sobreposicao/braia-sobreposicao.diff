@@ -1,0 +1,186 @@
+diff --git a/apps/desktop/assets/icon-dark.icns b/apps/desktop/assets/icon-dark.icns
+index 4e745b1d..9719ba1a 100644
+Binary files a/apps/desktop/assets/icon-dark.icns and b/apps/desktop/assets/icon-dark.icns differ
+diff --git a/apps/desktop/assets/icon-dark.ico b/apps/desktop/assets/icon-dark.ico
+index b32e2f3c..a9f3177b 100644
+Binary files a/apps/desktop/assets/icon-dark.ico and b/apps/desktop/assets/icon-dark.ico differ
+diff --git a/apps/desktop/assets/icon-dark.png b/apps/desktop/assets/icon-dark.png
+index b24855a5..785b67a4 100644
+Binary files a/apps/desktop/assets/icon-dark.png and b/apps/desktop/assets/icon-dark.png differ
+diff --git a/apps/desktop/assets/icon-mac.png b/apps/desktop/assets/icon-mac.png
+index d6a88bca..f2268dc6 100644
+Binary files a/apps/desktop/assets/icon-mac.png and b/apps/desktop/assets/icon-mac.png differ
+diff --git a/apps/desktop/assets/icon.icns b/apps/desktop/assets/icon.icns
+index 1000ff1d..9719ba1a 100644
+Binary files a/apps/desktop/assets/icon.icns and b/apps/desktop/assets/icon.icns differ
+diff --git a/apps/desktop/assets/icon.ico b/apps/desktop/assets/icon.ico
+index 2d6855e6..a9f3177b 100644
+Binary files a/apps/desktop/assets/icon.ico and b/apps/desktop/assets/icon.ico differ
+diff --git a/apps/desktop/assets/icon.png b/apps/desktop/assets/icon.png
+index 831c9797..785b67a4 100644
+Binary files a/apps/desktop/assets/icon.png and b/apps/desktop/assets/icon.png differ
+diff --git a/apps/desktop/electron-builder.config.cjs b/apps/desktop/electron-builder.config.cjs
+index 80ee67df..46022ef9 100644
+--- a/apps/desktop/electron-builder.config.cjs
++++ b/apps/desktop/electron-builder.config.cjs
+@@ -315,6 +315,11 @@ function isMachO(file) {
+   return MACHO_MAGICS.has(buf.readUInt32BE(0))
+ }
+ 
++// BRAIA-SOBREPOSICAO: alvos e nomes do cliente de testes. Sem a variavel, nada muda.
++if (process.env.BRAIA_DESKTOP_BRAND) {
++  require('./braia/empacotamento.cjs')(module.exports)
++}
++
+ function windowsSigning() {
+   if (!process.env.AZURE_SIGN_ENDPOINT || !process.env.AZURE_CLIENT_ID) {
+     return {}
+diff --git a/apps/desktop/electron/connection-registry.ts b/apps/desktop/electron/connection-registry.ts
+index 3e51f96a..46003af9 100644
+--- a/apps/desktop/electron/connection-registry.ts
++++ b/apps/desktop/electron/connection-registry.ts
+@@ -1405,7 +1405,10 @@ export function migrateV1ToRegistry(v1: unknown): ConnectionRegistry {
+     }
+ 
+     const label = uniqueLabel(
+-      hostLabelFromBaseUrl(url) || (kind === 'cloud' ? 'Hermes Cloud' : 'Remote gateway'),
++      // BRAIA-SOBREPOSICAO: um rotulo informado no bloco vence o nome derivado do endereco.
++      String(block?.label || '').trim() ||
++        hostLabelFromBaseUrl(url) ||
++        (kind === 'cloud' ? 'Hermes Cloud' : 'Remote gateway'),
+       connections.map(c => c.label)
+     )
+ 
+diff --git a/apps/desktop/electron/main.ts b/apps/desktop/electron/main.ts
+index c271d8b1..fb8949e9 100644
+--- a/apps/desktop/electron/main.ts
++++ b/apps/desktop/electron/main.ts
+@@ -5111,6 +5111,19 @@ async function ensureRuntime(
+   // to a renderer-side install overlay.
+   //
+   // The artifact kind forbids bootstrap even when a caller requests repair.
++  // BRAIA-SOBREPOSICAO: cliente somente remoto. Nunca baixa nem instala o agente local.
++  if (backend.kind === 'bootstrap-needed' && PRODUCT_IDENTITY.protocolScheme && isLightVariant()) {
++    rememberLog('[bootstrap] REFUSING the local installer on a remote-only build')
++
++    const remoteOnlyError: Error & { isBootstrapFailure?: boolean } = new Error(
++      'This is a remote-only client: it does not install or run a local agent. Open Settings > Gateways and connect to the server.'
++    )
++
++    remoteOnlyError.isBootstrapFailure = true
++    bootstrapFailure = remoteOnlyError
++    throw remoteOnlyError
++  }
++
+   if (backend.kind === 'bootstrap-needed' && installShape() === 'bundled') {
+     rememberLog('[bootstrap] REFUSING installer on a bundled install; payload missing or damaged — reinstall the app')
+ 
+@@ -8877,7 +8890,20 @@ function readDesktopConnectionConfig() {
+     return connectionConfigCache
+   }
+ 
+-  let config = { mode: 'local', remote: {}, profiles: {} }
++  // BRAIA-SOBREPOSICAO: sem connection.json, o padrao e o servidor remoto da marca. So o
++  // endereco vem no pacote; a credencial e informada pelo usuario no aplicativo.
++  let config: { mode: string; remote: Record<string, any>; profiles: Record<string, any> } =
++    PRODUCT_IDENTITY.defaultRemoteUrl
++      ? {
++          mode: 'remote',
++          remote: {
++            url: PRODUCT_IDENTITY.defaultRemoteUrl,
++            label: PRODUCT_IDENTITY.defaultRemoteLabel,
++            authMode: 'token'
++          },
++          profiles: {}
++        }
++      : { mode: 'local', remote: {}, profiles: {} }
+ 
+   try {
+     const raw = fs.readFileSync(DESKTOP_CONNECTION_CONFIG_PATH, 'utf8')
+@@ -9604,8 +9630,11 @@ async function buildRemoteConnection(
+ 
+   if (!token) {
+     throw new Error(
+-      'Remote Hermes gateway is selected, but no session token is saved. ' +
+-        'Open Settings → Gateway and save a token, or switch back to Local.'
++      // BRAIA-SOBREPOSICAO: no cliente somente remoto nao existe "voltar para Local".
++      PRODUCT_IDENTITY.defaultRemoteUrl
++        ? `${PRODUCT_IDENTITY.displayName} is not connected yet: no access token is saved for the server. Open Gateway settings and save your token.`
++        : 'Remote Hermes gateway is selected, but no session token is saved. ' +
++            'Open Settings → Gateway and save a token, or switch back to Local.'
+     )
+   }
+ 
+@@ -18548,7 +18577,8 @@ ipcMain.handle('hermes:vscode-theme:search', async (_event, query) => searchMark
+ // running app. Three delivery paths: macOS 'open-url',
+ // Win/Linux running-app 'second-instance' (argv), Win/Linux cold-start argv.
+ // ---------------------------------------------------------------------------
+-const HERMES_PROTOCOL = DEV_SERVER ? 'hermes-dev' : 'hermes'
++// BRAIA-SOBREPOSICAO: a marca usa o proprio esquema e nao registra hermes://.
++const HERMES_PROTOCOL = DEV_SERVER ? 'hermes-dev' : PRODUCT_IDENTITY.protocolScheme || 'hermes'
+ /** Schemes accepted when parsing inbound URLs (dev accepts both). */
+ const DEEPLINK_SCHEMES = DEV_SERVER ? ['hermes-dev', 'hermes'] : ['hermes']
+ let _pendingDeepLink = null
+diff --git a/apps/desktop/product-identity.cjs b/apps/desktop/product-identity.cjs
+index 1a0afddc..3c646ad0 100644
+--- a/apps/desktop/product-identity.cjs
++++ b/apps/desktop/product-identity.cjs
+@@ -89,6 +89,9 @@ const identity = {
+ 
+ const { channelBuildRequest } = require('../../scripts/msix-shared.mjs')
+ const request = channelBuildRequest()
+-module.exports = request
++// BRAIA-SOBREPOSICAO: identidade do cliente remoto de testes. So entra com
++// BRAIA_DESKTOP_BRAND definida; sem ela este arquivo se comporta como o original.
++const braia = process.env.BRAIA_DESKTOP_BRAND ? require('./braia/identidade.cjs')(identity) : null
++module.exports = braia || (request
+   ? Object.freeze({ ...request.identity, store: false, light: false, channel: request.channel })
+-  : identity
++  : identity)
+diff --git a/apps/desktop/product-identity.d.cts b/apps/desktop/product-identity.d.cts
+index 1517f028..726fe36d 100644
+--- a/apps/desktop/product-identity.d.cts
++++ b/apps/desktop/product-identity.d.cts
+@@ -23,6 +23,12 @@ interface ProductIdentity {
+    *  "latest" | "light"; canary tags: "canary" | "light-canary". Null
+    *  for Store and commit builds (no release feed). */
+   readonly channel: string | null
++  /** BRAIA-SOBREPOSICAO: esquema de link proprio (nao disputa hermes:// com o Hermes). */
++  readonly protocolScheme?: string
++  /** BRAIA-SOBREPOSICAO: endereco padrao do servidor remoto, sem credencial. */
++  readonly defaultRemoteUrl?: string | null
++  /** BRAIA-SOBREPOSICAO: nome da conexao padrao. */
++  readonly defaultRemoteLabel?: string
+   /** Store-submission MSIX packaging identity. Present only when `store`. */
+   storeMsix?: {
+     identityName: string
+diff --git a/apps/desktop/scripts/set-exe-identity.mjs b/apps/desktop/scripts/set-exe-identity.mjs
+index d103c6ba..60507054 100644
+--- a/apps/desktop/scripts/set-exe-identity.mjs
++++ b/apps/desktop/scripts/set-exe-identity.mjs
+@@ -86,8 +86,9 @@ async function stampExeIdentity(
+   const options = {
+     icon,
+     'version-string': {
+-      ProductName: 'Hermes',
+-      FileDescription: 'Hermes',
++      // BRAIA-SOBREPOSICAO: nome do produto; CompanyName e LegalCopyright ficam como no original.
++      ProductName: process.env.BRAIA_DESKTOP_BRAND ? 'Braia' : 'Hermes',
++      FileDescription: process.env.BRAIA_DESKTOP_BRAND ? 'Braia' : 'Hermes',
+       CompanyName: 'Nous Research',
+       LegalCopyright: 'Copyright (c) 2026 Nous Research'
+     }
+diff --git a/apps/desktop/scripts/write-build-stamp.mjs b/apps/desktop/scripts/write-build-stamp.mjs
+index fa111a75..e25f6237 100644
+--- a/apps/desktop/scripts/write-build-stamp.mjs
++++ b/apps/desktop/scripts/write-build-stamp.mjs
+@@ -250,7 +250,8 @@ export function buildStampPayload(stamp, env = process.env, platform = process.p
+     bootstrap: 'self',
+     store: 'microsoft-store',
+     bundled: { win32: 'app-installer', darwin: 'electron-updater' }[platform] || 'external',
+-    light: platform === 'darwin' ? 'electron-updater' : 'external'
++    // BRAIA-SOBREPOSICAO: sem atualizador automatico (o feed e do Hermes).
++    light: platform === 'darwin' && !env.BRAIA_DESKTOP_BRAND ? 'electron-updater' : 'external'
+   }[variant]
+   if (!updateMechanism) throw new Error(`Unknown desktop variant: ${variant}`)
+   if (channelBuild && updateMechanism === 'external') throw new Error('Channel builds require a supported native update owner')
