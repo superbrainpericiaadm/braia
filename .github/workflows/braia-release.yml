@@ -297,7 +297,8 @@ jobs:
                 --title "Braia de testes $VERSAO" --notes-file "$RUNNER_TEMP/notas.md" dist/* ;;
             true)
               gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber dist/*
-              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease \
+              # O rascunho passa a apontar para o commit que gerou ESTES arquivos.
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
                 --title "Braia de testes $VERSAO" --notes-file "$RUNNER_TEMP/notas.md" ;;
             *)
               # Publicar o rascunho cria a tag, e a tag dispara este fluxo de novo. Nesse caso nao ha

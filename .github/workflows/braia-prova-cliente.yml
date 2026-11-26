@@ -1,0 +1,93 @@
+# Braia de testes (Super Brain) - prova do comando de uma linha no computador do cliente, em Linux e
+# macOS, com o MOTOR DE VERDADE e o aplicativo de mesa de verdade (a interface com a identidade Braia).
+#
+# Roda sob demanda, em executores limpos e descartaveis. Roteiro: testes/provar-release.sh.
+#
+#   - modo LOCAL (Linux e macOS): instala, inicia em segundo plano, atalho, interface aberta e conectada,
+#     tarefa de verdade no agendador do motor (sem IA), queda forcada, reabertura pelo atalho, parada,
+#     reinstalacao e desinstalacao;
+#   - modo VPS (so Linux): o executor faz os dois papeis, computador do cliente e servidor, pelo SSH
+#     local. Instala o servico pelo SSH, abre o tunel, cria uma tarefa no servidor, desconecta o
+#     cliente, confere por outra conexao que a tarefa continuou, derruba o servico e confere a
+#     recuperacao. O reinicio do host nao e exercitado (o executor nao sobrevive a ele).
+#
+# Com "rascunho", o token do proprio GitHub Actions entra pelo ambiente, so para ler a release em
+# rascunho (ler rascunho exige permissao de escrita; nada e escrito). E a prova a fazer ANTES de
+# publicar uma versao. As telas e os registros ficam como artefato (o roteiro apaga do artefato
+# qualquer arquivo em que ache credencial).
+name: Braia de testes - prova no computador do cliente (Linux e macOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ramo:
+        description: "Ramo de onde o comando de uma linha busca o install.sh"
+        type: string
+        default: "main"
+      rascunho:
+        description: "A release desta versao ainda e RASCUNHO (usa o token do Actions para ler)"
+        type: boolean
+        default: false
+      com_app:
+        description: "Instalar e abrir o aplicativo de mesa (interface com a identidade Braia)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: braia-prova-cliente-${{ inputs.ramo }}
+  cancel-in-progress: false
+
+jobs:
+  prova:
+    name: ${{ matrix.nome }}
+    runs-on: ${{ matrix.executor }}
+    timeout-minutes: 90
+    permissions:
+      contents: write        # so para ler uma release em rascunho; nada e escrito
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: "Linux x64 - LOCAL e VPS",   executor: ubuntu-24.04,     alvo: linux-x64,   vps: "sim" }
+          - { nome: "Linux arm64 - LOCAL e VPS", executor: ubuntu-24.04-arm, alvo: linux-arm64, vps: "sim" }
+          - { nome: "macOS arm64 - LOCAL",       executor: macos-15,         alvo: macos-arm64, vps: "" }
+          - { nome: "macOS x64 - LOCAL",         executor: macos-15-intel,   alvo: macos-x64,   vps: "" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Tela virtual e utilitarios (Linux)
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb desktop-file-utils imagemagick openssh-server >/dev/null
+      - name: Provar o comando de uma linha (motor real)
+        shell: bash
+        env:
+          RAMO: ${{ inputs.ramo }}
+          RASCUNHO: ${{ inputs.rascunho }}
+          COM_APP: ${{ inputs.com_app }}
+          VPS: ${{ matrix.vps }}
+          GH_TOKEN: ${{ inputs.rascunho && github.token || '' }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
+            export DISPLAY=:99
+            sleep 2
+          fi
+          args=(--repositorio "$GITHUB_REPOSITORY" --ramo "$RAMO" --pasta "$RUNNER_TEMP/prova")
+          if [ "$RASCUNHO" = true ]; then args+=(--privado); else unset GH_TOKEN; fi
+          [ "$COM_APP" = true ] || args+=(--sem-app)
+          [ -z "$VPS" ] || args+=(--vps)
+          bash testes/provar-release.sh "${args[@]}"
+      - name: Guardar as telas e os registros
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prova-cliente-${{ matrix.alvo }}
+          path: ${{ runner.temp }}/prova/telas
+          if-no-files-found: warn
+          retention-days: 14
