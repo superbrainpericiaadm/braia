@@ -1,4 +1,4 @@
-# Registro de auditoria — versão 0.3.0 (26/11/2026)
+# Registro de auditoria — versões 0.3.0 e 0.3.1 (26/11/2026)
 
 Critério usado em todo o documento: **uma compilação bem-sucedida conta como validação do build. A
 validação da instalação e do serviço exige execução na plataforma correspondente.** O que não foi
@@ -8,21 +8,29 @@ executado na plataforma está listado como pendente, com o motivo.
 
 | Plataforma | Build | Instalação limpa, reinstalação e partida (local) | Serviço (VPS) | Motor real |
 |---|---|---|---|---|
-| Linux x64 | **verificado** | **verificado** (bancada 106/106) | **verificado** com systemd (bancada 74/74); reinício do host **pendente** | **verificado** nos dois modos |
-| Windows x64 | **verificado** | **verificado** (bancada 111/111) | **pendente** — exige administrador | **pendente** |
-| Linux ARM64 | pendente | pendente | pendente | pendente |
-| macOS Intel | pendente | pendente | pendente | pendente |
-| macOS Apple Silicon | pendente | pendente | pendente | pendente |
-| Windows ARM64 | pendente | pendente | pendente | pendente |
+| Linux x64 | **verificado** | **verificado** (bancada 108/108) | **verificado** com systemd (74/74); reinício do host **pendente** | **verificado** nos dois modos |
+| Windows x64 | **verificado** | **verificado** (bancada 113/113) | **verificado** como Windows Service (65/65), motor simulado | **verificado** no modo local; modo VPS **pendente** |
+| Linux ARM64 | **verificado** | **verificado** (108/108) | **verificado** com systemd (74/74) | pendente |
+| macOS Intel | **verificado** | **verificado** (108/108) | **verificado** como LaunchDaemon (64/64) | pendente |
+| macOS Apple Silicon | **verificado** | **verificado** (108/108) | **verificado** como LaunchDaemon (64/64) | pendente |
+| Windows ARM64 | **verificado** | **verificado** (113/113) | **verificado** como Windows Service (65/65) | pendente |
+
+Os números são da versão 0.3.1 no GitHub Actions (execução 45866854876, commit `be67ea5`), cada
+plataforma no executor nativo dela, com o motor simulado. A coluna "Motor real" só conta o que foi
+executado com o Hermes Agent de verdade. O detalhe está em
+[GitHub Actions, publicação e motor real no Windows](#github-actions-publicação-e-motor-real-no-windows).
 
 ## Ambientes usados
 
 | | Ambiente | Observações |
 |---|---|---|
-| A | Windows 11 Home (10.0.26200), x64, Windows PowerShell 5.1, Python 3.12.10 | sessão **sem** administrador; só motor simulado (o motor real não pode ser iniciado nesta máquina) |
+| A | Windows 11 Home (10.0.26200), x64, Windows PowerShell 5.1, Python 3.12.10 | sessão **sem** administrador; de manhã só motor simulado; à tarde o responsável mandou instalar a Braia de testes nesta máquina, e o motor real passou a rodar nela |
 | B | Servidor de testes Linux: Ubuntu 26.04, x64, glibc 2.43, systemd, acesso root | hospeda outras instâncias de teste da Braia, que não podiam ser tocadas; reinício do host não autorizado |
 
-Não havia Mac, hardware ARM64, sessão de administrador no Windows nem login no GitHub.
+| C | Executores do GitHub Actions: `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel`, `macos-15`, `windows-2025`, `windows-11-arm` | máquinas limpas e descartáveis; no Windows a sessão é de administrador |
+
+De manhã não havia Mac, hardware ARM64, sessão de administrador no Windows nem login no GitHub. À
+tarde o repositório foi criado e o fluxo do GitHub Actions cobriu essas plataformas (ambiente C).
 
 ## Build
 
@@ -139,25 +147,66 @@ para os demais usuários.
   criar usuário, unidade ou regra; depois disso, todas as rodadas mantiveram as outras instâncias
   idênticas ao retrato anterior.
 
+## GitHub Actions, publicação e motor real no Windows
+
+Tarde de 26/11/2026. Repositório `superbrainpericiaadm/braia-testes`, público por decisão do
+responsável; releases `v0.3.0` e `v0.3.1` publicadas como pré-release.
+
+### Execuções
+
+| Execução | O que foi | Resultado |
+|---|---|---|
+| 45857759127 (0.3.0, `8c8884d`) | primeira execução do fluxo | seis builds certos; falharam Windows ARM64 (o instalador escolhia o executável x64) e macOS (recarga do LaunchDaemon, e o motor simulado levava 35 s para abrir a porta) |
+| 45860210263 (0.3.0, `bcfcbee`) | depois das correções | seis plataformas aprovadas; rascunho `v0.3.0` criado |
+| 45863680911 | prova com o motor real, Windows limpo, release 0.3.0 | instalou e iniciou em 396 s; o roteiro parou depois por um erro do próprio roteiro |
+| 45866854876 (0.3.1, `be67ea5`) | build e testes da 0.3.1 | seis plataformas aprovadas (o macOS Apple Silicon na segunda tentativa: na primeira o GitHub não entregou executor em 15 min); rascunho `v0.3.1` |
+| 45870633374 | prova com o motor real, Windows limpo, **rascunho** 0.3.1, pela variante de acesso com credencial | 40 passaram, 2 falharam (abaixo) |
+
+### Defeito encontrado com o motor real no Windows (corrigido na 0.3.1)
+
+Na primeira instalação real (máquina A, 0.3.0, motor instalado em 817 s) a tela dizia "PATH do
+usuário preservado", mas, depois da partida do servidor, a pasta `braia-testes\hermes\bin` estava
+de novo no **início do PATH do usuário**: num terminal novo, `hermes` seria o motor da Braia e não o
+Hermes que a máquina já tinha. Causa: o Hermes Agent registra essa pasta ao concluir a instalação na
+primeira partida e ao sincronizar dependências (`hermes_cli/_launchers.py`,
+`_expose_windows_user_bin`), sem opção para desligar no Windows; a 0.3.0 só limpava uma vez. O PATH
+da máquina A foi devolvido ao valor de antes à mão, 3 minutos depois. Na 0.3.1 a Braia vigia o PATH
+enquanto o motor roda. Provado de três formas: bancada com um motor simulado que faz o mesmo que o
+real (no Windows, 113/113), Windows limpo com o motor real (o PATH ganhou só a pasta `bin` da Braia,
+nenhum `hermes` novo, e voltou idêntico após desinstalar) e a própria máquina A atualizada para a
+0.3.1 (PATH limpo depois de duas partidas; `hermes` continua sendo o da máquina).
+
+### O que a prova com o motor real cobriu (Windows limpo, 0.3.1)
+
+Comando de uma linha → download, SHA-256, motor de verdade (Hermes Agent 0.21.7, 3,04 GB) → primeira
+resposta em 396 s → escuta só em 127.0.0.1 → nenhuma variável de ambiente criada ou alterada, nada
+registrado para iniciar sozinho → encerrar o processo fecha a porta e não deixa processo → o comando
+`braia` inicia de novo em 7 s sem reinstalar o motor → reinstalar sem iniciar preserva credencial,
+configuração e motor → desinstalar devolve o PATH e o ambiente exatamente ao que eram → nenhuma
+credencial (de acesso ou de download) em telas e registros.
+
+### Defeitos conhecidos, ainda abertos
+
+| # | Defeito | Onde apareceu | Efeito |
+|---|---|---|---|
+| A | `braia parar` terminou com código diferente de zero | prova no Windows limpo, com o comando dado 3 s depois da primeira resposta da segunda partida | a parada em si funcionou (porta fechada, Braia encerrada com código 0, nenhum processo); a mensagem não foi guardada. Na máquina A, com o comando dado 12 s depois da partida, terminou com código 0 em 5 s. Causa não apurada |
+| B | `-Desinstalar -ApagarDados` diz "dados removidos", mas deixa arquivos | prova no Windows limpo | ficaram 277 MB em `%LOCALAPPDATA%\braia-testes` e a pasta de descarte `braia-testes.removendo-*` (9 MB). **Causa:** o Git grava os pacotes de `hermes\hermes-agent\.git\objects` como somente leitura (na máquina A: 6 arquivos, 277 MB), e a remoção (`shutil.rmtree(..., ignore_errors=True)`) pula o que não consegue apagar sem avisar. Fora da pasta da Braia ficam também o cache do `uv` (`%APPDATA%\uv`, 58 MB) e, quando instalado, o aplicativo de mesa |
+
 ## Validações pendentes
 
 | # | O que falta | Por quê | O que já existe |
 |---|---|---|---|
 | 1 | Reinício do serviço após **reboot do host** (modo VPS) | reinício do servidor de testes não autorizado | unidade habilitada; conferir com `sudo reboot` e, depois, `sudo braia servico estado` |
-| 2 | **Windows Service** (instalação, reinício em falha, independência da sessão, desinstalação) | não havia sessão de administrador | código do serviço e bancada `testes/testar-servico.ps1`, com sintaxe conferida e recusa sem administrador verificada; **nunca executados** |
-| 3 | **Motor real no Windows** | o motor real não pode ser iniciado na máquina A | bancada com motor simulado aprovada |
-| 4 | **macOS** Intel e Apple Silicon: build, instalação, LaunchDaemon | não havia Mac | roteiro de build, instalador e bancadas; **nunca executados** em macOS |
-| 5 | **ARM64** em Linux e Windows | não havia hardware | o fluxo usa executores ARM64 nativos |
-| 6 | **Primeira execução do fluxo no GitHub Actions** | não havia repositório nem login | YAML conferido com `actionlint` 1.7.12 (sem erros); as checagens do trabalho "conferir" foram rodadas localmente |
-| 7 | **Release em rascunho** | sem acesso nem autorização para criá-la | o fluxo cria o rascunho; `build/montar-release.py` foi testado com os dois executáveis locais |
-| 8 | Os comandos de uma linha contra o **GitHub real**, inclusive as variantes de repositório privado | depende dos itens 6 e 7 e do nome do repositório | exercitados contra um servidor que imita as releases e a API |
-| 9 | `--exigir-atestado` | depende de um atestado real | — |
-| 10 | Execução em distribuição com glibc antiga (por exemplo, Ubuntu 22.04) | o servidor de testes tem glibc 2.43 | exigência medida no executável: glibc 2.17 |
-| 11 | Assinatura de código e notarização | não há certificado | ver "Limites conhecidos" em `ARQUITETURA.md` |
+| 2 | **Motor real** em macOS, em ARM64 e no modo VPS do Windows | a prova com o motor real existe só para o modo local do Windows | bancadas com motor simulado aprovadas nas seis plataformas |
+| 3 | Os comandos de uma linha de **Linux e macOS contra o GitHub real** | não executados depois da publicação | o do Windows foi executado contra o GitHub real (release publicada e rascunho); os de Linux e macOS, contra o servidor que imita as releases |
+| 4 | `--exigir-atestado` | o atestado de procedência é gerado pelo fluxo, mas a conferência pelo instalador não foi exercitada | — |
+| 5 | Execução em distribuição com glibc antiga (por exemplo, Ubuntu 22.04) | o servidor de testes tem glibc 2.43 | exigência medida: glibc 2.17 no x64 e **2.35 no ARM64** |
+| 6 | Assinatura de código e notarização | não há certificado | ver "Limites conhecidos" em `ARQUITETURA.md` |
+| 7 | Aplicativo de mesa instalado pelo `install.ps1` (Windows x64, modo local) | bloco acrescentado por outra frente de trabalho; as bancadas e a prova o pulam (`BRAIA_BASE` ou `BRAIA_SEM_APP=1`) | visto funcionando na máquina A |
+| 8 | Causa do defeito A e correção do defeito B | acima | a prova passa a guardar a tela do `braia parar` |
 
-Os itens 2, 4 e 5 são cobertos pelo fluxo do GitHub Actions na primeira execução: cada executor
-roda a bancada de instalação e a bancada de serviço da plataforma dele. Até lá, nada do que está
-nesses itens pode ser tratado como validado.
+Itens da lista original já cobertos: Windows Service, macOS, ARM64, primeira execução do fluxo,
+release em rascunho e comando de uma linha do Windows contra o GitHub real.
 
 ## Como repetir
 

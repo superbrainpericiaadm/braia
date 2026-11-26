@@ -122,7 +122,8 @@ O PyInstaller não faz compilação cruzada. Cada alvo é compilado no sistema e
 - As dependências de build vêm de arquivos de trava com hashes (`build/requirements-build-*.lock`).
 - No Linux, o interpretador é o `python-build-standalone` (conferido por SHA-256), para que o
   executável rode em distribuições antigas. `build/trava-glibc.sh` mede a glibc exigida e reprova
-  acima do alvo (2.35). Medido na versão 0.3.0: glibc 2.17.
+  acima do alvo (2.35). Medido na versão 0.3.1: glibc 2.17 no x64 e 2.35 no ARM64 (o executável
+  ARM64 não roda em distribuições com glibc mais antiga que essa, como o Ubuntu 20.04).
 - Sem UPX. Sem assinatura de código (ver "Limites conhecidos").
 
 ### Combinações indisponíveis

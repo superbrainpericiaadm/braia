@@ -263,7 +263,12 @@ try {
   Start-Sleep -Seconds 2
   Tem-Texto 'a segunda partida informa que iniciou com sucesso' 'iniciou com sucesso ..... SIM'
   Nega 'a segunda partida nao reinstala o motor' { Texto-Em $script:SAIDA 'instalando o motor' }
+  $tParar = Get-Date
   $r = Executar $Bin 'parar' 120
+  # A tela do parar fica guardada: na primeira prova ele saiu com codigo diferente de zero e nao havia o que ler.
+  $telaParar = "codigo: {0} (0x{0:X8}) em {1} s`r`n--- saida`r`n{2}`r`n--- erro`r`n{3}" -f $r.Codigo, [int]((Get-Date) - $tParar).TotalSeconds, $r.Saida, $r.Erro
+  Set-Content -LiteralPath (Join-Path $Telas '04b-parar.txt') -Value $telaParar -Encoding utf8
+  Write-Host ("        braia parar: codigo {0} (0x{0:X8}) em {1} s | saida: {2} | erro: {3}" -f $r.Codigo, [int]((Get-Date) - $tParar).TotalSeconds, ($r.Saida.Trim() -replace '\s+', ' '), (($r.Erro.Trim() -replace '\s+', ' ') -replace '[^\x20-\x7E]', '?'))
   Confere 'braia parar terminou com codigo 0' { $r.Codigo -eq 0 }
   if (Esperar 60 { -not (Porta-Aberta) }) { Ok 'a porta fechou depois do braia parar' } else { Nok 'a porta fechou depois do braia parar' }
   [void]$pBraia.WaitForExit(60000)
@@ -294,6 +299,15 @@ try {
   $p = Iniciar-Filho "& ([scriptblock]::Create($Obter)) -Desinstalar -ApagarDados" $script:SAIDA
   if (-not $p.WaitForExit(600000)) { try { $p.Kill() } catch { }; Nok 'a desinstalacao terminou em 10 minutos' } else { Confere 'a desinstalacao terminou com codigo 0' { $p.ExitCode -eq 0 } }
   Confere 'a pasta da Braia foi removida' { -not (Test-Path -LiteralPath $Base) }
+  if (Test-Path -LiteralPath $Base) {
+    # O que sobrou, para achar a causa: quantos arquivos, quantos somente leitura e os maiores.
+    $resto = @(Get-ChildItem -LiteralPath $Base -Recurse -File -Force -ErrorAction SilentlyContinue)
+    $so = @($resto | Where-Object { $_.IsReadOnly })
+    Write-Host ("        sobraram {0} arquivos ({1} MB); somente leitura: {2} ({3} MB)" -f $resto.Count, [int](($resto | Measure-Object Length -Sum).Sum / 1MB), $so.Count, [int](($so | Measure-Object Length -Sum).Sum / 1MB))
+    foreach ($f in ($resto | Sort-Object Length -Descending | Select-Object -First 8)) {
+      Write-Host ("          {0,5} MB  {1}{2}" -f [int]($f.Length / 1MB), $f.FullName.Substring($Base.Length + 1), $(if ($f.IsReadOnly) { '  [somente leitura]' } else { '' }))
+    }
+  }
   $AmbFim = Ambiente-Do-Usuario
   Confere 'o PATH do usuario voltou exatamente ao que era' { ([string]$AmbFim['Path']) -ceq $PathAntes }
   Confere 'o ambiente do usuario voltou ao que era' { @($AmbFim.Keys | Where-Object { -not $AmbAntes.ContainsKey($_) }).Count -eq 0 -and @($AmbAntes.Keys | Where-Object { $AmbFim[$_] -cne $AmbAntes[$_] }).Count -eq 0 }

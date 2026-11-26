@@ -6,8 +6,8 @@ código do executável `braia`, o processo de build e o fluxo de release.
 
 > **Canal de testes.** Nada aqui é a Braia de produção nem altera a configuração de produção.
 
-> **Repositório público, release `v0.3.0` publicada como pré-release (decisão da Super Brain em
-> 26/11/2026).** Os comandos abaixo usam `superbrainpericiaadm/braia-testes` e o branch `main` e
+> **Repositório público, release `v0.3.1` publicada como pré-release (decisão da Super Brain em
+> 26/11/2026; a `v0.3.0` continua disponível).** Os comandos abaixo usam `superbrainpericiaadm/braia-testes` e o branch `main` e
 > funcionam como estão, sem login no GitHub. Para mudar o endereço, troque em `versao.json` e rode
 > `python build/sincronizar-versao.py`: os instaladores e esta documentação são atualizados juntos.
 
@@ -62,15 +62,18 @@ nem mostrar segredo.
 
 | Plataforma | Compilação | Instalação em uma linha (local) | Serviço (VPS) |
 |---|---|---|---|
-| Linux x64 | verificada | verificada, com motor simulado e com motor real | verificada com systemd; falta só o reinício do host |
-| Windows x64 | verificada | verificada com motor simulado | **pendente** (exige sessão de administrador) |
-| Linux ARM64 | pendente | pendente | pendente |
-| macOS Intel e Apple Silicon | pendente | pendente | pendente |
-| Windows ARM64 | pendente | pendente | pendente |
+| Linux x64 | verificada | verificada, com motor simulado e com motor real | verificada com systemd, com motor simulado e com motor real; falta só o reinício do host |
+| Windows x64 | verificada | verificada, com motor simulado e com motor real | verificada como Windows Service, com motor simulado |
+| Linux ARM64 | verificada | verificada com motor simulado | verificada com systemd, com motor simulado |
+| macOS Intel e Apple Silicon | verificada | verificada com motor simulado | verificada como LaunchDaemon, com motor simulado |
+| Windows ARM64 | verificada | verificada com motor simulado | verificada como Windows Service, com motor simulado |
 
-As plataformas pendentes dependem do GitHub Actions (executores nativos) ou de hardware que não
-estava disponível. O detalhe, os comandos de verificação e os resultados estão em
-[docs/AUDITORIA.md](docs/AUDITORIA.md).
+Cada plataforma foi compilada e testada no executor nativo dela, no GitHub Actions (versão 0.3.1).
+"Motor simulado" quer dizer que a bancada troca o Hermes Agent por um programa de teste; o motor real
+foi exercitado no Linux x64 (dois modos) e no Windows x64 (modo local). Há dois defeitos conhecidos
+no Windows, ainda abertos: o código de saída do `braia parar` em um ensaio e arquivos que sobram ao
+desinstalar apagando os dados. O detalhe, os comandos de verificação, os resultados e o que continua
+pendente estão em [docs/AUDITORIA.md](docs/AUDITORIA.md).
 
 ## Documentação
 
