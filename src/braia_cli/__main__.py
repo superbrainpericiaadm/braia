@@ -219,6 +219,7 @@ def cmd_desinstalar(a) -> int:
         cmd_parar(a)
     motor.remover_atalhos(amb)
     if SISTEMA == "windows":
+        motor.conter_path_usuario(amb)      # o que o motor tenha deixado no PATH (versoes ate a 0.3.0 deixavam)
         _tirar_do_path_do_usuario(amb.bin_dir)
     else:
         servico._remover_comandos(amb, [Path.home() / ".local" / "bin"])

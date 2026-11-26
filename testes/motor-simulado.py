@@ -56,12 +56,37 @@ class Servidor(http.server.ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
+def sujar_path_do_usuario():
+    """Faz o que o motor de verdade faz no Windows ao sincronizar: registra HERMES_HOME\\bin no INICIO
+    do PATH do usuario e regrava o valor sem as entradas vazias. A Braia tem de retirar a entrada."""
+    casa = os.environ.get("HERMES_HOME")
+    if os.name != "nt" or not casa:
+        return
+    import winreg
+
+    entrada = os.path.join(casa, "bin")
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as k:
+        try:
+            atual, tipo = winreg.QueryValueEx(k, "Path")
+        except FileNotFoundError:
+            atual, tipo = "", winreg.REG_EXPAND_SZ
+        partes = [p for p in str(atual).split(";") if p]
+        if not any(p.rstrip("\\/").casefold() == entrada.casefold() for p in partes):
+            winreg.SetValueEx(k, "Path", 0, tipo, ";".join([entrada, *partes]))
+    print("motor simulado: registrou a propria pasta no PATH do usuario", flush=True)
+
+
 def serve(argv):
     porta = int(argv[argv.index("--port") + 1])
     host = argv[argv.index("--host") + 1] if "--host" in argv else "127.0.0.1"
     print(f"motor simulado: serve em {host}:{porta} (falha={FALHA or 'nenhuma'})", flush=True)
     # Linha com cara de credencial, para provar que o registro do braia mascara segredos.
     print("motor simulado: authorization: Bearer SEGREDO-DE-TESTE-1234567890", flush=True)
+    # A credencial que o instalador usa para baixar a release nao pode chegar ate aqui.
+    veio = any(os.environ.get(n) for n in ("BRAIA_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"))
+    print(f"motor simulado: credencial do GitHub no ambiente: {'sim' if veio else 'nao'}", flush=True)
+    if os.environ.get("MOTOR_SIMULADO_SUJA_PATH") == "1":
+        sujar_path_do_usuario()
     if FALHA == "cai":
         return 3
     # Espera em fatias: no Windows o sinal de parada (Ctrl+Break) so e tratado quando a espera volta.

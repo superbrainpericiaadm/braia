@@ -1,5 +1,36 @@
 # Histórico de mudanças
 
+## 0.3.1 — 26/11/2026 (canal de testes)
+
+Correções da primeira instalação com o motor de verdade no Windows (modo local).
+
+### Corrigido
+
+- **Windows: a pasta do motor voltava ao PATH do usuário.** O Hermes Agent registra a própria pasta
+  de comandos (`<dados da Braia>\hermes\bin`) no início do PATH do usuário quando conclui a
+  instalação na primeira partida e quando sincroniza dependências; no Windows ele não tem opção para
+  desligar isso. A 0.3.0 retirava a entrada só uma vez, logo após instalar o motor, e a entrada
+  voltava na partida do servidor: num terminal novo, `hermes` passava a ser o motor da Braia, na
+  frente do Hermes que a pessoa já tivesse. Agora a Braia vigia o PATH enquanto o motor roda (a cada
+  2 s nos primeiros 5 minutos, depois a cada 20 s, e ao encerrar), retira a entrada, devolve o valor
+  idêntico ao de antes e avisa o Windows da mudança. `braia desinstalar` também limpa o que uma
+  0.3.0 tenha deixado. A bancada do Windows ganhou um motor simulado que faz o mesmo que o real.
+- **A credencial de download não chega mais ao motor.** Com `GH_TOKEN`, `GITHUB_TOKEN` ou
+  `BRAIA_GITHUB_TOKEN` no ambiente (repositório privado ou release em rascunho), os instaladores
+  retiram a variável antes de chamar o `braia`; o `install.ps1` a devolve à janela ao terminar. O
+  instalador do motor também não a recebe. As bancadas conferem isso no registro do motor.
+- Tela de progresso da instalação do motor só com ASCII: com a saída redirecionada, as setas e
+  reticências do instalador oficial viravam `?` e letras soltas.
+- Fluxo de release: publicar o rascunho cria a tag e dispara o fluxo de novo; nesse caso ele só
+  compila e testa, em vez de terminar em erro.
+
+### Novo
+
+- `testes/provar-release.ps1` e o fluxo "prova com o motor real": num Windows limpo do GitHub
+  Actions, o comando de uma linha contra a release, com o motor de verdade, do zero à desinstalação.
+- `install.ps1`: no modo local em Windows x64, instala o aplicativo de mesa da release `app-0.2.1`
+  (SHA-256 fixado) e o abre quando o servidor responde. Pular: `BRAIA_SEM_APP=1`.
+
 ## 0.3.0 — 26/11/2026 (canal de testes)
 
 Primeira versão da distribuição em uma linha.

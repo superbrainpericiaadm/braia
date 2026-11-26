@@ -34,7 +34,7 @@ param(
 )
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
-$BraiaVersaoPadrao = '0.3.0'
+$BraiaVersaoPadrao = '0.3.1'
 $BraiaRepositorioPadrao = 'superbrainpericiaadm/braia-testes'
 $BraiaMarca = 'braia-testes'
 $BraiaComando = 'braia'
@@ -54,7 +54,7 @@ $BraiaOpcoes = @{
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
   $S = @{ Uso = 2; Privilegio = 10; Requisito = 11; Download = 30; Integridade = 31; Incompativel = 32; Ocupado = 33 }
-  $E = @{ Etapa = 'antes'; TinhaAnterior = $false; VersaoAnterior = ''; Tmp = $null; Trava = $null; Origem = ''; Token = ''; Release = $null; MotivoExec = '' }
+  $E = @{ Etapa = 'antes'; TinhaAnterior = $false; VersaoAnterior = ''; Tmp = $null; Trava = $null; Origem = ''; Token = ''; Release = $null; MotivoExec = ''; Credenciais = @{} }
   $Marca = $Op.Marca; $Comando = $Op.Comando
 
   function Diz([string]$Texto = '') { Write-Host $Texto }
@@ -352,6 +352,13 @@ $BraiaOpcoes = @{
       Diz "  procedencia ............. atestado do GitHub confere (compilado pelo fluxo de $Repo)"
     }
 
+    # A credencial de download serve so a este instalador. Daqui em diante o `braia` (e, por ele, o
+    # motor) nao a recebe pelo ambiente; ela volta ao ambiente desta janela quando o instalador termina.
+    foreach ($nomeVar in 'BRAIA_GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN') {
+      $valor = [Environment]::GetEnvironmentVariable($nomeVar)
+      if ($null -ne $valor) { $E.Credenciais[$nomeVar] = $valor; [Environment]::SetEnvironmentVariable($nomeVar, $null) }
+    }
+
     # ---- prova de que o artefato serve para ESTA maquina, antes de tocar na instalacao
     $info = Ler-Json-Do-Braia $novo @('versao', '--json')
     if (-not $info -or $info.versao -ne $Versao -or $info.sistema -ne 'windows' -or $info.arquitetura -ne $Arq) {
@@ -554,6 +561,8 @@ $BraiaOpcoes = @{
     }
     Limpar
     $global:LASTEXITCODE = $(if ($codigo) { $codigo } else { 1 })
+  } finally {
+    foreach ($nomeVar in @($E.Credenciais.Keys)) { [Environment]::SetEnvironmentVariable($nomeVar, $E.Credenciais[$nomeVar]) }
   }
 } $BraiaOpcoes
 

@@ -144,6 +144,7 @@ class Supervisor:
                     os.chmod(pasta, 0o700)
                 except OSError:
                     pass
+        guarda = None
         trava = Trava(amb.trava_arq)
         if not trava.adquirir():
             pid = ler_execucao(amb).get("pid", "?")
@@ -163,6 +164,11 @@ class Supervisor:
                 motor.instalar(amb, self.enxuto, cancelado=lambda: self._parar.is_set() or self._pai_sumiu())
             if garantir_token(amb):
                 eco("  credencial de acesso gerada nesta maquina (arquivo so do dono; nao exibida)")
+            # Daqui ate o fim da sessao o motor esta em uso; no Windows ele registra a propria pasta no
+            # PATH do usuario na partida. A guarda a retira (motor.GuardaDoPath).
+            guarda = motor.GuardaDoPath(amb, ao_retirar=lambda: self.registro.escrever(
+                "braia", "o motor registrou a propria pasta no PATH do usuario; a entrada foi retirada"))
+            guarda.__enter__()
             motor.provisionar_padrao(amb)
             if self._parar.is_set():
                 return self._codigo_de_parada()
@@ -198,6 +204,8 @@ class Supervisor:
             return self._vigiar()
         finally:
             self._parar_tudo()
+            if guarda is not None:
+                guarda.__exit__(None, None, None)
             for arquivo in (amb.exec_arq, amb.parar_arq):
                 try:
                     arquivo.unlink()

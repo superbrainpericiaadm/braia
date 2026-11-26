@@ -1,6 +1,6 @@
 {
   "_": "Fonte unica de versao da distribuicao em uma linha da Braia de testes. Os instaladores, o executavel e o fluxo do GitHub Actions leem daqui.",
-  "braia": "0.3.0",
+  "braia": "0.3.1",
   "canal": "testes",
   "marca": "braia-testes",
   "comando": "braia",

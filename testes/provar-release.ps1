@@ -4,7 +4,7 @@ publicada no GitHub. E para uma maquina LIMPA e descartavel (um executor do GitH
 de verdade em %LOCALAPPDATA%\braia-testes e recusa rodar onde a Braia de testes ja exista.
 
   powershell -NoProfile -ExecutionPolicy Bypass -File testes\provar-release.ps1
-             [-Repositorio org/repo] [-Ramo main] [-Porta 59240] [-EsperaMotor 2400] [-Pasta DIR] [-Privado]
+             [-Repositorio org/repo] [-Ramo main] [-Porta 59240] [-EsperaMotor 2400] [-Pasta DIR] [-Privado] [-ComApp]
 
 O que faz, nesta ordem:
   1. instala com o comando documentado (irm ... | iex), que baixa o executavel da release, confere o
@@ -26,7 +26,8 @@ param(
   [int]$Porta = 59240,
   [int]$EsperaMotor = 2400,
   [string]$Pasta,
-  [switch]$Privado
+  [switch]$Privado,
+  [switch]$ComApp
 )
 
 $ErrorActionPreference = 'Continue'
@@ -46,6 +47,9 @@ $Conf = Join-Path $Base 'config'; $Registros = Join-Path $Base 'registros'
 $MarcaPartida = Join-Path $Base 'estado\ultima-partida.json'
 if (Test-Path -LiteralPath $Base) { Write-Host "esta maquina ja tem a Braia de testes em $Base; esta prova e so para maquina limpa"; exit 2 }
 if ($Porta -ne 59240) { $env:BRAIA_PORTA = "$Porta" }
+# O instalador tambem instala e abre o aplicativo de mesa (Windows x64). Esta prova e do servidor em
+# modo local; o aplicativo so entra com -ComApp.
+if (-not $ComApp) { $env:BRAIA_SEM_APP = '1' }
 
 $Url = "https://raw.githubusercontent.com/$Repositorio/$Ramo/install.ps1"
 if ($Privado) {
@@ -211,10 +215,17 @@ try {
   $linhaEnv = @(Get-Content -LiteralPath (Join-Path $Conf 'servidor.env') -ErrorAction SilentlyContinue | Where-Object { $_ -like 'HERMES_DASHBOARD_SESSION_TOKEN=*' }) | Select-Object -First 1
   $TokenSrv = if ($linhaEnv) { ($linhaEnv -split '=', 2)[1].Trim('"') } else { '' }
   Confere 'a credencial de acesso foi gerada nesta maquina' { $TokenSrv.Length -ge 20 }
-  $HEnv = Sha (Join-Path $Conf 'servidor.env'); $HConf = Sha (Join-Path $Conf 'braia.json')
+  function Sha-Se-Existe([string]$a) { if (Test-Path -LiteralPath $a) { return (Sha $a) } else { return 'ausente' } }
+  $HEnv = Sha (Join-Path $Conf 'servidor.env'); $HConf = Sha-Se-Existe (Join-Path $Conf 'braia.json')     # braia.json so existe com porta escolhida
   try { $pagina = Invoke-WebRequest -Uri "http://127.0.0.1:$Porta/" -UseBasicParsing -TimeoutSec 30; Write-Host "        GET / -> $([int]$pagina.StatusCode) ($($pagina.Headers['Content-Type']), $($pagina.RawContentLength) bytes)" }
   catch { Write-Host "        GET / -> $($_.Exception.Message)" }
 
+  # O motor registra a propria pasta no PATH do usuario na partida e a Braia a retira em seguida:
+  # o que vale e o estado estavel, alguns segundos depois da primeira resposta.
+  $PastaMotor = Join-Path $Base 'hermes'
+  function Path-Limpo { return ([string](Ambiente-Do-Usuario)['Path']).IndexOf($PastaMotor, [StringComparison]::OrdinalIgnoreCase) -lt 0 }
+  Start-Sleep -Seconds 20
+  if (Esperar 30 { Path-Limpo }) { Ok 'a pasta do motor nao fica no PATH do usuario (20 s depois da partida)' } else { Nok 'a pasta do motor nao fica no PATH do usuario (20 s depois da partida)' }
   $AmbDepois = Ambiente-Do-Usuario
   $pathNovo = @(Entradas-Do-Path ([string]$AmbDepois['Path']) | Where-Object { (Entradas-Do-Path $PathAntes) -notcontains $_ })
   $pathSumiu = @(Entradas-Do-Path $PathAntes | Where-Object { (Entradas-Do-Path ([string]$AmbDepois['Path'])) -notcontains $_ })
@@ -228,6 +239,7 @@ try {
   Write-Host "        inicio automatico novo: [$($autoNovo -join '; ')]"
   Confere 'nada foi registrado para iniciar sozinho (tarefa, servico, Run, Inicializar)' { $autoNovo.Count -eq 0 }
   $hermesNovo = @(Comando-Hermes-No-Path | Where-Object { $HermesAntes -notcontains $_ })
+  Write-Host "        comando hermes novo no PATH: [$($hermesNovo -join '; ')]"
   Confere 'o motor nao publicou um comando hermes no PATH' { $hermesNovo.Count -eq 0 }
 
   Write-Host '-- 3. encerrar o processo encerra a sessao'
@@ -259,13 +271,15 @@ try {
   if (Esperar 30 { @(Processos-Da-Braia).Count -eq 0 }) { Ok 'nao ficou processo depois do braia parar' }
   else { Nok 'nao ficou processo depois do braia parar' ((Processos-Da-Braia | ForEach-Object { "$($_.ProcessId) $($_.Name)" }) -join '; ') }
 
+  Confere 'depois da segunda partida a pasta do motor continua fora do PATH do usuario' { Path-Limpo }
+
   Write-Host '-- 5. reinstalar sem iniciar preserva a configuracao e o motor'
   $script:SAIDA = Join-Path $Telas '05-reinstalar.txt'
   $p = Iniciar-Filho "& ([scriptblock]::Create($Obter)) -NaoIniciar" $script:SAIDA
   if (-not $p.WaitForExit(300000)) { try { $p.Kill() } catch { }; Nok 'a reinstalacao terminou em 5 minutos' } else { Confere 'a reinstalacao terminou com codigo 0' { $p.ExitCode -eq 0 } }
   Tem-Texto 'reconhece a instalacao existente' 'instalacao existente'
   Confere 'a credencial de acesso nao mudou' { (Sha (Join-Path $Conf 'servidor.env')) -eq $HEnv }
-  Confere 'a configuracao nao mudou' { (Sha (Join-Path $Conf 'braia.json')) -eq $HConf }
+  Confere 'a configuracao nao mudou' { (Sha-Se-Existe (Join-Path $Conf 'braia.json')) -eq $HConf }
   $j = Estado
   Confere 'o motor continua instalado e a Braia nao foi iniciada' { $j -and $j.motorInstalado -and -not $j.emExecucao }
   Confere 'o PATH do usuario nao ganhou entrada repetida' { @(Entradas-Do-Path ([string](Ambiente-Do-Usuario)['Path']) | Where-Object { $_ -ieq (Join-Path $Base 'bin') }).Count -eq 1 }

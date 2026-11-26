@@ -120,29 +120,117 @@ def _ler_path_usuario() -> str | None:
         return None
 
 
-def _conter_path_usuario(antes: str | None, pasta_bin: Path) -> None:
-    """Windows: o instalador oficial poe a pasta do comando `hermes` do motor no INICIO do PATH do
-    usuario. Na Braia isso tomaria o lugar do `hermes` que a pessoa ja tenha. A entrada sai."""
+def _separar_path(valor: str, amb: Ambiente) -> tuple[list[str], list[str]]:
+    """Entradas do PATH em (mantidas, do motor). Do motor e tudo o que aponta para dentro da pasta
+    do motor da Braia (o HERMES_HOME dela)."""
+    raiz = os.path.normcase(os.path.normpath(str(amb.hh)))
+    mantidas: list[str] = []
+    do_motor: list[str] = []
+    for entrada in valor.split(";"):
+        if not entrada.strip():
+            continue
+        alvo = os.path.normcase(os.path.normpath(os.path.expandvars(entrada.strip().strip('"'))))
+        (do_motor if alvo == raiz or alvo.startswith(raiz + os.sep) else mantidas).append(entrada)
+    return mantidas, do_motor
+
+
+def _avisar_mudanca_de_ambiente() -> None:
+    """Avisa o Windows de que o ambiente mudou, para os proximos terminais ja abrirem com o PATH certo."""
+    try:
+        import ctypes
+
+        ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "Environment", 0x0002, 5000, None)  # type: ignore[attr-defined]
+    except Exception:
+        pass
+
+
+def conter_path_usuario(amb: Ambiente, referencia: str | None = None) -> bool:
+    """Windows: tira do PATH do usuario o que aponta para a pasta do motor. True se tirou algo.
+
+    O instalador oficial registra a pasta do comando `hermes` do motor no INICIO do PATH do usuario,
+    e o proprio motor repete isso toda vez que sincroniza as dependencias (na partida do servidor e
+    em comandos como `hermes model`); no Windows ele nao tem opcao para desligar. Na Braia isso
+    faria o `hermes` de um terminal novo passar a ser o motor da Braia, no lugar do Hermes que a
+    pessoa ja tenha. `referencia` e o PATH visto antes de o motor mexer: se o que sobra tem as
+    mesmas entradas, ele volta identico (o motor regrava o valor sem as entradas vazias).
+    """
+    if SISTEMA != "windows":
+        return False
     try:
         import winreg
 
-        depois = _ler_path_usuario()
-        if depois is None or depois == antes:
-            return
-        alvo = str(pasta_bin).rstrip("\\").lower()
-        mantidos = [p for p in depois.split(";") if p.strip() and p.strip().rstrip("\\").lower() != alvo]
-        novo = ";".join(mantidos)
-        if novo == depois:
-            return
+        atual = _ler_path_usuario()
+        if atual is None or not _separar_path(atual, amb)[1]:
+            return False
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE | winreg.KEY_QUERY_VALUE) as k:
-            try:
-                tipo = winreg.QueryValueEx(k, "Path")[1]
-            except OSError:
+            valor, tipo = winreg.QueryValueEx(k, "Path")
+            mantidas, do_motor = _separar_path(str(valor), amb)
+            if not do_motor:
+                return False
+            novo = ";".join(mantidas)
+            if referencia is not None and _separar_path(referencia, amb) == (mantidas, []):
+                novo = referencia
+            if tipo not in (winreg.REG_SZ, winreg.REG_EXPAND_SZ):
                 tipo = winreg.REG_EXPAND_SZ
             winreg.SetValueEx(k, "Path", 0, tipo, novo)
-        eco("  PATH do usuario preservado (a pasta do motor nao fica no PATH)")
-    except Exception as e:      # nunca derruba a instalacao por causa disto
-        aviso(f"nao foi possivel conferir o PATH do usuario apos instalar o motor: {e}")
+        _avisar_mudanca_de_ambiente()
+        return True
+    except Exception as e:      # nunca derruba a Braia por causa disto
+        aviso(f"nao foi possivel conferir o PATH do usuario: {e}")
+        return False
+
+
+class GuardaDoPath:
+    """Windows: enquanto o motor roda, a pasta dele nao fica no PATH do usuario.
+
+    O motor recoloca a propria pasta no PATH quando quer (ver `conter_path_usuario`), entao conferir
+    uma vez so, depois de instalar, nao basta: a primeira instalacao real mostrou a pasta de volta
+    logo apos a partida do servidor. A guarda confere a cada 2 s nos primeiros 5 minutos (e a
+    sincronizacao do motor acontece na partida) e depois a cada 20 s; ao sair, confere uma ultima vez.
+    """
+
+    def __init__(self, amb: Ambiente, ao_retirar=None):
+        self.amb = amb
+        self.ao_retirar = ao_retirar
+        self.retiradas = 0
+        self._fim = threading.Event()
+        self._fio: threading.Thread | None = None
+        self._referencia: str | None = None
+
+    def conferir(self) -> None:
+        atual = _ler_path_usuario()
+        if atual is None:
+            return
+        if not _separar_path(atual, self.amb)[1]:
+            self._referencia = atual        # PATH sem nada do motor: e para este valor que se volta
+            return
+        if conter_path_usuario(self.amb, self._referencia):
+            self.retiradas += 1
+            if self.ao_retirar:
+                try:
+                    self.ao_retirar()
+                except Exception:
+                    pass
+
+    def _rodar(self) -> None:
+        inicio = time.monotonic()
+        while not self._fim.wait(2.0 if time.monotonic() - inicio < 300 else 20.0):
+            self.conferir()
+
+    def __enter__(self) -> "GuardaDoPath":
+        if SISTEMA == "windows" and self._fio is None:
+            self.conferir()
+            self._fio = threading.Thread(target=self._rodar, daemon=True)
+            self._fio.start()
+        return self
+
+    def __exit__(self, *_exc) -> bool:
+        if self._fio is not None:
+            self._fim.set()
+            self._fio.join(5)
+            self._fio = None
+            self.conferir()
+        return False
 
 
 def instalar(amb: Ambiente, enxuto: bool = False, cancelado=lambda: False) -> int:
@@ -163,6 +251,8 @@ def instalar(amb: Ambiente, enxuto: bool = False, cancelado=lambda: False) -> in
 
     c = MOTOR["commit"]
     env = limpar_env_filho(dict(os.environ))
+    for nome in ("BRAIA_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
+        env.pop(nome, None)     # credencial de download da Braia: o instalador do motor nao precisa dela
     if SISTEMA == "windows":
         cmd = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(instalador), "-Commit", c,
                "-HermesHome", str(amb.hh), "-InstallDir", str(amb.rt), "-NonInteractive"]
@@ -210,12 +300,12 @@ def instalar(amb: Ambiente, enxuto: bool = False, cancelado=lambda: False) -> in
                 raise ErroBraia("instalacao do motor interrompida; rode de novo para continuar", SAIDA_INTERROMPIDO)
             decorrido = time.monotonic() - t0
             if decorrido >= proximo:
-                eco(f"  ... {int(decorrido)} s  {ultima['linha'][:90]}")
+                eco(f"  ... {int(decorrido)} s  {_para_tela(ultima['linha'])[:90]}")
                 proximo += 30.0
             time.sleep(0.5)
         leitor.join(10)
-    if SISTEMA == "windows":
-        _conter_path_usuario(path_antes, amb.hh / "bin")
+    if SISTEMA == "windows" and conter_path_usuario(amb, path_antes):
+        eco("  PATH do usuario preservado (a pasta do motor nao fica no PATH)")
     segundos = int(time.monotonic() - t0)
     if proc.returncode != 0 or not instalado(amb):
         cauda = _cauda(registro, 15)
@@ -223,6 +313,16 @@ def instalar(amb: Ambiente, enxuto: bool = False, cancelado=lambda: False) -> in
                         SAIDA_FALHA_MOTOR)
     eco(f"  motor instalado em {segundos} s")
     return segundos
+
+
+def _para_tela(linha: str) -> str:
+    """Linha do instalador do motor para a tela de progresso, so com ASCII.
+
+    O instalador oficial usa setas, vistos e reticencias; com a saida redirecionada num Windows de
+    outra pagina de codigo eles viravam "?" e letras acentuadas soltas (visto na primeira instalacao
+    real). O registro em arquivo continua com o texto original.
+    """
+    return " ".join("".join(c if " " <= c <= "~" else " " for c in linha).split())
 
 
 def _cauda(arquivo: Path, n: int) -> str:
@@ -238,10 +338,11 @@ def cli(amb: Ambiente, args: list[str], capturar: bool = False, limite: float | 
     """Roda um comando do motor com o ambiente da Braia. Sem capturar: ligado ao terminal."""
     cmd = comando(amb, *args)
     amb.travas.mkdir(parents=True, exist_ok=True)
-    if capturar:
-        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", env=env_motor(amb, com_token=False), cwd=str(amb.base), timeout=limite)
-    return subprocess.run(cmd, env=env_motor(amb, com_token=False), cwd=str(amb.base))
+    with GuardaDoPath(amb):         # qualquer comando do motor pode recolocar a pasta dele no PATH
+        if capturar:
+            return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", env=env_motor(amb, com_token=False), cwd=str(amb.base), timeout=limite)
+        return subprocess.run(cmd, env=env_motor(amb, com_token=False), cwd=str(amb.base))
 
 
 def provisionar_padrao(amb: Ambiente) -> None:

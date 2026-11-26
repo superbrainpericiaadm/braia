@@ -107,7 +107,9 @@ tem_texto "informa a instalacao existente" "instalacao existente .... versao $V_
 
 echo "-- 3. modo local: inicia em primeiro plano"
 SAIDA="$T/saidas/03-iniciar.txt"
-bash "$RAIZ/install.sh" --porta "$PORTA_BRAIA" > "$SAIDA" 2>&1 </dev/null &
+# Com uma credencial de download no ambiente, como na variante de repositorio privado: ela nao pode
+# chegar ao motor (conferido na secao 14).
+GH_TOKEN="$TOKEN_TESTE" bash "$RAIZ/install.sh" --porta "$PORTA_BRAIA" > "$SAIDA" 2>&1 </dev/null &
 PID_INST=$!
 if esperar 60 responde; then ok "a Braia iniciou e responde em 127.0.0.1:$PORTA_BRAIA"; else nok "a Braia iniciou e responde" "veja $SAIDA"; fi
 esperar 15 test -s "$PROG/estado/ultima-partida.json"      # a tela e a marca saem logo depois da primeira resposta
@@ -270,6 +272,8 @@ nega "credencial de acesso ausente dos registros" grep -rqF -f "$T/token-servido
 nega "credencial de teste (GitHub) ausente das telas" grep -rqF -f "$T/token.txt" "$T/saidas"
 nega "segredo impresso pelo motor nao chega ao registro" grep -rqF "SEGREDO-DE-TESTE" "$PROG/registros"
 confere "o registro guarda a linha mascarada" grep -rqF "Bearer <oculto>" "$PROG/registros"
+confere "o motor iniciou sem a credencial de download no ambiente" grep -rqF "credencial do GitHub no ambiente: nao" "$PROG/registros"
+nega "nenhuma partida do motor recebeu a credencial de download" grep -rqF "credencial do GitHub no ambiente: sim" "$PROG/registros"
 ESPERADOS='^/(install\.sh|releases/download/v[0-9.]+/(SHA256SUMS\.txt|braia-[0-9.]+-[a-z]+-[a-z0-9]+)|api/repos/[^/]+/[^/]+/releases(/tags/v[0-9.]+|/assets/[0-9]+|\?per_page=100))$'
 FORA="$(awk '{print $3}' "$T/pedidos.log" | grep -Ev "$ESPERADOS" | sort -u | tr '\n' ' ')"
 if [ -z "$FORA" ]; then ok "todos os $(wc -l < "$T/pedidos.log" | tr -d ' ') pedidos foram aos enderecos esperados"; else nok "pedidos fora do esperado" "$FORA"; fi

@@ -207,7 +207,9 @@ try {
   Write-Host '-- 3. modo local: irm | iex inicia em primeiro plano'
   $script:SAIDA = Join-Path $T 'saidas\03-iniciar.txt'
   # A forma colada de verdade nao aceita parametros: a porta e o "nao mexer no PATH" vem pelo ambiente.
-  $antes = Definir-Ambiente @{ BRAIA_PORTA = "$PortaBraia"; BRAIA_SEM_PATH = $(if ($ComPath) { $null } else { '1' }) }
+  # Com uma credencial de download no ambiente, como na variante de repositorio privado: ela nao pode
+  # chegar ao motor (conferido na secao 14).
+  $antes = Definir-Ambiente @{ BRAIA_PORTA = "$PortaBraia"; BRAIA_SEM_PATH = $(if ($ComPath) { $null } else { '1' }); GH_TOKEN = $TokenTeste; MOTOR_SIMULADO_SUJA_PATH = '1' }
   $pInst = Iniciar-Filho "irm $Srv/install.ps1 | iex" $script:SAIDA -ConsoleProprio
   [void](Definir-Ambiente $antes)
   if (Esperar 90 { Responde }) { Ok "a Braia iniciou e responde em 127.0.0.1:$PortaBraia" } else { Nok 'a Braia iniciou e responde' "veja $($script:SAIDA)" }
@@ -218,6 +220,12 @@ try {
   Confere 'marca da ultima partida gravada' { (Get-Item -LiteralPath $MarcaPartida).Length -gt 0 }
   Confere 'a porta escolhida ficou na configuracao' { (Get-Content -LiteralPath (Join-Path $Conf 'braia.json') -Raw | ConvertFrom-Json).porta -eq $PortaBraia }
   $HEnv = Sha (Join-Path $Conf 'servidor.env'); $HConf = Sha (Join-Path $Conf 'braia.json')
+  # O motor de verdade registra a propria pasta no INICIO do PATH do usuario na partida (visto na primeira
+  # instalacao real: o comando `hermes` da pessoa passava a ser o do motor da Braia). O simulado faz o mesmo.
+  $PastaMotor = Join-Path $Base 'hermes'
+  Confere 'o motor registrou a propria pasta no PATH do usuario, como o motor real' { Esperar 20 { @(Get-ChildItem -LiteralPath $Registros -File -Recurse | Select-String -SimpleMatch -Pattern 'registrou a propria pasta no PATH do usuario' -List).Count -gt 0 } }
+  if (Esperar 20 { (Path-Do-Usuario).IndexOf($PastaMotor, [StringComparison]::OrdinalIgnoreCase) -lt 0 }) { Ok 'a Braia retirou a pasta do motor do PATH do usuario' } else { Nok 'a Braia retirou a pasta do motor do PATH do usuario' (Path-Do-Usuario) }
+  Confere 'a retirada ficou no registro da Braia' { Esperar 10 { @(Get-ChildItem -LiteralPath $Registros -File -Recurse | Select-String -SimpleMatch -Pattern 'a entrada foi retirada' -List).Count -gt 0 } }
   if (-not $ComPath) { Confere 'BRAIA_SEM_PATH=1: o PATH do usuario nao foi tocado pela forma colada' { (Path-Do-Usuario) -ceq $PathAntes } }
 
   Write-Host '-- 4. sem processos duplicados'
@@ -380,12 +388,16 @@ try {
   Nega 'credencial de teste (GitHub) ausente das telas' { @($telas | Select-String -SimpleMatch -Pattern $TokenTeste -List).Count -gt 0 }
   Nega 'segredo impresso pelo motor nao chega ao registro' { @($regs | Select-String -SimpleMatch -Pattern 'SEGREDO-DE-TESTE' -List).Count -gt 0 }
   Confere 'o registro guarda a linha mascarada' { @($regs | Select-String -SimpleMatch -Pattern 'Bearer <oculto>' -List).Count -gt 0 }
+  Confere 'o motor iniciou sem a credencial de download no ambiente' { @($regs | Select-String -SimpleMatch -Pattern 'credencial do GitHub no ambiente: nao' -List).Count -gt 0 }
+  Nega 'nenhuma partida do motor recebeu a credencial de download' { @($regs | Select-String -SimpleMatch -Pattern 'credencial do GitHub no ambiente: sim' -List).Count -gt 0 }
   $esperados = '^/(install\.ps1|releases/download/v[0-9.]+/(SHA256SUMS\.txt|braia-[0-9.]+-[a-z]+-[a-z0-9]+\.exe)|api/repos/[^/]+/[^/]+/releases(/tags/v[0-9.]+|/assets/[0-9]+|\?per_page=100))$'
   $caminhos = @(Get-Content -LiteralPath $Pedidos | ForEach-Object { ($_ -split ' ')[2] })
   $fora = @($caminhos | Where-Object { $_ -notmatch $esperados } | Sort-Object -Unique)
   if ($fora.Count -eq 0) { Ok "todos os $($caminhos.Count) pedidos foram aos enderecos esperados" } else { Nok 'pedidos fora do esperado' ($fora -join ' ') }
   $urls = @(Get-Content -LiteralPath (Join-Path $Raiz 'install.ps1') | Where-Object { $_ -notmatch '^\s*#' } | ForEach-Object { [regex]::Matches($_, 'https?://[A-Za-z0-9.-]+') | ForEach-Object { $_.Value } } | Sort-Object -Unique)
-  if (($urls -join ' ') -eq 'https://api.github.com https://github.com') { Ok 'o codigo do install.ps1 so cita github.com e api.github.com' } else { Nok 'enderecos citados no install.ps1' ($urls -join ' ') }
+  # Fora do GitHub, o instalador so fala com a propria maquina (espera o servidor local para abrir o aplicativo de mesa).
+  $urls = @($urls | Where-Object { $_ -ne 'http://127.0.0.1' })
+  if (($urls -join ' ') -eq 'https://api.github.com https://github.com') { Ok 'o codigo do install.ps1 so cita github.com, api.github.com e a propria maquina' } else { Nok 'enderecos citados no install.ps1' ($urls -join ' ') }
 
   Write-Host '-- 15. desinstalacao'
   Instalar '15-desinstalar' '-Desinstalar'

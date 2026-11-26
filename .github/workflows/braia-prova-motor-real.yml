@@ -1,12 +1,17 @@
 # Braia de testes (Super Brain) - prova do comando de uma linha com o MOTOR DE VERDADE.
 #
 # O fluxo de build e release testa a instalacao com um motor simulado. Este aqui roda, sob demanda,
-# num Windows limpo e descartavel, o comando documentado do modo local contra a release publicada:
-# baixa o executavel, instala o motor de verdade (varios minutos, cerca de 3 GB), inicia, confere,
-# encerra, inicia de novo, reinstala e desinstala. Roteiro: testes/provar-release.ps1.
+# num Windows limpo e descartavel, o comando documentado do modo local contra a release: baixa o
+# executavel, instala o motor de verdade (varios minutos, cerca de 3 GB), inicia, confere, encerra,
+# inicia de novo, reinstala e desinstala. Roteiro: testes/provar-release.ps1.
 #
-# Nenhuma credencial e usada: o repositorio e a release sao publicos. As telas e os registros ficam
-# como artefato da execucao (o roteiro apaga do artefato qualquer arquivo em que ache credencial).
+#   - release publicada ...... nenhuma credencial e usada (repositorio e release publicos)
+#   - release em RASCUNHO .... marque "rascunho": o trabalho usa o token do proprio GitHub Actions,
+#                              pelo ambiente, so para ler o rascunho; e a prova a fazer ANTES de
+#                              publicar uma versao e de apontar o main para ela
+#
+# As telas e os registros ficam como artefato da execucao (o roteiro apaga do artefato qualquer
+# arquivo em que ache credencial).
 name: Braia de testes - prova com o motor real
 
 on:
@@ -21,17 +26,22 @@ on:
         description: "Ramo de onde o comando de uma linha busca o install.ps1"
         type: string
         default: "main"
+      rascunho:
+        description: "A release desta versao ainda e RASCUNHO (usa o token do Actions para ler)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: braia-prova-${{ inputs.sistema }}
+  group: braia-prova-${{ inputs.sistema }}-${{ inputs.ramo }}
   cancel-in-progress: false
 
 jobs:
-  prova:
-    name: Windows, modo local, motor real (${{ inputs.sistema }})
+  publicada:
+    name: Windows, modo local, motor real, release publicada (${{ inputs.sistema }})
+    if: ${{ !inputs.rascunho }}
     runs-on: ${{ inputs.sistema }}
     timeout-minutes: 80
     steps:
@@ -48,6 +58,32 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: prova-motor-real-${{ inputs.sistema }}
+          path: ${{ runner.temp }}/prova/telas
+          if-no-files-found: warn
+          retention-days: 14
+
+  rascunho:
+    name: Windows, modo local, motor real, release em rascunho (${{ inputs.sistema }})
+    if: ${{ inputs.rascunho }}
+    runs-on: ${{ inputs.sistema }}
+    timeout-minutes: 80
+    permissions:
+      contents: write        # ler uma release em rascunho exige acesso de escrita; nada e escrito
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Provar o comando de uma linha contra o rascunho
+        shell: powershell
+        env:
+          RAMO: ${{ inputs.ramo }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          & "$env:GITHUB_WORKSPACE\testes\provar-release.ps1" -Repositorio $env:GITHUB_REPOSITORY -Ramo $env:RAMO -Pasta (Join-Path $env:RUNNER_TEMP 'prova') -Privado
+          exit $LASTEXITCODE
+      - name: Guardar as telas e os registros
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prova-motor-real-rascunho-${{ inputs.sistema }}
           path: ${{ runner.temp }}/prova/telas
           if-no-files-found: warn
           retention-days: 14

@@ -38,7 +38,7 @@ set -u
 # anterior por SIGPIPE e transformaria um sucesso em falha. Cada etapa confere o proprio resultado.
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
-BRAIA_VERSAO_PADRAO="0.3.0"
+BRAIA_VERSAO_PADRAO="0.3.1"
 BRAIA_REPOSITORIO_PADRAO="superbrainpericiaadm/braia-testes"
 BRAIA_MARCA="braia-testes"
 BRAIA_COMANDO="braia"
@@ -451,6 +451,10 @@ main() {
       || falhar "$S_INTEGRIDADE" "o atestado de procedencia do GitHub nao confirmou este executavel: $(tail -2 "$TMP/atestado.txt" | tr '\n' ' ')"
     diz "  procedencia ............. atestado do GitHub confere (compilado pelo fluxo de $REPO)"
   fi
+
+  # A credencial de download serve so a este instalador: daqui em diante o `braia` (e, por ele, o
+  # motor) nao a recebe pelo ambiente. Vale so para este processo; o terminal de quem colou nao muda.
+  unset BRAIA_GITHUB_TOKEN GH_TOKEN GITHUB_TOKEN TOKEN
 
   # Prova de que o artefato serve para ESTA maquina, antes de tocar na instalacao.
   chmod 755 "$TMP/$ARQUIVO"
