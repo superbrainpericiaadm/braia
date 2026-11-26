@@ -234,7 +234,21 @@ $BraiaOpcoes = @{
 
     # ---- sistema e arquitetura
     if ($env:OS -ne 'Windows_NT') { Falhar $S.Incompativel 'este instalador e para Windows. No Linux e no macOS use o install.sh (veja docs/INSTALACAO.md).' }
+    # Vale a arquitetura da MAQUINA, nao a do processo: num Windows ARM64, um PowerShell de x64
+    # (emulado) ve PROCESSOR_ARCHITECTURE=AMD64 no proprio ambiente e escolheria o executavel errado.
+    # O registro do sistema guarda o valor real; o identificador do processador confirma.
     $arqSo = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+    $identificador = [string]$env:PROCESSOR_IDENTIFIER
+    try {
+      $doSistema = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment')
+      if ($doSistema) {
+        $valor = [string]$doSistema.GetValue('PROCESSOR_ARCHITECTURE', '')
+        if ($valor) { $arqSo = $valor }
+        $identificador += ' ' + [string]$doSistema.GetValue('PROCESSOR_IDENTIFIER', '')
+        $doSistema.Close()
+      }
+    } catch { }
+    if ($arqSo -eq 'AMD64' -and $identificador -match '(^|\s)ARMv\d') { $arqSo = 'ARM64' }
     switch ($arqSo) {
       'AMD64' { $Arq = 'x64' }
       'ARM64' { $Arq = 'arm64' }

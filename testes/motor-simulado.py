@@ -16,6 +16,7 @@ import http.server
 import json
 import os
 import signal
+import socketserver
 import sys
 import threading
 import time
@@ -47,6 +48,14 @@ class Resposta(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class Servidor(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        # O http.server consulta o nome da maquina aqui (socket.getfqdn). No macOS essa consulta
+        # reversa levou 35 s nos executores do GitHub e a porta so abria depois; o nome nao e usado.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def serve(argv):
     porta = int(argv[argv.index("--port") + 1])
     host = argv[argv.index("--host") + 1] if "--host" in argv else "127.0.0.1"
@@ -60,8 +69,9 @@ def serve(argv):
         while not parar.wait(0.5):
             pass
         return 0
-    servidor = http.server.ThreadingHTTPServer((host, porta), Resposta)
+    servidor = Servidor((host, porta), Resposta)
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    print(f"motor simulado: porta {porta} aberta", flush=True)   # marca de tempo no registro: quanto levou para abrir
     if FALHA == "cai-depois":
         fim = time.monotonic() + float(os.environ.get("MOTOR_SIMULADO_SEGUNDOS", "8"))
         while time.monotonic() < fim and not parar.wait(0.5):

@@ -529,6 +529,28 @@ class _Mac(_Base):
     def _usuario(self, amb: Ambiente) -> str:
         return amb.ler_config().get("usuario", "")
 
+    def _descarregar(self, limite: float = 30.0) -> None:
+        """`launchctl bootout` responde antes de o servico sair do dominio do sistema. Sem esperar a
+        saida, o `bootstrap` seguinte falha com "Bootstrap failed: 5: Input/output error" (visto na
+        reinstalacao e na troca de versao) e os processos antigos ainda podem estar vivos."""
+        _rodar(["launchctl", "bootout", self.alvo])
+        fim = time.monotonic() + limite
+        while time.monotonic() < fim and self.situacao() != "ausente":
+            time.sleep(0.5)
+
+    def _carregar(self, o_que: str, limite: float = 30.0) -> None:
+        """Carrega o LaunchDaemon. Repete por alguns segundos: logo depois de um descarregamento o
+        launchd ainda pode recusar a carga, mesmo ja sem listar o servico."""
+        _rodar(["launchctl", "enable", self.alvo])
+        fim = time.monotonic() + limite
+        while True:
+            codigo, saida = _rodar(["launchctl", "bootstrap", "system", str(self.plist)])
+            if codigo == 0:
+                return
+            if time.monotonic() >= fim:
+                raise ErroBraia(f"{o_que} falhou (codigo {codigo}): {mascarar(saida)[-600:]}")
+            time.sleep(1.0)
+
     def cli_do_motor(self, amb: Ambiente, args: list[str]) -> list[str]:
         binario = motor.caminho_bin(amb)
         if binario is None:
@@ -588,15 +610,14 @@ class _Mac(_Base):
             plistlib.dump(dados, f)
         os.chown(novo, 0, 0)
         os.chmod(novo, 0o644)
-        _rodar(["launchctl", "bootout", self.alvo])       # reinstalar: descarrega o anterior (nunca ha dois)
+        self._descarregar()                               # reinstalar: descarrega o anterior (nunca ha dois)
         os.replace(novo, self.plist)
-        _rodar(["launchctl", "enable", self.alvo])
         desde = time.time()
-        _exigir(["launchctl", "bootstrap", "system", str(self.plist)], "carregar o LaunchDaemon")
+        self._carregar("carregar o LaunchDaemon")
         eco(f"  LaunchDaemon {SERVICO_ROTULO} carregado (conta {dono.pw_name})")
         ok, motivo = _esperar_saude(amb, conf["porta"], lambda: self.situacao() != "ausente", lambda: None, tinha_motor, desde)
         if not ok:
-            _rodar(["launchctl", "bootout", self.alvo])
+            self._descarregar()
             self.resumo(amb, conf, False, motivo)
             raise ErroBraia(f"a Braia nao iniciou como servico: {motivo}. O servico foi descarregado. Veja {registro}.",
                             SAIDA_FALHA_INICIO)
@@ -633,7 +654,7 @@ class _Mac(_Base):
     def controlar(self, amb: Ambiente, acao: str) -> int:
         _exigir_admin(acao)
         if acao == "parar":
-            _rodar(["launchctl", "bootout", self.alvo])
+            self._descarregar()
             eco("servico parado (volta a iniciar junto com a maquina; para impedir: desinstalar)")
             return 0
         desde = time.time()
@@ -642,13 +663,12 @@ class _Mac(_Base):
         elif self.situacao() != "ausente":
             desde = 0.0         # ja estava carregado: vale a partida que ja aconteceu
         else:
-            _rodar(["launchctl", "enable", self.alvo])
-            _exigir(["launchctl", "bootstrap", "system", str(self.plist)], "iniciar")
+            self._carregar("iniciar")
         return _confirmar_resposta(amb, desde)
 
     def desinstalar(self, amb: Ambiente, apagar: bool) -> int:
         _exigir_admin("desinstalar")
-        _rodar(["launchctl", "bootout", self.alvo])
+        self._descarregar()
         self.plist.unlink(missing_ok=True)
         _remover_comandos(amb, [Path("/usr/local/bin")])
         if apagar:

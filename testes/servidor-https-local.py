@@ -135,7 +135,14 @@ def main():
     if ARGS.token_arquivo:
         with open(ARGS.token_arquivo, encoding="utf-8") as f:
             ARGS.token = f.read().strip()
-    servidor = http.server.ThreadingHTTPServer(("127.0.0.1", ARGS.porta), Pedido)
+    class Servidor(http.server.ThreadingHTTPServer):
+        def server_bind(self):      # sem socket.getfqdn(): no macOS a consulta reversa atrasa a abertura da porta
+            import socketserver
+
+            socketserver.TCPServer.server_bind(self)
+            self.server_name, self.server_port = self.server_address[:2]
+
+    servidor = Servidor(("127.0.0.1", ARGS.porta), Pedido)
     contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     contexto.minimum_version = ssl.TLSVersion.TLSv1_2
     contexto.load_cert_chain(ARGS.cert, ARGS.chave)
