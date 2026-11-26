@@ -337,6 +337,21 @@ class EstadoDoServico(unittest.TestCase):
         self.assertIn("systemctl is-active", vps._SONDA)
 
 
+class NomeDoComando(unittest.TestCase):
+    def test_o_nome_informado_vale_se_for_um_dos_publicados(self):
+        with mock.patch.dict(os.environ, {"BRAIA_NOME_DO_COMANDO": nucleo.MARCA}):
+            self.assertEqual(nucleo._comando_chamado(), nucleo.MARCA)
+
+    def test_nome_estranho_e_ignorado(self):
+        with mock.patch.dict(os.environ, {"BRAIA_NOME_DO_COMANDO": "rm -rf"}), mock.patch.object(sys, "argv", ["/tmp/x/braia"]):
+            self.assertEqual(nucleo._comando_chamado(), nucleo.DADOS["comando"])
+
+    def test_a_instalacao_pelo_ssh_mostra_o_nome_que_ela_publica(self):
+        # o roteiro so publica o nome da marca no PATH do servidor: as dicas de operacao tem de usar esse nome
+        self.assertIn("BRAIA_NOME_DO_COMANDO=" + nucleo.MARCA + ' "$ORIGEM"', vps._ROTEIRO_SERVIDOR)
+        self.assertNotIn('"$d/' + nucleo.DADOS["comando"] + '"', vps._ROTEIRO_SERVIDOR)
+
+
 class FecharApp(Isolado):
     def test_instalacao_portatil_nunca_fecha_aplicativo(self):
         # Em pasta propria (bancada ou uso portatil) nao ha aplicativo de mesa desta instalacao: nada e encerrado.

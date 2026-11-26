@@ -44,6 +44,11 @@ COMANDOS_PUBLICADOS: tuple = (DADOS["comando"], MARCA)
 
 
 def _comando_chamado() -> str:
+    # Quem instala pelo SSH (modo VPS) roda o executavel por um caminho temporario e so publica no
+    # servidor o nome da marca: ele informa aqui o nome que as mensagens devem mostrar.
+    informado = os.environ.get("BRAIA_NOME_DO_COMANDO", "").strip().lower()
+    if informado in COMANDOS_PUBLICADOS:
+        return informado
     nome = os.path.basename(sys.argv[0] or "").lower() if sys.argv else ""
     if nome.endswith(".exe"):
         nome = nome[:-4]

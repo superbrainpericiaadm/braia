@@ -38,6 +38,11 @@ onde ela vai rodar, instala, cria o atalho e abre a interface.
 - **Modo VPS com usuário que não é root.** Com `sudo` sem senha, o serviço era instalado no
   servidor e o computador concluía com "o serviço não ficou ativo": a consulta de estado
   não usava a elevação. Achado na prova pelo SSH local.
+- **Mensagens corrigidas depois da validação real.** O servidor instalado pelo modo VPS mostra as
+  dicas de operação com o comando que existe lá (`sudo braia-testes servico …`);
+  `braia vps remover-servidor` informa o modo em que o computador realmente está; e o aviso sobre o
+  motor que já estava em execução durante uma reinstalação não fala mais em "versão anterior" quando
+  não houve troca de versão.
 - **Falha conhecida explicada.** No macOS com processador Intel o motor 0.21.7 não instala
   (a dependência `cryptography` não tem pacote pronto e exigiria compilar com Rust): o erro
   agora diz isso e aponta o modo VPS como alternativa.

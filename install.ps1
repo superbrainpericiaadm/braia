@@ -586,7 +586,7 @@ $BraiaOpcoes = @{
       }
       if ($rc -eq 0) {
         if ($jaRodando) {
-          Diz 'O motor que JA ESTAVA em execucao neste computador continua sendo o da versao anterior (nada foi interrompido).'
+          Diz 'O motor que JA ESTAVA em execucao neste computador nao foi reiniciado (nada foi interrompido): ele segue com o executavel que ja estava carregado.'
           Diz "Para passar a usar a versao instalada agora:  $Chamar parar   e depois   $Chamar abrir"
         }
         $E.Etapa = 'pronta'

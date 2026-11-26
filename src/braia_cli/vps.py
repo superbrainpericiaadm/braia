@@ -264,7 +264,7 @@ set -- servico instalar
 [ "$PORTA" != 0 ] && set -- "$@" --porta "$PORTA"
 [ "$ENXUTO" = 1 ] && set -- "$@" --enxuto
 [ -n "$USUARIO_SSH" ] && [ "$USUARIO_SSH" != root ] && set -- "$@" --permitir-usuario "$USUARIO_SSH"
-"$ORIGEM" "$@" </dev/null
+BRAIA_NOME_DO_COMANDO={MARCA} "$ORIGEM" "$@" </dev/null
 rc=$?
 [ "$rc" = 0 ] || exit "$rc"
 # comando no PATH do servidor: so o nome da marca. O nome curto nao e publicado por aqui, para nunca
@@ -687,6 +687,12 @@ def remover_servidor(amb: Ambiente, apagar_dados: bool = False) -> int:
                            capture_output=True, timeout=60, env=_env_ssh())
         except (OSError, subprocess.SubprocessError):
             pass
-    eco(f"  este computador continua no modo VPS apontando para {v['destino']}; para voltar a usar a Braia, repita a instalacao "
-        "(--modo local, ou --modo vps com um servidor).")
+    from .cliente import modo_atual
+
+    if modo_atual(amb) == "vps":
+        eco(f"  este computador continua no modo VPS apontando para {v['destino']}; para voltar a usar a Braia, repita a instalacao "
+            "(--modo local, ou --modo vps com um servidor).")
+    else:
+        eco(f"  este computador esta no modo LOCAL e nada mudou nele; a conexao guardada com {v['destino']} so volta a valer "
+            "depois de uma nova instalacao com --modo vps.")
     return 0

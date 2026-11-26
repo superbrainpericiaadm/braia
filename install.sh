@@ -662,7 +662,7 @@ main() {
     case "$rc" in
       0) rm -f "$BIN.anterior"
          if [ "$JA_RODANDO" = 1 ]; then
-           diz "O motor que JA ESTAVA em execucao neste computador continua sendo o da versao anterior (nada foi interrompido)."
+           diz "O motor que JA ESTAVA em execucao neste computador nao foi reiniciado (nada foi interrompido): ele segue com o executavel que ja estava carregado."
            diz "Para passar a usar a versao instalada agora:  $chamar parar   e depois   $chamar abrir"
          fi
          exit 0 ;;
