@@ -249,11 +249,11 @@ set -- servico instalar
 "$ORIGEM" "$@" </dev/null
 rc=$?
 [ "$rc" = 0 ] || exit "$rc"
-# comando no PATH do servidor (so se o nome estiver livre ou ja for nosso)
+# comando no PATH do servidor: so o nome da marca. O nome curto nao e publicado por aqui, para nunca
+# passar na frente de um comando de mesmo nome que outro usuario do servidor tenha.
 for d in /usr/local/bin /usr/bin; do
   case ":$PATH:" in *":$d:"*) ;; *) continue ;; esac
   ln -sfn {EXE_REMOTO} "$d/{MARCA}"
-  if [ ! -e "$d/{DADOS['comando']}" ] || [ "$(readlink "$d/{DADOS['comando']}" 2>/dev/null)" = "{EXE_REMOTO}" ]; then ln -sfn {EXE_REMOTO} "$d/{DADOS['comando']}"; fi
   break
 done
 exit 0

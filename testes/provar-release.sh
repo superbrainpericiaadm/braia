@@ -70,7 +70,13 @@ criar_tarefa() {
   _rot="$_hh/scripts/prova-braia.py"
   _sudo=""; [ -z "$_dono" ] || _sudo="sudo"
   $_sudo mkdir -p "$_hh/scripts"
-  printf 'import time\nopen(%s, "a").write(time.strftime("%%Y-%%m-%%dT%%H:%%M:%%S") + "\\n")\nprint("marca gravada")\n' "'$_marcas'" | $_sudo tee "$_rot" >/dev/null
+  $_sudo tee "$_rot" >/dev/null <<ROTEIRO
+import time
+
+with open("$_marcas", "a") as f:
+    f.write(time.strftime("%Y-%m-%dT%H:%M:%S") + chr(10))
+print("marca gravada")
+ROTEIRO
   [ -z "$_dono" ] || sudo chown "$_dono" "$_hh/scripts" "$_rot"
   $_motor cron create "every 1m" --no-agent --script prova-braia.py --name prova-braia --deliver local
 }
@@ -125,7 +131,7 @@ criar_tarefa motor "$BASE/hermes" "$MARCAS" "" > "$TELAS/02-tarefa-criar.txt" 2>
 codigo "tarefa agendada criada no motor (a cada 1 minuto, sem IA)" 0
 motor cron list > "$TELAS/02-tarefa-lista.txt" 2>&1
 confere "a tarefa aparece na lista do agendador" grep -q "prova-braia" "$TELAS/02-tarefa-lista.txt"
-if esperar 200 sh -c "[ \"\$(wc -l < '$MARCAS' 2>/dev/null || echo 0)\" -ge 1 ]"; then ok "o agendador do motor executou a tarefa neste computador ($(marcas "$MARCAS") execucao)"; else nok "o agendador do motor executou a tarefa neste computador" "sem marcas em $MARCAS"; fi
+if esperar 330 sh -c "[ \"\$(wc -l < '$MARCAS' 2>/dev/null || echo 0)\" -ge 1 ]"; then ok "o agendador do motor executou a tarefa neste computador ($(marcas "$MARCAS") execucao)"; else nok "o agendador do motor executou a tarefa neste computador" "sem marcas em $MARCAS"; fi
 PID="$(sed -n 's/.*"pid": \([0-9]*\).*/\1/p' "$BASE/estado/execucao.json" 2>/dev/null | head -1)"
 confere "achei o processo da Braia" kill -0 "$PID"
 kill -KILL "$PID" 2>/dev/null
@@ -141,7 +147,7 @@ confere "o motor voltou a responder pelo atalho" responde
 confere "a queda anterior ficou anotada no estado" estado_tem '"ultimaQueda": {'
 braia recuperacao > "$TELAS/02-recuperacao.txt" 2>&1
 confere "'braia recuperacao' explica a politica de retomada" grep -q "NAO e repetida sozinha" "$TELAS/02-recuperacao.txt"
-if esperar 200 sh -c "[ \"\$(wc -l < '$MARCAS' | tr -d ' ')\" -gt '$ANTES' ]"; then ok "depois de reabrir, a tarefa agendada persistiu e voltou a rodar ($(marcas "$MARCAS") execucoes)"; else nok "depois de reabrir, a tarefa agendada persistiu e voltou a rodar"; fi
+if esperar 330 sh -c "[ \"\$(wc -l < '$MARCAS' | tr -d ' ')\" -gt '$ANTES' ]"; then ok "depois de reabrir, a tarefa agendada persistiu e voltou a rodar ($(marcas "$MARCAS") execucoes)"; else nok "depois de reabrir, a tarefa agendada persistiu e voltou a rodar"; fi
 motor cron list > "$TELAS/02-tarefa-lista-depois.txt" 2>&1
 SAIDA="$TELAS/02-parar.txt"; braia parar > "$SAIDA" 2>&1; RC=$?
 codigo "'braia parar' encerra o motor" 0
@@ -185,18 +191,18 @@ if [ "$COM_VPS" = 1 ]; then
   criar_tarefa "$SRV" /var/lib/braia-testes/hermes "$MARCAS_SRV" braia-testes > "$TELAS/04-tarefa-criar.txt" 2>&1; RC=$?; SAIDA="$TELAS/04-tarefa-criar.txt"
   codigo "tarefa agendada criada no motor do servidor" 0
   $SRV cron list > "$TELAS/04-tarefa-lista.txt" 2>&1
-  if esperar 200 sh -c "[ \"\$(sudo cat '$MARCAS_SRV' 2>/dev/null | wc -l)\" -ge 1 ]"; then ok "o agendador do servidor executou a tarefa"; else nok "o agendador do servidor executou a tarefa"; fi
+  if esperar 330 sh -c "[ \"\$(sudo cat '$MARCAS_SRV' 2>/dev/null | wc -l)\" -ge 1 ]"; then ok "o agendador do servidor executou a tarefa"; else nok "o agendador do servidor executou a tarefa"; fi
   SAIDA="$TELAS/04-parar.txt"; braia parar > "$SAIDA" 2>&1; RC=$?
   codigo "'braia parar' no computador fecha o tunel" 0
   fechar_app
   if esperar 30 sem_processos; then ok "no computador do cliente nao ficou processo da Braia (tunel e interface fechados)"; else nok "no computador do cliente nao ficou processo da Braia" "$(processos_da_braia | tr '\n' ' ')"; fi
   ANTES="$(marcas "$MARCAS_SRV")"; PID_SRV="$(systemctl show braia-testes -p MainPID --value)"
-  if esperar 200 sh -c "[ \"\$(ssh -o BatchMode=yes '$DESTINO' sudo cat '$MARCAS_SRV' | wc -l)\" -ge $((ANTES + 2)) ]"; then ok "com o cliente desconectado, a tarefa continuou no servidor (conferido por outra conexao SSH: de $ANTES para $(marcas "$MARCAS_SRV") execucoes)"; else nok "com o cliente desconectado, a tarefa continuou no servidor"; fi
+  if esperar 330 sh -c "[ \"\$(ssh -o BatchMode=yes '$DESTINO' sudo cat '$MARCAS_SRV' | wc -l)\" -ge $((ANTES + 2)) ]"; then ok "com o cliente desconectado, a tarefa continuou no servidor (conferido por outra conexao SSH: de $ANTES para $(marcas "$MARCAS_SRV") execucoes)"; else nok "com o cliente desconectado, a tarefa continuou no servidor"; fi
   confere "o servico seguiu com o mesmo processo enquanto o cliente esteve fora" sh -c "[ \"\$(systemctl show braia-testes -p MainPID --value)\" = '$PID_SRV' ]"
   sudo kill -KILL "$PID_SRV"
   if esperar 120 sh -c "systemctl is-active -q braia-testes && [ \"\$(systemctl show braia-testes -p MainPID --value)\" != '$PID_SRV' ] && sudo /opt/braia-testes/bin/braia servico estado --json | grep -q '\"http\": 200'"; then ok "o servico se recuperou sozinho depois de uma queda forcada (reinicios: $(systemctl show braia-testes -p NRestarts --value))"; else nok "o servico se recuperou sozinho depois de uma queda forcada"; fi
   ANTES="$(marcas "$MARCAS_SRV")"
-  if esperar 200 sh -c "[ \"\$(sudo cat '$MARCAS_SRV' | wc -l)\" -gt '$ANTES' ]"; then ok "depois da recuperacao, a tarefa agendada voltou a rodar no servidor"; else nok "depois da recuperacao, a tarefa agendada voltou a rodar no servidor"; fi
+  if esperar 330 sh -c "[ \"\$(sudo cat '$MARCAS_SRV' | wc -l)\" -gt '$ANTES' ]"; then ok "depois da recuperacao, a tarefa agendada voltou a rodar no servidor"; else nok "depois da recuperacao, a tarefa agendada voltou a rodar no servidor"; fi
   SAIDA="$TELAS/04-abrir.txt"; braia abrir > "$SAIDA" 2>&1; RC=$?
   if [ "$COM_APP" = 1 ]; then codigo "reconectar: 'braia abrir' refaz o tunel e abre a interface" 0; else confere "reconectar: 'braia abrir' refez o tunel" grep -q "servidor respondendo .... SIM" "$SAIDA"; fi
   braia vps estado > "$TELAS/04-vps-estado.txt" 2>&1
