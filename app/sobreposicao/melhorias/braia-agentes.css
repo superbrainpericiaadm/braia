@@ -1,0 +1,294 @@
+/* Letras do nome do perfil no formato da logo (Audiowide, SIL OFL 1.1: logo/Audiowide-OFL.txt): largas, bordas arredondadas */
+@font-face {
+  font-family: 'Braia Nome';
+  src: url('./braia-logo/Audiowide-Regular.ttf') format('truetype');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+/* BRAIA - tela inicial individual de cada bot/agente (24/11/2026). Complementa braia-identidade-global.css, sem alterá-lo.
+   Usa a MESMA logo (modelo 1; mascaras braia-logo-bra.png / braia-logo-ia.png). Nada aqui redefine cor de tema.
+
+   A identidade de cada bot e DADO (braia-agentes.js: hue, forma, acabamento, padrao, posicao), nao codigo por bot:
+     html[data-braia-cor] + --ag-hue   matiz do bot (logo "IA", brilho e padroes usam o brilho/saturacao do TEMA com este matiz)
+     html[data-braia-padrao]           linhas | pontos | aneis | diag | grade | nenhum
+     html[data-braia-comp]             c | tl | tr | bl | br | l | b   (onde ficam o brilho e o anel geometrico)
+     svg[data-bot-face][data-braia-*]  mascote: cor propria (--m), acabamento (solido | anel | vidro | riscado);
+                                       a FORMA e a nativa do app (data-hb-shape), trocada pelo script.
+   Agente novo recebe tudo isso gerado do nome; usuario podera sobrescrever (braiaBotEstilo.definir) sem mexer aqui.
+
+   COMPOSICAO INICIAL = so enquanto a tela vazia do bot existe ([data-slot='bot_chat_empty']). Ao enviar a primeira
+   mensagem o app remove essa tela e TODAS as camadas abaixo somem junto (nada fica para tras durante a conversa). */
+
+:root {
+  /* matiz do tema puro (Braia); bots com cor propria sobrescrevem abaixo */
+  --ag-accent: var(--dt-primary, currentColor);
+  --ag-gx: 50%; --ag-gy: 38%;
+  --ag-pat: none;
+  --ag-nome: '';
+  --ag-glow: 0%;   /* cor travada: sem brilho de fundo por bot */
+
+  --pat-linhas: repeating-linear-gradient(0deg, color-mix(in srgb, var(--ag-accent) 6%, transparent) 0 1px, transparent 1px 32px);
+  --pat-pontos: radial-gradient(color-mix(in srgb, var(--ag-accent) 14%, transparent) 1.2px, transparent 1.7px) 0 0 / 24px 24px;
+  --pat-aneis: repeating-radial-gradient(circle at var(--ag-gx) var(--ag-gy), color-mix(in srgb, var(--ag-accent) 7%, transparent) 0 1px, transparent 1px 48px);
+  --pat-diag: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ag-accent) 7%, transparent) 0 1px, transparent 1px 28px);
+  --pat-grade: linear-gradient(color-mix(in srgb, var(--ag-accent) 6%, transparent) 1px, transparent 1px) 0 0 / 36px 36px,
+               linear-gradient(90deg, color-mix(in srgb, var(--ag-accent) 6%, transparent) 1px, transparent 1px) 0 0 / 36px 36px;
+}
+
+/* cor do bot = brilho e saturacao do proprio tema com o matiz do bot (saturacao minima p/ temas sem cor, como o mono) */
+:root[data-braia-cor] {
+  --ag-accent: oklch(0.74 0.15 var(--ag-hue));   /* reserva */
+}
+@supports (color: oklch(from red l c h)) {
+  :root[data-braia-cor] {
+    --ag-accent: oklch(from var(--dt-primary, currentColor) l max(c, 0.09) var(--ag-hue));
+  }
+}
+
+:root[data-braia-padrao='linhas'] { --ag-pat: var(--pat-linhas); }
+:root[data-braia-padrao='pontos'] { --ag-pat: var(--pat-pontos); }
+:root[data-braia-padrao='aneis']  { --ag-pat: var(--pat-aneis); }
+:root[data-braia-padrao='diag']   { --ag-pat: var(--pat-diag); }
+:root[data-braia-padrao='grade']  { --ag-pat: var(--pat-grade); }
+:root[data-braia-padrao='nenhum'] { --ag-pat: none; }
+
+:root[data-braia-comp='c']  { --ag-gx: 50%; --ag-gy: 38%; }
+:root[data-braia-comp='tl'] { --ag-gx: 14%; --ag-gy: 16%; }
+:root[data-braia-comp='tr'] { --ag-gx: 86%; --ag-gy: 16%; }
+:root[data-braia-comp='bl'] { --ag-gx: 14%; --ag-gy: 84%; }
+:root[data-braia-comp='br'] { --ag-gx: 86%; --ag-gy: 84%; }
+:root[data-braia-comp='l']  { --ag-gx: 16%; --ag-gy: 50%; }
+:root[data-braia-comp='b']  { --ag-gx: 50%; --ag-gy: 94%; }
+
+/* ---------- fundo estilizado: SO na tela vazia do bot ---------- */
+@keyframes braia-entra { from { opacity: 0; } to { opacity: 1; } }
+
+:root div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot])) {
+  background-image: radial-gradient(70% 60% at var(--ag-gx) var(--ag-gy), color-mix(in srgb, var(--ag-accent) var(--ag-glow), transparent), transparent 72%);
+}
+/* traços/hachuras do bot, esmaecendo para o centro (o centro fica limpo para mascote, logo e nome) */
+:root div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot]))::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--ag-pat);
+  -webkit-mask-image: radial-gradient(ellipse 56% 52% at 50% 48%, transparent 42%, #000 92%);
+  animation: braia-entra 0.45s ease both;
+}
+/* elemento geometrico sutil: anel duplo no canto do bot (cortado pela borda; nunca no centro) */
+:root div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot]))::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: 46vmin;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--ag-accent) 12%, transparent);
+  box-shadow: 0 0 0 20px transparent, 0 0 0 21px color-mix(in srgb, var(--ag-accent) 7%, transparent);
+  animation: braia-entra 0.45s ease both;
+}
+:root[data-braia-comp='c']  div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot]))::after { display: none; }
+:root[data-braia-comp='tl'] div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot]))::after { left: -20vmin; top: -20vmin; }
+:root[data-braia-comp='tr'] div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot]))::after { right: -20vmin; top: -20vmin; }
+:root[data-braia-comp='bl'] div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot]))::after { left: -20vmin; bottom: -20vmin; }
+:root[data-braia-comp='br'] div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot]))::after { right: -20vmin; bottom: -20vmin; }
+:root[data-braia-comp='l']  div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot]))::after { left: -30vmin; top: 50%; margin-top: -23vmin; }
+:root[data-braia-comp='b']  div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot]))::after { left: 50%; bottom: -36vmin; margin-left: -23vmin; }
+@media (prefers-reduced-motion: reduce) {
+  :root div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot]))::before,
+  :root div:has(> [data-slot='aui_thread-viewport']):has(:is([data-slot='bot_chat_empty'], [data-slot='aui_intro'][data-braia-bot]))::after { animation: none; }
+}
+
+/* ---------- mascote: cor propria + acabamento (a forma vem do app, via data-hb-shape) ---------- */
+svg[data-bot-face][data-braia-cor] [data-hb-body] {
+  fill: var(--m);
+}
+svg[data-bot-face][data-braia-acab='anel'] [data-hb-body] {
+  stroke: color-mix(in srgb, var(--m, #8b5cf6) 38%, white);
+  stroke-width: 2.4;
+  paint-order: stroke;
+}
+svg[data-bot-face][data-braia-acab='vidro'] {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--m, #8b5cf6) 62%, transparent));
+}
+svg[data-bot-face][data-braia-acab='riscado'] [data-hb-body] {
+  stroke: color-mix(in srgb, var(--m, #8b5cf6) 40%, white);
+  stroke-width: 2;
+  stroke-dasharray: 3 2.4;
+  stroke-linecap: round;
+}
+
+/* ---------- tela vazia do bot: o letreiro serifado do app vira a logo (modelo 1), na cor do bot ---------- */
+:root [data-slot='bot_chat_empty'] .wordmark {
+  mix-blend-mode: normal;
+  position: relative;
+}
+:root [data-slot='bot_chat_empty'] .wordmark > span:not([aria-hidden]) > span {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+}
+:root [data-slot='bot_chat_empty'] .wordmark > span:not([aria-hidden]) > span::before,
+:root [data-slot='bot_chat_empty'] .wordmark > span:not([aria-hidden]) > span::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 68%;
+  aspect-ratio: 1586 / 261;
+  transform: translate(-50%, -50%);
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+}
+:root [data-slot='bot_chat_empty'] .wordmark > span:not([aria-hidden]) > span::before {
+  background: currentColor;
+  -webkit-mask-image: url('./braia-logo/braia-logo-bra.png');
+}
+:root [data-slot='bot_chat_empty'] .wordmark > span:not([aria-hidden]) > span::after {
+  background: var(--ag-accent);
+  -webkit-mask-image: url('./braia-logo/braia-logo-ia.png');
+}
+:root[data-hermes-theme='braia']:not([data-braia-cor]) [data-slot='bot_chat_empty'] .wordmark > span:not([aria-hidden]) > span::after {
+  background: #D4142C;   /* Braia no tema braia: vermelho da marca, como no letreiro */
+}
+/* reserva o espaco da legenda entre a logo e a frase de apoio (so quando ha nome; a Braia nao tem legenda) */
+:root[data-braia-legenda] [data-slot='bot_chat_empty'] .wordmark {
+  margin-bottom: 2.6rem;
+}
+/* nome do bot sob a logo (estilo aprovado; a Braia e a marca: sem legenda) */
+:root [data-slot='bot_chat_empty'] .wordmark::after {
+  content: var(--ag-nome);
+  position: absolute;
+  left: 50%;
+  top: var(--cap-top, 68%);   /* medido pelo script a partir da logo (braia-agentes.js) */
+  transform: translateX(-50%);
+  font-family: 'Braia Nome', 'Audiowide', sans-serif;
+  font-weight: 400;
+  font-size: clamp(0.95rem, 1.9vw, 1.5rem);
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ag-accent);
+  opacity: 0.9;
+}
+
+
+/* ================= 25/11/2026 - identidade por perfil/sessao ================= */
+
+/* (1) Bot sem sessao iniciada: o app mostra a tela inicial generica (aui_intro). O script marca essa tela com
+   data-braia-bot=<perfil> e acrescenta o mascote do bot; aqui so o que falta em relacao ao letreiro global (que ja
+   desenha a logo): cor do "IA", nome sob a logo e espaco para ele. Some junto quando o app troca a tela na 1a mensagem. */
+:root [data-slot='aui_intro'][data-braia-bot] .wordmark[aria-label='HERMES AGENT' i] > span:not([aria-hidden]) > span::after {
+  background: var(--ag-accent);
+}
+:root[data-braia-legenda] [data-slot='aui_intro'][data-braia-bot] .wordmark {
+  margin-bottom: 2.6rem;
+  position: relative;
+}
+:root [data-slot='aui_intro'][data-braia-bot] .wordmark::after {
+  content: var(--ag-nome);
+  position: absolute;
+  left: 50%;
+  top: var(--cap-top, 68%);
+  transform: translateX(-50%);
+  font-family: 'Braia Nome', 'Audiowide', sans-serif;
+  font-weight: 400;
+  font-size: clamp(0.95rem, 1.9vw, 1.5rem);
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ag-accent);
+  opacity: 0.9;
+}
+[data-braia-mascote] {
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+[data-braia-mascote] > svg { display: block; overflow: visible; width: 96px; height: 96px; }
+
+/* (2) mascote integrado a logo: o letreiro tem folga interna acima do desenho; aproxima o mascote dela (proporcional
+   a largura da janela) em vez de deixa-lo solto no ar. */
+:root [data-slot='bot_chat_empty'] > div > .flex.justify-center,
+:root [data-slot='aui_intro'][data-braia-bot] [data-braia-mascote] {
+  margin-bottom: calc(16px - 1.6vw) !important;
+  position: relative;
+  z-index: 1;
+}
+
+/* (3) cores do bot dentro da conversa: so o chat (mensagens e campo de envio) usa o matiz do agente, com o brilho e a
+   saturacao do tema. Fica fora da tela inicial; a Braia (sem data-braia-cor) segue com o tema puro. */
+:root[data-braia-cor] :is([data-slot='aui_thread-viewport'], [data-slot='composer-dock']) {
+  --dt-primary: var(--ag-accent);
+  --dt-ring: var(--ag-accent);
+  --dt-composer-ring: var(--ag-accent);
+  --dt-midground: var(--ag-accent);
+  --theme-primary: var(--ag-accent);
+  --ui-accent: var(--ag-accent);
+  --ui-accent-secondary: var(--ag-accent);
+  --dt-user-bubble: color-mix(in srgb, color-mix(in srgb, var(--ag-accent) 16%, var(--ui-bg-chrome, #0d0d0e)) 46%, var(--dt-background, #161618));
+  --color-primary: var(--ag-accent);
+  --theme-midground: var(--ag-accent);
+  --dt-accent: color-mix(in srgb, var(--ag-accent) 16%, var(--ui-bg-chrome, #0d0d0e));
+  --theme-accent-soft: color-mix(in srgb, var(--ag-accent) 16%, var(--ui-bg-chrome, #0d0d0e));
+  --ui-bg-card: color-mix(in srgb, var(--ag-accent) 4%, color-mix(in srgb, var(--theme-foreground) 4%, transparent));
+  --ui-bg-primary: color-mix(in srgb, var(--ag-accent) 16%, color-mix(in srgb, var(--theme-foreground) 10%, transparent));
+  --ui-bg-secondary: color-mix(in srgb, var(--ag-accent) 11%, color-mix(in srgb, var(--theme-foreground) 7%, transparent));
+  --ui-bg-tertiary: color-mix(in srgb, var(--ag-accent) 8%, color-mix(in srgb, var(--theme-foreground) 5%, transparent));
+  --ui-stroke-primary: color-mix(in srgb, var(--ag-accent) 24%, color-mix(in srgb, var(--theme-foreground) 10%, transparent));
+  --ui-stroke-secondary: color-mix(in srgb, var(--ag-accent) 16%, color-mix(in srgb, var(--theme-foreground) 7%, transparent));
+  --ui-stroke-tertiary: color-mix(in srgb, var(--ag-accent) 10%, color-mix(in srgb, var(--theme-foreground) 5%, transparent));
+}
+
+/* ===== Cor do perfil escolhida pelo usuario (so neste computador) ===== */
+:root[data-braia-tema] { --braia-cor: oklch(0.70 0.19 var(--ag-hue)); }
+:root[data-braia-tema]:not(.dark) { --braia-cor: oklch(0.56 0.20 var(--ag-hue)); }
+:root[data-braia-tema] {
+  --dt-primary: var(--braia-cor) !important;
+  --dt-ring: var(--braia-cor) !important;
+  --dt-accent: color-mix(in srgb, var(--braia-cor) 18%, var(--dt-background, #161618)) !important;
+  --color-primary: var(--braia-cor) !important;
+  --theme-primary: var(--braia-cor) !important;
+  --ui-accent: var(--braia-cor) !important;
+}
+[data-braia-chip][aria-pressed='true'] { box-shadow: 0 0 0 1px currentColor; }
+
+[data-braia-seletor-cor] { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+[data-braia-seletor-cor] h3 { font-size: 0.8125rem; font-weight: 600; margin: 0 0 0.25rem; }
+[data-braia-seletor-cor] p { font-size: 0.6875rem; opacity: 0.7; margin: 0 0 0.75rem; max-width: 40rem; }
+[data-braia-seletor-cor] [data-braia-linha] { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+[data-braia-seletor-cor] [data-braia-linha='perfis'] button,
+[data-braia-seletor-cor] [data-braia-linha='ajuste'] > button {
+  font-size: 0.6875rem; padding: 0.25rem 0.625rem; border-radius: 999px; cursor: pointer; color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: transparent;
+}
+[data-braia-seletor-cor] [data-braia-linha='perfis'] button[aria-pressed='true'] { background: color-mix(in srgb, currentColor 14%, transparent); border-color: currentColor; }
+[data-braia-seletor-cor] [data-braia-linha='perfis'] button[style*='--c'] { box-shadow: inset 0 -2px 0 var(--c); }
+[data-braia-seletor-cor] [data-braia-linha='cores'] button {
+  width: 1.5rem; height: 1.5rem; border-radius: 999px; cursor: pointer; background: var(--c);
+  border: 2px solid transparent; outline: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+[data-braia-seletor-cor] [data-braia-linha='cores'] button[aria-pressed='true'] { border-color: #fff; outline-color: var(--c); }
+[data-braia-seletor-cor] input[type='range'] {
+  width: 14rem; height: 0.5rem; border-radius: 999px; appearance: none; -webkit-appearance: none; cursor: pointer;
+  background: linear-gradient(90deg, oklch(0.72 0.17 0), oklch(0.72 0.17 60), oklch(0.72 0.17 120), oklch(0.72 0.17 180), oklch(0.72 0.17 240), oklch(0.72 0.17 300), oklch(0.72 0.17 360));
+}
+[data-braia-seletor-cor] input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 1rem; height: 1rem; border-radius: 50%; background: #fff; border: 2px solid #0008; }
+
+/* ===== Vermelho unico da marca (25/11/2026): exatamente o da logo (#D4142C), em todo perfil e usuario ===== */
+/* O tema vem da skin do servidor (#FE0021) e o app o clareia no modo escuro (#FE334D = rosado). Aqui fica o vermelho medido na logo. */
+:root, :root[data-braia-cor] :is([data-slot='aui_thread-viewport'], [data-slot='composer-dock']) {
+  --dt-primary: #D4142C !important;
+  --dt-ring: #D4142C !important;
+  --dt-composer-ring: #D4142C !important;
+  --dt-midground: #D4142C !important;
+  --theme-primary: #D4142C !important;
+  --theme-midground: #D4142C !important;
+  --ui-accent: #D4142C !important;
+  --ui-accent-secondary: #D4142C !important;
+  --color-primary: #D4142C !important;
+  --ag-accent: #D4142C !important;
+  --dt-accent: color-mix(in srgb, #D4142C 16%, var(--ui-bg-chrome, #0d0d0e)) !important;
+}

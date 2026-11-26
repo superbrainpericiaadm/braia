@@ -1,0 +1,33 @@
+{
+ "_leia": "Excecoes JUSTIFICADAS da verificacao de marca (verificar-marca.mjs). Cada item mantem uma referencia ao Hermes que nao pode ou nao deve ser trocada. Classe A so passa se coberta aqui.",
+ "arquivos": [
+  "msix-manifest.xml"
+ ],
+ "trechos": [
+  "HERMES AGENT",
+  "Hermes Cloud",
+  "servico de terceiro",
+  "artifactNamePascal",
+  "windowsExecutableName",
+  "user.name=Hermes",
+  "TERM_PROGRAM",
+  "Unsafe remote Hermes home",
+  "main Hermes app as the Dock",
+  "Hermes icon drops out",
+  "\"productName\": \"Hermes\"",
+  "\"name\": \"Hermes\"",
+  "Native desktop shell for Hermes Agent",
+  "sem o icone do Hermes",
+  "Troca o nome \"Hermes\""
+ ],
+ "justificativas": {
+  "HERMES AGENT (letreiro)": "seletor CSS: o app desenha a logo a partir deste rotulo; a BRAIA veste o letreiro por cima. Trocar quebra a logo.",
+  "Hermes Cloud": "servico de terceiro (Nous); nao e marca da BRAIA.",
+  "artifactNamePascal/windowsExecutableName": "identidade tecnica do build (pasta de dados, atualizador, nome do executavel). Alterar orfa sessoes e quebra atualizacao; migrar so com plano.",
+  "package.json name/productName": "idem; o nome comercial do instalador vem da configuracao de build da BRAIA.",
+  "msix-manifest.xml": "comentarios internos do empacotamento MSIX, nao visiveis ao usuario.",
+  "comentarios do index.html": "documentacao interna dos scripts da BRAIA.",
+  "git user.name=Hermes / TERM_PROGRAM": "valores tecnicos enviados a ferramentas externas (git, terminal integrado); nao sao exibidos.",
+  "comentarios do electron-main": "comentarios do codigo-fonte original; nao aparecem ao usuario."
+ }
+}

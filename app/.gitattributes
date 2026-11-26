@@ -1,0 +1,13 @@
+# Fontes e roteiros do aplicativo de mesa: sempre LF, em qualquer maquina (a sobreposicao
+# troca trechos exatos e os roteiros .sh rodam tambem no Git Bash do Windows).
+*.mjs   text eol=lf
+*.cjs   text eol=lf
+*.js    text eol=lf
+*.css   text eol=lf
+*.diff  text eol=lf
+*.txt   text eol=lf
+*.swift text eol=lf
+*.png   binary
+*.ico   binary
+*.icns  binary
+*.ttf   binary
