@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -363,6 +364,8 @@ def app_instalar(amb: Ambiente, forcar: bool = False) -> Path | None:
             raise ErroBraia("o aplicativo baixado NAO confere com o SHA-256 fixado nesta versao da Braia "
                             f"(esperado {entrada['sha256'][:16]}..., obtido {obtido[:16]}...; origem: {origem}). "
                             "O arquivo foi descartado.", 31)
+        if instalado is not None and app_fechar(amb):
+            eco("  aplicativo de mesa ...... estava aberto: fechado para a troca de versao")
         if SISTEMA == "windows":
             # Instalador NSIS por usuario, em silencio. --no-desktop-shortcut nao existe: o atalho e nosso (atalho_criar).
             r = subprocess.run([str(arquivo), "/S"], stdin=subprocess.DEVNULL, timeout=900)
@@ -393,6 +396,7 @@ def app_instalar(amb: Ambiente, forcar: bool = False) -> Path | None:
 
 def app_remover(amb: Ambiente) -> None:
     """Tira o aplicativo de mesa instalado pela Braia (os dados do aplicativo nao sao tocados aqui)."""
+    app_fechar(amb)
     if SISTEMA == "windows" and not portatil():
         desinstalador = Path(os.environ.get("LOCALAPPDATA") or "") / "Programs" / "BraiaTestes" / "Uninstall Braia.exe"
         if desinstalador.is_file():
@@ -419,6 +423,80 @@ def app_em_execucao(amb: Ambiente) -> bool:
         return r.returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+def _processos_do_app(alvo: Path) -> list[int]:
+    """Processos DESTE usuario que pertencem ao aplicativo de mesa desta instalacao (Linux e macOS)."""
+    eu = os.getuid()
+    pids: set[int] = set()
+    try:
+        r = subprocess.run(["pgrep", "-u", str(eu), "-f", str(alvo)], stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, timeout=15)
+        pids.update(int(x) for x in r.stdout.split() if x.isdigit())
+    except (OSError, subprocess.SubprocessError):
+        pass
+    if SISTEMA == "linux":
+        # O AppImage troca o proprio comando pelo do programa montado; o que identifica os processos do
+        # aplicativo e a variavel APPIMAGE, que o inicializador define com o caminho deste arquivo.
+        marca = b"\0APPIMAGE=" + os.fsencode(str(alvo)) + b"\0"
+        for p in Path("/proc").iterdir():
+            if not p.name.isdigit():
+                continue
+            try:
+                if p.stat().st_uid == eu and marca in b"\0" + (p / "environ").read_bytes() + b"\0":
+                    pids.add(int(p.name))
+            except OSError:
+                continue
+    # Nunca este processo nem quem o chamou (um terminal aberto de dentro do aplicativo, por exemplo).
+    pid = os.getpid()
+    for _ in range(64):
+        pids.discard(pid)
+        try:
+            if SISTEMA == "linux":
+                pid = int(Path(f"/proc/{pid}/stat").read_text(encoding="ascii", errors="replace").rsplit(")", 1)[1].split()[1])
+            else:
+                pid = int(subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], stdin=subprocess.DEVNULL,
+                                         capture_output=True, text=True, timeout=10).stdout.strip() or 0)
+        except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+            break
+        if pid <= 1:
+            break
+    return sorted(pids)
+
+
+def app_fechar(amb: Ambiente, espera: float = 10.0) -> bool:
+    """Fecha o aplicativo de mesa DESTA instalacao, se estiver aberto. True se havia o que fechar.
+
+    So os processos do proprio aplicativo (pelo caminho do executavel): o motor, o tunel e outros
+    aplicativos ficam como estao. Em instalacao portatil ou de bancada nao faz nada."""
+    alvo = app_executavel(amb)
+    if alvo is None or portatil() or os.environ.get("BRAIA_APP_EXE"):
+        return False
+    if SISTEMA == "windows":
+        roteiro = ("$p = @(Get-Process -Name Braia -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:BRAIA_ALVO }); "
+                   "$p | Stop-Process -Force -ErrorAction SilentlyContinue; $p.Count")
+        try:
+            r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", roteiro], stdin=subprocess.DEVNULL,
+                               capture_output=True, text=True, timeout=60, env={**os.environ, "BRAIA_ALVO": str(alvo)})
+            return r.stdout.strip() not in ("", "0")
+        except (OSError, subprocess.SubprocessError):
+            return False
+    pids = _processos_do_app(alvo)
+    if not pids:
+        return False
+    for sinal in (signal.SIGTERM, signal.SIGKILL):
+        for pid in pids:
+            try:
+                os.kill(pid, sinal)
+            except OSError:
+                pass
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < espera:
+            time.sleep(0.5)
+            pids = _processos_do_app(alvo)
+            if not pids:
+                return True
+    return True
 
 
 def app_adotou_conexao(url: str) -> bool:
@@ -719,7 +797,10 @@ def abrir(amb: Ambiente, mostrar: bool = True, so_motor: bool = False) -> int:
         return SAIDA_REQUISITO
     mudou = gravar_conexao_do_app(url, token, rotulo)
     if mudou and app_em_execucao(amb):
-        eco("  ATENCAO ................. o aplicativo ja estava aberto com outra conexao: feche-o (inclusive na bandeja) e abra de novo.")
+        if app_fechar(amb):
+            eco("  aplicativo de mesa ...... estava aberto com outra conexao: fechado para reabrir com a desta instalacao")
+        else:
+            eco("  ATENCAO ................. o aplicativo ja estava aberto com outra conexao: feche-o (inclusive na bandeja) e abra de novo.")
     ok, detalhe = app_abrir(amb, url)
     if mostrar or not ok:
         eco(f"  interface ............... {'ABERTA' if ok else 'NAO ABRIU'} ({detalhe}); conexao: {rotulo}")

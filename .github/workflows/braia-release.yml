@@ -297,9 +297,21 @@ jobs:
                 --title "Braia de testes $VERSAO" --notes-file "$RUNNER_TEMP/notas.md" dist/* ;;
             true)
               gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber dist/*
-              # O rascunho passa a apontar para o commit que gerou ESTES arquivos.
-              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
-                --title "Braia de testes $VERSAO" --notes-file "$RUNNER_TEMP/notas.md" ;;
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease \
+                --title "Braia de testes $VERSAO" --notes-file "$RUNNER_TEMP/notas.md"
+              # O rascunho deve apontar para o commit que gerou ESTES arquivos (e nele que a tag nasce ao
+              # publicar). O token do Actions nem sempre pode mudar o alvo de uma release (commits que
+              # alteram fluxos exigem a permissao "workflows"); nesse caso o fluxo avisa e quem publica
+              # ajusta com o comando abaixo ANTES de publicar.
+              alvo="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)"
+              if [ "$alvo" != "$GITHUB_SHA" ]; then
+                if gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" 2>"$RUNNER_TEMP/alvo.err"; then
+                  echo "Rascunho $tag: alvo atualizado para $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
+                else
+                  echo "::warning::o rascunho $tag ainda aponta para $alvo; antes de publicar: gh release edit $tag --repo $GITHUB_REPOSITORY --draft --target $GITHUB_SHA"
+                  echo "ATENCAO: o rascunho $tag ainda aponta para \`$alvo\`. Antes de publicar: \`gh release edit $tag --repo $GITHUB_REPOSITORY --draft --target $GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+                fi
+              fi ;;
             *)
               # Publicar o rascunho cria a tag, e a tag dispara este fluxo de novo. Nesse caso nao ha
               # o que fazer: a release publicada fica como esta.

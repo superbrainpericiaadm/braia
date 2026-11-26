@@ -21,6 +21,16 @@ onde ela vai rodar, instala, cria o atalho e abre a interface.
 - **Comandos novos:** `abrir`, `modo`, `atalho`, `app`, `vps` (`conectar`, `estado`, `registros`,
   `reiniciar`, `configurar`, `desconectar`, `remover-servidor`), `recuperacao` e
   `iniciar --segundo-plano`. `braia` sozinho abre a Braia quando há modo gravado.
+- **Fechar a interface.** `braia app fechar` fecha só o aplicativo de mesa desta instalação.
+  Desinstalar e atualizar o aplicativo fecham a interface antes de mexer nos arquivos dela (no
+  Linux e no macOS o aplicativo ficava em execução com os arquivos já removidos), e abrir a
+  Braia depois de trocar de modo reabre o aplicativo na conexão nova.
+- **Servidor instalado pelo SSH publica só o comando `braia-testes`.** O nome curto `braia` não
+  é ligado em `/usr/local/bin` do servidor: ele passaria na frente de um comando de mesmo nome
+  de outro usuário daquela máquina.
+- **Prova em máquina limpa também no Linux e no macOS** (`testes/provar-release.sh`, fluxo
+  `braia-prova-cliente.yml`): motor de verdade, aplicativo de mesa de verdade, uma tarefa de
+  verdade no agendador (sem IA) e, no Linux, o modo VPS inteiro pelo SSH local.
 - **Queda anotada.** Uma sessão que não encerrou normalmente aparece em `braia estado`;
   `braia recuperacao` explica o que é retomado e o que não é.
 - **`--primeiro-plano`** mantém o comportamento da 0.3.x para quem quer a Braia presa ao terminal.

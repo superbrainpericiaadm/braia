@@ -467,6 +467,10 @@ def cmd_app(a) -> int:
         eco(f"  em execucao ............. {'sim' if cliente.app_em_execucao(amb) else 'nao'}")
         eco(f"  dados do aplicativo ..... {cliente.pasta_de_dados_do_app()}")
         return 0 if alvo else SAIDA_ERRO
+    if a.acao == "fechar":
+        fechou = cliente.app_fechar(amb)
+        eco("aplicativo de mesa fechado (o motor e as tarefas nao sao afetados)" if fechou else "o aplicativo de mesa nao estava aberto")
+        return 0
     if a.acao == "remover":
         cliente.app_remover(amb)
         eco("aplicativo de mesa removido (os dados do aplicativo ficam)")
@@ -727,7 +731,7 @@ def _analisador() -> argparse.ArgumentParser:
     novo("recuperacao", cmd_recuperacao, apelidos=("recuperação",))
     novo("atalho", cmd_atalho).add_argument("acao", choices=["criar", "remover"])
     s = novo("app", cmd_app)
-    s.add_argument("acao", choices=["instalar", "remover", "estado"])
+    s.add_argument("acao", choices=["instalar", "remover", "estado", "fechar"])
     s.add_argument("--forcar", action="store_true")
     s = novo("vps", cmd_vps)
     s.add_argument("acao", choices=["conectar", "desconectar", "estado", "registros", "reiniciar", "configurar",

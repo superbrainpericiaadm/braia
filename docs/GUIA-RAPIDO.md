@@ -73,6 +73,7 @@ no fluxo do próprio motor; o instalador não a pede, não a mostra e não a gra
 | Abrir | atalho **Braia**, ou `braia abrir` |
 | Ver o que está rodando e onde | `braia estado` |
 | Parar | `braia parar` (LOCAL: encerra o motor e tudo o que ele iniciou; VPS: fecha só o túnel) |
+| Fechar só a janela da interface | feche a janela, ou `braia app fechar` (o motor e as tarefas não são afetados) |
 | Ver registros | `braia registros` |
 | Saber o que aconteceu depois de uma queda | `braia recuperacao` |
 | VPS: estado, registros e reinício do serviço | `braia vps estado`, `braia vps registros`, `braia vps reiniciar` |

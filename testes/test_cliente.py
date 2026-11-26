@@ -246,6 +246,18 @@ class Atalho(unittest.TestCase):
                 self.assertGreater(nucleo.recurso(nome).stat().st_size, 10_000)
 
 
+class FecharApp(Isolado):
+    def test_instalacao_portatil_nunca_fecha_aplicativo(self):
+        # Em pasta propria (bancada ou uso portatil) nao ha aplicativo de mesa desta instalacao: nada e encerrado.
+        self.assertFalse(cliente.app_fechar(self.amb))
+
+    def test_aplicativo_indicado_pela_bancada_nao_e_encerrado(self):
+        falso = self.pasta / "app-simulado"
+        falso.write_text("x", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"BRAIA_APP_EXE": str(falso)}):
+            self.assertFalse(cliente.app_fechar(self.amb))
+
+
 class Versao(unittest.TestCase):
     """Defeito pego pelo CI da 0.4.0: os instaladores do Linux e do macOS leem `versao --json` com sed
     (ultima ocorrencia de cada nome); um segundo campo "versao" dentro do JSON trocava o numero lido."""

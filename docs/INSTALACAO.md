@@ -218,7 +218,11 @@ comando desta instalação passa a ser `braia-testes`, que está sempre disponí
 - **Não há início automático.** Depois de religar, use o atalho "Braia" (ou `braia abrir`): ele
   inicia o motor, espera responder e abre a interface. Com tudo já no ar, só traz a interface.
 - `braia parar` encerra o motor e tudo o que ele iniciou (servidor, agendador e os processos
-  filhos), e só o que é desta instalação.
+  filhos), e só o que é desta instalação. A janela da interface, se estiver aberta, fica (sem
+  conexão) até ser fechada; `braia app fechar` fecha só ela, sem tocar no motor.
+- Atualizar o aplicativo de mesa e desinstalar fecham a interface desta instalação antes de
+  trocar ou remover os arquivos dela. Abrir a Braia com o aplicativo já aberto em outra conexão
+  (depois de trocar de modo, por exemplo) fecha e reabre o aplicativo na conexão certa.
 - `braia estado` mostra se está rodando, em que porta, o modo e, se a sessão anterior não encerrou
   normalmente, a anotação da queda. `braia recuperacao` explica o que acontece com o que estava em
   andamento: conversas e histórico gravados ficam; uma execução agendada interrompida **não** é
@@ -261,6 +265,7 @@ nada no servidor.**
 | `braia vps conectar --destino usuario@endereco` | conecta a outro servidor (ou reinstala neste) |
 | `braia vps desconectar` | fecha o túnel deste computador; o servidor fica como está |
 | `braia vps remover-servidor --confirmo [--apagar-dados]` | remove o serviço do servidor |
+| `braia motor -- <comando do motor>` | executa o comando do motor no servidor (por exemplo `braia motor -- cron list`) |
 
 Como funciona a conexão:
 
@@ -268,6 +273,9 @@ Como funciona a conexão:
   `~/.ssh/config` e a sua confirmação de servidor conhecido. Nada do servidor vem embutido.
 - Antes de qualquer mudança o instalador mostra servidor, usuário, porta e o que será feito, e
   pede confirmação. O executável enviado é o da mesma release, conferido por SHA-256 no servidor.
+- No servidor, o comando publicado por esta instalação é `braia-testes` (por exemplo
+  `sudo braia-testes servico estado`). O nome curto `braia` não é ligado lá, para não passar na
+  frente de um comando de mesmo nome de outro usuário do servidor.
 - A elevação no servidor é a do seu usuário (root, `sudo` sem senha ou `sudo` com senha digitada no
   terminal). Só a etapa de instalar o serviço usa elevação.
 - A credencial de acesso do serviço é lida no servidor e gravada no computador num arquivo só do

@@ -51,16 +51,25 @@ obter() {   # o texto do instalador, do ramo pedido
 }
 instalar() {  # instalar <nome da tela> [opcoes...]: o comando de uma linha, como colado num terminal
   SAIDA="$TELAS/$1.txt"; shift
-  obter | bash -s -- "$@" > "$SAIDA" 2>&1 </dev/null; RC=$?
+  obter | bash -s -- "$@" > "$SAIDA" 2>&1; RC=$?
 }
 braia() { "$BIN" "$@"; }
 estado_tem() { braia estado --json 2>/dev/null | grep -q "$1"; }
 responde() { estado_tem '"http": 200'; }
 porta_fechada() { ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
-processos_da_braia() { pgrep -u "$(id -u)" -f "$BASE/" 2>/dev/null | grep -v "^$$\$" || true; }
+# Processos desta instalacao: os da pasta dela e, no Linux, os do aplicativo de mesa (o AppImage roda
+# de uma montagem em /tmp/.mount_Braia*).
+processos_da_braia() { { pgrep -u "$(id -u)" -f "$BASE/"; pgrep -u "$(id -u)" -f '^/tmp/\.mount_Braia'; } 2>/dev/null | sort -u | grep -v "^$$\$" || true; }
 sem_processos() { [ -z "$(processos_da_braia)" ]; }
-app_vivo() { pgrep -u "$(id -u)" -f "$BASE/app/" >/dev/null 2>&1; }
-fechar_app() { pkill -u "$(id -u)" -f "$BASE/app/" 2>/dev/null; sleep 2; pkill -KILL -u "$(id -u)" -f "$BASE/app/" 2>/dev/null; true; }
+app_vivo() { braia app estado 2>/dev/null | grep -q "em execucao ............. sim"; }
+fechar_app() {
+  if [ -x "$BIN" ] && braia app fechar >/dev/null 2>&1; then return 0; fi
+  # ja desinstalada (ou executavel anterior ao comando "app fechar"): encerra pelo caminho do aplicativo
+  for sinal in TERM KILL; do
+    pkill "-$sinal" -u "$(id -u)" -f "$BASE/app/" 2>/dev/null; pkill "-$sinal" -u "$(id -u)" -f '^/tmp/\.mount_Braia' 2>/dev/null; sleep 2
+  done
+  true
+}
 motor() { braia motor -- "$@"; }
 
 # Tarefa de verdade no agendador do motor, sem IA: um roteiro que acrescenta uma linha com a hora a um arquivo.
@@ -94,6 +103,9 @@ encerrar_tudo() {
   true
 }
 trap encerrar_tudo EXIT
+
+obter > "$T/install.sh" 2> "$TELAS/00-obter.txt" || true
+head -1 "$T/install.sh" 2>/dev/null | grep -q '^#!' || { echo "nao consegui ler o install.sh de $REPO ($RAMO); veja $TELAS/00-obter.txt"; exit 2; }
 
 echo "== prova com o motor real | $REPO ($RAMO) | $SIS $(uname -m) | $([ "$PRIVADO" = 1 ] && echo 'acesso pelo GitHub CLI' || echo 'endereco publico') | pasta $T"
 
@@ -132,7 +144,7 @@ codigo "tarefa agendada criada no motor (a cada 1 minuto, sem IA)" 0
 motor cron list > "$TELAS/02-tarefa-lista.txt" 2>&1
 confere "a tarefa aparece na lista do agendador" grep -q "prova-braia" "$TELAS/02-tarefa-lista.txt"
 if esperar 330 sh -c "[ \"\$(wc -l < '$MARCAS' 2>/dev/null || echo 0)\" -ge 1 ]"; then ok "o agendador do motor executou a tarefa neste computador ($(marcas "$MARCAS") execucao)"; else nok "o agendador do motor executou a tarefa neste computador" "sem marcas em $MARCAS"; fi
-PID="$(sed -n 's/.*"pid": \([0-9]*\).*/\1/p' "$BASE/estado/execucao.json" 2>/dev/null | head -1)"
+PID="$(braia estado --json 2>/dev/null | sed -n 's/.*"pid": \([0-9][0-9]*\).*/\1/p' | head -1)"
 confere "achei o processo da Braia" kill -0 "$PID"
 kill -KILL "$PID" 2>/dev/null
 if esperar 60 porta_fechada "$PORTA"; then ok "a porta fechou depois da queda forcada"; else nok "a porta fechou depois da queda forcada"; fi
@@ -151,6 +163,12 @@ if esperar 330 sh -c "[ \"\$(wc -l < '$MARCAS' | tr -d ' ')\" -gt '$ANTES' ]"; t
 motor cron list > "$TELAS/02-tarefa-lista-depois.txt" 2>&1
 SAIDA="$TELAS/02-parar.txt"; braia parar > "$SAIDA" 2>&1; RC=$?
 codigo "'braia parar' encerra o motor" 0
+if [ "$COM_APP" = 1 ]; then
+  confere "parar o motor nao fecha a interface sozinho (a janela fica, sem conexao)" app_vivo
+  SAIDA="$TELAS/02-app-fechar.txt"; braia app fechar > "$SAIDA" 2>&1; RC=$?
+  codigo "'braia app fechar' fecha a interface desta instalacao" 0
+  if esperar 20 sh -c "! '$BIN' app estado | grep -q 'em execucao ............. sim'"; then ok "a interface saiu do ar"; else nok "a interface saiu do ar"; fi
+fi
 fechar_app
 if esperar 60 sem_processos; then ok "nao ficou processo depois do braia parar"; else nok "nao ficou processo depois do braia parar" "$(processos_da_braia | tr '\n' ' ')"; fi
 
@@ -191,6 +209,8 @@ if [ "$COM_VPS" = 1 ]; then
   criar_tarefa "$SRV" /var/lib/braia-testes/hermes "$MARCAS_SRV" braia-testes > "$TELAS/04-tarefa-criar.txt" 2>&1; RC=$?; SAIDA="$TELAS/04-tarefa-criar.txt"
   codigo "tarefa agendada criada no motor do servidor" 0
   $SRV cron list > "$TELAS/04-tarefa-lista.txt" 2>&1
+  braia motor -- cron list > "$TELAS/04-tarefa-lista-pelo-cliente.txt" 2>&1
+  confere "do computador do cliente, 'braia motor -- cron list' mostra a tarefa do servidor" grep -q "prova-braia" "$TELAS/04-tarefa-lista-pelo-cliente.txt"
   if esperar 330 sh -c "[ \"\$(sudo cat '$MARCAS_SRV' 2>/dev/null | wc -l)\" -ge 1 ]"; then ok "o agendador do servidor executou a tarefa"; else nok "o agendador do servidor executou a tarefa"; fi
   SAIDA="$TELAS/04-parar.txt"; braia parar > "$SAIDA" 2>&1; RC=$?
   codigo "'braia parar' no computador fecha o tunel" 0
@@ -207,13 +227,16 @@ if [ "$COM_VPS" = 1 ]; then
   if [ "$COM_APP" = 1 ]; then codigo "reconectar: 'braia abrir' refaz o tunel e abre a interface" 0; else confere "reconectar: 'braia abrir' refez o tunel" grep -q "servidor respondendo .... SIM" "$SAIDA"; fi
   braia vps estado > "$TELAS/04-vps-estado.txt" 2>&1
   TOKEN_SRV="$(sed -n 's/^HERMES_DASHBOARD_SESSION_TOKEN=//p' "$CONF/vps.env" 2>/dev/null | tr -d '"' | head -1)"
-  fechar_app
   SAIDA="$TELAS/04-remover-servidor.txt"; braia vps remover-servidor --confirmo --apagar-dados > "$SAIDA" 2>&1; RC=$?
   codigo "'braia vps remover-servidor' desinstala o servico pelo SSH" 0
   nega "o servico e os dados sairam do servidor" sh -c "systemctl is-active -q braia-testes || test -e /opt/braia-testes || test -e /var/lib/braia-testes"
 fi
 
-echo "-- 5. desinstalar apagando os dados"
+echo "-- 5. desinstalar apagando os dados, com a Braia aberta"
+if [ "$COM_VPS" = 0 ]; then
+  braia abrir > "$TELAS/05-abrir-antes.txt" 2>&1
+  confere "preparo: a Braia esta aberta antes de desinstalar" responde
+fi
 [ -d "$BASE/registros" ] && cp -R "$BASE/registros" "$TELAS/registros" 2>/dev/null
 instalar 05-desinstalar --desinstalar --apagar-dados
 codigo "a desinstalacao terminou" 0
