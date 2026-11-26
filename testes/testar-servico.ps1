@@ -43,14 +43,15 @@ $script:RC = 0; $script:SAIDA = ''
 
 function Ok([string]$d) { $script:Passou++; Write-Host "PASSOU  $d" }
 function Nok([string]$d, [string]$detalhe = '') { $script:Falhou++; $script:Falhas += $d; Write-Host "FALHOU  $d"; if ($detalhe) { Write-Host "        $detalhe" } }
-function Confere([string]$d, [scriptblock]$c) { $r = $false; try { $r = [bool](& $c) } catch { $r = $false }; if ($r) { Ok $d } else { Nok $d ("condicao: " + $c.ToString().Trim()) } }
-function Nega([string]$d, [scriptblock]$c) { $r = $true; try { $r = [bool](& $c) } catch { $r = $false }; if ($r) { Nok $d ("nao deveria: " + $c.ToString().Trim()) } else { Ok $d } }
+# As conferencias rodam o bloco de quem chama DENTRO da funcao: nomes internos proprios, para nunca esconder uma variavel do bloco.
+function Confere([string]$__d, [scriptblock]$__c) { $__ok = $false; try { $__ok = [bool](& $__c) } catch { $__ok = $false }; if ($__ok) { Ok $__d } else { Nok $__d ("condicao: " + $__c.ToString().Trim()) } }
+function Nega([string]$__d, [scriptblock]$__c) { $__ok = $true; try { $__ok = [bool](& $__c) } catch { $__ok = $false }; if ($__ok) { Nok $__d ("nao deveria: " + $__c.ToString().Trim()) } else { Ok $__d } }
 function Codigo([string]$d, [int]$esperado) { if ($script:RC -eq $esperado) { Ok "$d (codigo $($script:RC))" } else { Nok $d "codigo esperado $esperado, obtido $($script:RC); saida em $($script:SAIDA)" } }
 function Texto-Em([string]$arquivo, [string]$trecho) { return [bool](Select-String -LiteralPath $arquivo -SimpleMatch -Pattern $trecho -Quiet -ErrorAction SilentlyContinue) }
 function Tem-Texto([string]$d, [string]$trecho) { if (Texto-Em $script:SAIDA $trecho) { Ok $d } else { Nok $d "nao achei '$trecho' em $($script:SAIDA)" } }
-function Esperar([int]$segundos, [scriptblock]$c) {
-  $fim = (Get-Date).AddSeconds($segundos)
-  while ((Get-Date) -lt $fim) { $r = $false; try { $r = [bool](& $c) } catch { $r = $false }; if ($r) { return $true }; Start-Sleep -Milliseconds 500 }
+function Esperar([int]$__segundos, [scriptblock]$__c) {
+  $__fim = (Get-Date).AddSeconds($__segundos)
+  while ((Get-Date) -lt $__fim) { $__ok = $false; try { $__ok = [bool](& $__c) } catch { $__ok = $false }; if ($__ok) { return $true }; Start-Sleep -Milliseconds 500 }
   return $false
 }
 function Sha([string]$arquivo) { return (Get-FileHash -LiteralPath $arquivo -Algorithm SHA256).Hash.ToLowerInvariant() }

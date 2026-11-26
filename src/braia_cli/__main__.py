@@ -14,8 +14,8 @@ from pathlib import Path
 
 from . import motor, servico
 from .nucleo import (COMANDO, MARCA, SAIDA_ERRO, SAIDA_INTERROMPIDO, SAIDA_USO, SISTEMA, TITULO, VERSAO, Ambiente,
-                     ErroBraia, aviso, eco, em_execucao, garantir_token, gravar_atomico, informacoes_de_versao,
-                     ler_execucao, ler_token, mascarar, preparar_processo, sonda)
+                     ErroBraia, apagar_arvore, aviso, eco, em_execucao, garantir_token, gravar_atomico, informacoes_de_versao,
+                     ler_execucao, ler_token, linha_de_comando, mascarar, preparar_processo, sonda)
 
 USO = f"""{TITULO} {VERSAO} - Super Brain
 
@@ -89,21 +89,37 @@ def cmd_parar(_a) -> int:
     if not em_execucao(amb):
         eco("nao ha Braia em execucao no modo local")
         return 0
-    pid = int(ler_execucao(amb).get("pid") or 0)
     amb.estado.mkdir(parents=True, exist_ok=True)
-    amb.parar_arq.write_text("parar\n", encoding="utf-8")
-    if pid and SISTEMA != "windows":
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except OSError:
-            pass
+    pid = 0
+    avisados: set[int] = set()
     fim = time.monotonic() + 90
     while time.monotonic() < fim:
         if not em_execucao(amb):
+            try:                    # o pedido pode ter sido refeito depois de a Braia ja ter limpado o dela
+                amb.parar_arq.unlink()
+            except OSError:
+                pass
             eco("Braia encerrada")
             return 0
+        # O pedido e refeito a cada volta. Uma Braia que ainda esta iniciando apaga, ao partir, o pedido
+        # que achar (pode ser sobra de uma sessao anterior) e so depois grava o proprio PID: um pedido
+        # unico feito nessa janela se perdia e este comando esperava 90 s a toa.
+        try:
+            if not amb.parar_arq.exists():
+                amb.parar_arq.write_text("parar\n", encoding="utf-8")
+        except OSError:
+            pass
+        pid = int(ler_execucao(amb).get("pid") or 0) or pid
+        if pid and pid not in avisados and SISTEMA != "windows":
+            avisados.add(pid)
+            # So um processo da Braia recebe o sinal: depois de uma queda, o PID guardado pode ja ser de outro programa.
+            if "braia" in linha_de_comando(pid).casefold():
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    pass
         time.sleep(0.5)
-    raise ErroBraia(f"a Braia (PID {pid}) nao encerrou em 90 s")
+    raise ErroBraia(f"a Braia (PID {pid or '?'}) nao encerrou em 90 s")
 
 
 def cmd_estado(a) -> int:
@@ -231,9 +247,13 @@ def cmd_desinstalar(a) -> int:
         servico.remover_pasta_em_uso(amb.bin_dir, amb.base.parent)
     else:
         shutil.rmtree(amb.bin_dir, ignore_errors=True)
-    for alvo in alvos:
-        if alvo.exists():
-            shutil.rmtree(alvo, ignore_errors=True)
+    sobrou = [alvo for alvo in alvos if not apagar_arvore(alvo)]
+    if sobrou:
+        # Nunca dizer "removido" sobre o que continua no disco (arquivo aberto por outro programa, por exemplo).
+        eco("programa removido; ATENCAO: nao foi possivel apagar tudo. Feche o que estiver usando estas pastas e apague-as:")
+        for alvo in sobrou:
+            eco(f"  {alvo}")
+        return SAIDA_ERRO
     eco("programa removido" + ("; dados removidos" if a.apagar_dados else f"; dados preservados em {amb.base} (reinstalar aproveita)"))
     return 0
 

@@ -11,11 +11,14 @@ porta e o nosso servidor.
 import json
 import os
 import socket
+import stat
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -191,6 +194,75 @@ class Servico(unittest.TestCase):
         finally:
             srv.shutdown()
             srv.server_close()
+
+
+class Apagar(unittest.TestCase):
+    """Defeito de 26/11/2026: desinstalar apagando os dados deixava os pacotes do Git do motor
+    (somente leitura) no disco e dizia "dados removidos"."""
+
+    def test_arquivo_somente_leitura_tambem_sai(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp) / "braia-testes"
+            pacote = pasta / "hermes" / "hermes-agent" / ".git" / "objects" / "pack" / "pack-1.pack"
+            pacote.parent.mkdir(parents=True)
+            pacote.write_bytes(b"x" * 10)
+            os.chmod(pacote, stat.S_IREAD)
+            self.assertTrue(nucleo.apagar_arvore(pasta))
+            self.assertFalse(pasta.exists())
+
+    def test_o_que_nao_existe_conta_como_apagado(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(nucleo.apagar_arvore(Path(tmp) / "nao-existe"))
+
+    def test_avisa_quando_sobra(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp) / "braia-testes"
+            pasta.mkdir()
+            with mock.patch.object(nucleo.shutil, "rmtree", lambda *_a, **_k: None):
+                self.assertFalse(nucleo.apagar_arvore(pasta))
+
+
+class Parar(unittest.TestCase):
+    """Defeito de 26/11/2026 (macOS): `braia parar` dado enquanto a Braia ainda iniciava esperava
+    90 s e falhava, porque a partida apaga o pedido de parada que encontra."""
+
+    def test_pedido_apagado_pela_partida_e_refeito(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            amb = AmbienteFalso(Path(tmp))
+            amb.trava_arq = amb.estado / "execucao.trava"
+            amb.parar_arq = amb.estado / "parar.pedido"
+            trava = nucleo.Trava(amb.trava_arq)
+            self.assertTrue(trava.adquirir())
+            obedeceu = threading.Event()
+
+            def partida():
+                fim = time.monotonic() + 20
+                while time.monotonic() < fim and not amb.parar_arq.exists():
+                    time.sleep(0.05)
+                amb.parar_arq.unlink()              # a partida apaga o pedido que achar...
+                while time.monotonic() < fim and not amb.parar_arq.exists():
+                    time.sleep(0.05)                # ...e so obedece ao que chegar depois
+                obedeceu.set()
+                trava.soltar()
+
+            t = threading.Thread(target=partida, daemon=True)
+            t.start()
+            t0 = time.monotonic()
+            with mock.patch.object(cli, "Ambiente", lambda _modo: amb), mock.patch.object(cli, "eco", lambda *_a: None):
+                self.assertEqual(cli.cmd_parar(None), 0)
+            t.join(5)
+            self.assertTrue(obedeceu.is_set())
+            self.assertLess(time.monotonic() - t0, 15)
+            self.assertFalse(amb.parar_arq.exists())
+
+    def test_sem_braia_em_execucao(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            amb = AmbienteFalso(Path(tmp))
+            amb.trava_arq = amb.estado / "execucao.trava"
+            amb.parar_arq = amb.estado / "parar.pedido"
+            with mock.patch.object(cli, "Ambiente", lambda _modo: amb), mock.patch.object(cli, "eco", lambda *_a: None):
+                self.assertEqual(cli.cmd_parar(None), 0)
+            self.assertFalse(amb.parar_arq.exists())
 
 
 if __name__ == "__main__":

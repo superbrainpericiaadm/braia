@@ -9,6 +9,7 @@ import re
 import secrets
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -262,6 +263,33 @@ def sonda(porta: int, token: str = "", limite: float = 8.0) -> tuple[int, int, b
         return int(e.code), int((time.monotonic() - t0) * 1000), b""
     except Exception:
         return 0, int((time.monotonic() - t0) * 1000), b""
+
+
+def apagar_arvore(pasta: Path) -> bool:
+    """Apaga a pasta inteira e devolve se ela sumiu de fato.
+
+    O Git grava os pacotes do repositorio do motor como somente leitura; no Windows um arquivo assim
+    nao e apagado sem antes tirar o atributo, e um `rmtree` que ignora erros o deixava para tras sem
+    avisar (277 MB na versao 0.3.1). Aqui o atributo e retirado e a remocao e repetida."""
+    pasta = Path(pasta)
+    if not pasta.exists() and not pasta.is_symlink():
+        return True
+
+    def liberar(funcao, caminho, _erro):
+        try:
+            os.chmod(caminho, stat.S_IREAD | stat.S_IWRITE)
+            funcao(caminho)
+        except OSError:
+            pass
+
+    try:
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(pasta, onexc=liberar)
+        else:
+            shutil.rmtree(pasta, onerror=liberar)
+    except OSError:
+        pass
+    return not pasta.exists()
 
 
 def porta_em_uso(porta: int) -> bool:

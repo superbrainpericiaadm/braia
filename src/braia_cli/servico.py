@@ -22,7 +22,7 @@ from . import motor
 from .nucleo import (COMANDO, COMANDOS_PUBLICADOS, CONGELADO, MARCA, SAIDA_ERRO, SAIDA_FALHA_INICIO, SAIDA_PORTA_OCUPADA,
                      SAIDA_PRIVILEGIO, SAIDA_REQUISITO,
                      SAIDA_USO, SERVICO_ISOLAMENTO, SERVICO_ROTULO, SERVICO_UNIDADE, SERVICO_USUARIO,
-                     SERVICO_WINDOWS, SISTEMA, TITULO, VERSAO, Ambiente, ErroBraia, aviso, e_admin, eco,
+                     SERVICO_WINDOWS, SISTEMA, TITULO, VERSAO, Ambiente, ErroBraia, apagar_arvore, aviso, e_admin, eco,
                      garantir_token, gravar_atomico, ler_execucao, ler_token, limpar_env_filho, mascarar, pid_vivo, porta_em_uso,
                      sonda, validar_porta)
 from .supervisor import ESPERA_INICIO
@@ -60,7 +60,7 @@ def _apagar(pasta: Path) -> None:
     pasta = Path(pasta)
     if not pasta.is_absolute() or len(pasta.parts) < 3 or MARCA not in pasta.parts[-1]:
         raise ErroBraia(f"recusei apagar um caminho que nao e uma pasta da Braia: '{pasta}'")
-    shutil.rmtree(pasta, ignore_errors=True)
+    apagar_arvore(pasta)
 
 
 def _garantir_executavel(amb: Ambiente) -> Path:

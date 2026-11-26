@@ -154,14 +154,23 @@ class Supervisor:
             self._sinais()
             if SISTEMA == "windows":
                 self._job = _job_matar_ao_fechar()
-            self._limpar_orfaos()
+            # Pedido de parada que sobrou de uma sessao anterior: sai antes de qualquer espera, para que um
+            # `braia parar` dado durante esta partida nao seja apagado por engano (ele tambem refaz o pedido).
             try:
                 amb.parar_arq.unlink()
             except OSError:
                 pass
+            self._limpar_orfaos()
+            # O estado de uma sessao que caiu ja foi usado acima; daqui em diante o arquivo so existe
+            # quando esta sessao o gravou, e o PID que ele guarda e sempre o de uma Braia viva.
+            try:
+                amb.exec_arq.unlink()
+            except OSError:
+                pass
             if not motor.instalado(amb):
                 motor.requisitos(amb)
-                motor.instalar(amb, self.enxuto, cancelado=lambda: self._parar.is_set() or self._pai_sumiu())
+                motor.instalar(amb, self.enxuto, cancelado=lambda: self._parar.is_set() or self._pai_sumiu()
+                               or amb.parar_arq.exists())
             if garantir_token(amb):
                 eco("  credencial de acesso gerada nesta maquina (arquivo so do dono; nao exibida)")
             # Daqui ate o fim da sessao o motor esta em uso; no Windows ele registra a propria pasta no

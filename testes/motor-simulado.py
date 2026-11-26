@@ -17,6 +17,7 @@ import json
 import os
 import signal
 import socketserver
+import stat
 import sys
 import threading
 import time
@@ -76,7 +77,28 @@ def sujar_path_do_usuario():
     print("motor simulado: registrou a propria pasta no PATH do usuario", flush=True)
 
 
+def deixar_arquivos_somente_leitura():
+    """O motor de verdade tem os pacotes do Git gravados como somente leitura (277 MB em
+    hermes-agent/.git/objects). No Windows um arquivo assim nao sai sem tirar o atributo, e a
+    desinstalacao da 0.3.1 o deixava para tras dizendo que tinha removido. Um fica na pasta do
+    programa do motor (sai em qualquer desinstalacao) e outro nos dados (sai so ao apagar os dados)."""
+    casa = os.environ.get("HERMES_HOME")
+    if not casa:
+        return
+    for partes in (("hermes-agent", ".git", "objects", "pack", "pack-simulado.pack"), ("dados-simulados", "somente-leitura.dat")):
+        arquivo = os.path.join(casa, *partes)
+        try:
+            os.makedirs(os.path.dirname(arquivo), exist_ok=True)
+            if not os.path.exists(arquivo):
+                with open(arquivo, "wb") as f:
+                    f.write(b"simulado\n")
+            os.chmod(arquivo, stat.S_IREAD)
+        except OSError:
+            pass
+
+
 def serve(argv):
+    deixar_arquivos_somente_leitura()
     porta = int(argv[argv.index("--port") + 1])
     host = argv[argv.index("--host") + 1] if "--host" in argv else "127.0.0.1"
     print(f"motor simulado: serve em {host}:{porta} (falha={FALHA or 'nenhuma'})", flush=True)

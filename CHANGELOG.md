@@ -1,5 +1,25 @@
 # Histórico de mudanças
 
+## 0.3.2 — 26/11/2026 (canal de testes)
+
+Correções de dois defeitos que a auditoria da 0.3.1 encontrou. Nada muda para quem instala e usa;
+muda o que acontece ao parar e ao desinstalar.
+
+- **`braia parar` durante a partida.** Um pedido de parada feito enquanto a Braia ainda estava
+  iniciando se perdia: a partida apaga o pedido que encontra (pode ser sobra de uma sessão anterior)
+  e só depois grava o próprio PID. O comando esperava 90 s e terminava com erro, e a Braia continuava
+  rodando. Apareceu no macOS Intel, na bancada, logo depois de uma queda forçada. Agora o pedido é
+  refeito enquanto a Braia não encerra, a partida apaga o pedido antigo antes de qualquer espera e
+  descarta o estado da sessão que caiu, e o sinal de parada só vai para um processo que seja da
+  Braia. O pedido também interrompe a instalação do motor na primeira partida.
+- **Desinstalar deixava arquivos e dizia que tinha removido (Windows).** Os pacotes do Git do motor
+  são somente leitura (277 MB em `hermes\hermes-agent\.git\objects`) e ficavam no disco, com a
+  mensagem "dados removidos". A remoção agora tira o atributo e apaga; se ainda assim sobrar algo
+  (arquivo aberto por outro programa), o comando lista as pastas e termina com código 1 em vez de
+  dizer que removeu. Vale também para a desinstalação do modo VPS.
+- Bancadas: o motor simulado deixa arquivos somente leitura como o real; testes de unidade para os
+  dois defeitos; a prova com o motor real guarda a tela do `braia parar` e lista o que sobrar.
+
 ## 0.3.1 — 26/11/2026 (canal de testes)
 
 Correções da primeira instalação com o motor de verdade no Windows (modo local).

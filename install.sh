@@ -38,7 +38,7 @@ set -u
 # anterior por SIGPIPE e transformaria um sucesso em falha. Cada etapa confere o proprio resultado.
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
-BRAIA_VERSAO_PADRAO="0.3.1"
+BRAIA_VERSAO_PADRAO="0.3.2"
 BRAIA_REPOSITORIO_PADRAO="superbrainpericiaadm/braia-testes"
 BRAIA_MARCA="braia-testes"
 BRAIA_COMANDO="braia"
