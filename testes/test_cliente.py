@@ -246,6 +246,21 @@ class Atalho(unittest.TestCase):
                 self.assertGreater(nucleo.recurso(nome).stat().st_size, 10_000)
 
 
+class Versao(unittest.TestCase):
+    """Defeito pego pelo CI da 0.4.0: os instaladores do Linux e do macOS leem `versao --json` com sed
+    (ultima ocorrencia de cada nome); um segundo campo "versao" dentro do JSON trocava o numero lido."""
+
+    def test_cada_nome_aparece_uma_vez_e_o_sed_dos_instaladores_le_o_numero_certo(self):
+        import re
+
+        texto = json.dumps(nucleo.informacoes_de_versao())
+        for nome in ("versao", "sistema", "arquitetura", "motorVersao"):
+            with self.subTest(campo=nome):
+                self.assertEqual(texto.count(f'"{nome}":'), 1)
+        self.assertEqual(re.sub(r'.*"versao": "([^"]*)".*', r"\1", texto), nucleo.VERSAO)
+        self.assertEqual(len(texto.splitlines()), 1)
+
+
 class Download(unittest.TestCase):
     def test_credencial_sai_do_ambiente(self):
         with mock.patch.dict(os.environ, {"BRAIA_DOWNLOAD_TOKEN": "credencial-de-teste"}), mock.patch.object(baixar, "_TOKEN", ""):

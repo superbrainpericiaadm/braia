@@ -520,5 +520,7 @@ def informacoes_de_versao() -> dict:
         "motor": MOTOR["nome"], "motorVersao": MOTOR["versao"], "motorCommit": MOTOR["commit"],
         "compilacao": {"origem": b.get("origem", ""), "commit": b.get("commit", ""), "data": b.get("data", "")},
         "congelado": CONGELADO,
-        "aplicativo": {"versao": APLICATIVO.get("versao", ""), "disponivelAqui": f"{SISTEMA}-{ARQ}" in (APLICATIVO.get("arquivos") or {})},
+        # Chaves planas e sem repetir "versao": os instaladores leem este JSON com sed e pegam a ULTIMA ocorrencia de cada nome.
+        "aplicativoDeMesa": APLICATIVO.get("versao", ""),
+        "aplicativoDisponivelAqui": f"{SISTEMA}-{ARQ}" in (APLICATIVO.get("arquivos") or {}),
     }
