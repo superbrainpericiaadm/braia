@@ -102,10 +102,21 @@ def perguntar(texto: str, oculto: bool = False) -> str:
         sys.stdout.write(texto)
         sys.stdout.flush()
         return sys.stdin.readline().strip()
-    with open("/dev/tty", "r+", encoding="utf-8", errors="replace") as tty:
-        tty.write(texto)
-        tty.flush()
-        return tty.readline().strip()
+    # O terminal nao e um arquivo com posicao: aberto em modo de texto para ler e escrever ("r+"), o
+    # Python recusa ("not seekable"). Le-se e escreve-se direto no descritor, um byte por vez, para
+    # nao consumir o que a pessoa digitar para a pergunta seguinte.
+    fd = os.open("/dev/tty", os.O_RDWR | getattr(os, "O_NOCTTY", 0))
+    try:
+        os.write(fd, texto.encode("utf-8", "replace"))
+        lido = bytearray()
+        while True:
+            b = os.read(fd, 1)
+            if not b or b == b"\n":
+                break
+            lido += b
+        return lido.decode("utf-8", "replace").strip()
+    finally:
+        os.close(fd)
 
 
 def confirmar(texto: str, padrao: bool = False) -> bool:

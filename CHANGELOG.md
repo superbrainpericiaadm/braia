@@ -53,6 +53,14 @@ onde ela vai rodar, instala, cria o atalho e abre a interface.
   O modo VPS agora instala a biblioteca junto com os outros pacotes que faltam no servidor; nos
   outros caminhos a falta aparece antes de qualquer alteração, com o comando para resolver. Achado
   na prova de reinício em host descartável.
+- **Linux e macOS: perguntas feitas no terminal.** O endereço da VPS, a confirmação antes de alterar
+  o servidor e a oferta de conectar o provedor de IA derrubavam o `braia` com um erro de leitura do
+  terminal quando o comando era colado por uma pessoa (o `/dev/tty` era aberto de um modo que o
+  Python recusa). As provas rodavam sem terminal e não viam o defeito. Corrigido; a prova em máquina
+  limpa agora cola o comando principal, sem parâmetros, num terminal de verdade (pseudoterminal),
+  responde às perguntas por ele e confere que a Braia continua em execução depois de o terminal
+  fechar (`testes/com_terminal.py`, `testes/provar-pergunta.sh` e, no Windows,
+  `testes/provar-pergunta-windows.py`).
 - **Falha conhecida explicada.** No macOS com processador Intel o motor 0.21.7 não instala
   (a dependência `cryptography` não tem pacote pronto e exigiria compilar com Rust): o erro
   agora diz isso e aponta o modo VPS como alternativa.

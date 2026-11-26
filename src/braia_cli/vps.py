@@ -364,7 +364,7 @@ def buscar_token(v: dict, s: dict) -> str:
     if not interativo():
         raise ErroBraia("o servidor pede a senha do sudo para liberar a credencial de acesso, e nao ha terminal interativo.", SAIDA_PRIVILEGIO)
     eco("  O sudo do servidor pede senha, entao a credencial de acesso nao pode ser lida automaticamente.")
-    eco(f"  No servidor, rode:  sudo {DADOS['comando']} servico token   e cole o resultado aqui (nao aparece na tela).")
+    eco(f"  No servidor, rode:  sudo {MARCA} servico token   e cole o resultado aqui (nao aparece na tela).")
     token = perguntar("  credencial de acesso: ", oculto=True)
     if not _RE_TOKEN.match(token):
         raise ErroBraia("a credencial informada nao tem o formato esperado.", SAIDA_USO)

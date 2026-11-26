@@ -405,6 +405,67 @@ class BibliotecaDoNode(unittest.TestCase):
         self.assertIn("atomic=libatomic1", vps._ROTEIRO_SERVIDOR)
 
 
+@unittest.skipIf(os.name == "nt", "pseudoterminal e coisa do Linux e do macOS (Windows: testes/provar-pergunta-windows.py)")
+class PerguntaNoTerminal(unittest.TestCase):
+    """As perguntas do `braia` sao lidas do terminal de controle, nao da entrada padrao (que, no comando
+    de uma linha, e o proprio roteiro). O terminal nao e um arquivo com posicao: abri-lo em modo de
+    texto para ler e escrever falha, e a pergunta derrubava o programa."""
+
+    def _num_terminal(self, funcao, respostas: list) -> tuple:
+        """Roda `funcao` num processo que tem um pseudoterminal como terminal de controle; devolve
+        (resultado, o que apareceu no terminal)."""
+        import pty
+        import select
+
+        leitura, escrita = os.pipe()
+        pid, mestre = pty.fork()
+        if pid == 0:
+            try:
+                os.close(leitura)
+                nulo = os.open(os.devnull, os.O_RDONLY)
+                os.dup2(nulo, 0)                     # a entrada padrao NAO e o terminal
+                os.environ.pop("BRAIA_NAO_INTERATIVO", None)
+                os.write(escrita, json.dumps(funcao()).encode())
+            finally:
+                os._exit(0)
+        os.close(escrita)
+        visto, resultado, pendentes = b"", b"", list(respostas)
+        fim = False
+        while not fim:
+            prontos, _, _ = select.select([mestre, leitura], [], [], 20)
+            if not prontos:
+                break
+            if mestre in prontos:
+                try:
+                    visto += os.read(mestre, 1024)
+                except OSError:
+                    pass
+                if pendentes and pendentes[0][0].encode() in visto:
+                    os.write(mestre, pendentes.pop(0)[1].encode() + b"\n")
+            if leitura in prontos:
+                pedaco = os.read(leitura, 65536)
+                resultado += pedaco
+                fim = not pedaco
+        os.close(leitura)
+        os.close(mestre)
+        os.waitpid(pid, 0)
+        return (json.loads(resultado) if resultado else None), visto.decode("utf-8", "replace")
+
+    def test_pergunta_e_lida_do_terminal(self):
+        resultado, tela = self._num_terminal(
+            lambda: [cliente.interativo(), cliente.perguntar("  Endereco SSH da sua VPS: "), cliente.perguntar("  outra: ")],
+            [("Endereco SSH", "root@203.0.113.10"), ("outra", "segunda resposta")])
+        self.assertIn("Endereco SSH da sua VPS", tela)
+        self.assertEqual(resultado, [True, "root@203.0.113.10", "segunda resposta"])
+
+    def test_confirmacao_no_terminal(self):
+        resultado, _ = self._num_terminal(
+            lambda: [cliente.confirmar("  Instalar?", padrao=False), cliente.confirmar("  Conectar agora?", padrao=True),
+                     cliente.confirmar("  Padrao?", padrao=True)],
+            [("Instalar?", "s"), ("Conectar agora?", "n"), ("Padrao?", "")])
+        self.assertEqual(resultado, [True, False, True])
+
+
 class FecharApp(Isolado):
     def test_instalacao_portatil_nunca_fecha_aplicativo(self):
         # Em pasta propria (bancada ou uso portatil) nao ha aplicativo de mesa desta instalacao: nada e encerrado.

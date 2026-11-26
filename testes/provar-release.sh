@@ -16,6 +16,7 @@
 # Saida: 0 se tudo passou | 1 se algo falhou | 2 se nao pode comecar.
 set -u
 
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="superbrainpericiaadm/braia-testes"; RAMO="main"; T=""; PRIVADO=0; COM_APP=1; COM_VPS=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -49,9 +50,17 @@ obter() {   # o texto do instalador, do ramo pedido
   if [ "$PRIVADO" = 1 ]; then gh api -H "Accept: application/vnd.github.raw" "repos/$REPO/contents/install.sh?ref=$RAMO"
   else curl -fsSL "https://raw.githubusercontent.com/$REPO/$RAMO/install.sh"; fi
 }
-instalar() {  # instalar <nome da tela> [opcoes...]: o comando de uma linha, como colado num terminal
+instalar() {  # instalar <nome da tela> [opcoes...]: o comando de uma linha, sem terminal (automacao)
   SAIDA="$TELAS/$1.txt"; shift
   obter | bash -s -- "$@" > "$SAIDA" 2>&1; RC=$?
+}
+no_terminal() {  # no_terminal <nome da tela> "<opcoes do instalador>" [--resposta "pergunta=resposta"]...
+  # O comando colado num terminal de verdade: o roteiro entra pela entrada padrao do bash, como em
+  # `curl ... | bash`, e as respostas sao digitadas no terminal (pseudoterminal: testes/com_terminal.py).
+  # Quando o comando termina, o terminal fecha: o que ficou em segundo plano tem de continuar.
+  SAIDA="$TELAS/$1.txt"; _opcoes="$2"; shift 2
+  ( unset BRAIA_NAO_INTERATIVO
+    python3 "$RAIZ/testes/com_terminal.py" "$SAIDA" 1800 "$@" -- bash -c "cat '$T/install.sh' | bash -s -- $_opcoes" ); RC=$?
 }
 braia() { "$BIN" "$@"; }
 estado_tem() { braia estado --json 2>/dev/null | grep -q "$1"; }
@@ -109,14 +118,16 @@ head -1 "$T/install.sh" 2>/dev/null | grep -q '^#!' || { echo "nao consegui ler 
 
 echo "== prova com o motor real | $REPO ($RAMO) | $SIS $(uname -m) | $([ "$PRIVADO" = 1 ] && echo 'acesso pelo GitHub CLI' || echo 'endereco publico') | pasta $T"
 
-echo "-- 1. modo LOCAL: o comando de uma linha instala, inicia em segundo plano e termina sozinho"
-instalar 01-local --modo local
+echo "-- 1. modo LOCAL: o comando principal, sem parametros, colado num terminal: pergunta, instala, inicia em segundo plano e termina sozinho"
+no_terminal 01-local "" --resposta "Escolha [1/2/3]=1" --resposta "Conectar o provedor de IA agora?=n"
 codigo "o instalador terminou sozinho" 0
+tem_texto "a pergunta LOCAL ou VPS apareceu no terminal e a resposta foi lida dele (o roteiro veio pela entrada padrao)" "onde a Braia vai rodar?"
+tem_texto "com o motor no ar, a conexao do provedor de IA foi oferecida no terminal como etapa a parte (recusada nesta prova)" "Conectar o provedor de IA agora?"
 tem_texto "o instalador conferiu o SHA-256 do executavel" "SHA-256 confere"
 tem_texto "o resumo informa o modo LOCAL e que iniciou com sucesso" "modo LOCAL | iniciou com sucesso: SIM"
 tem_texto "a tela diz o que acontece com o computador desligado" "com ele desligado ou suspenso, nada roda"
 tem_texto "a tela separa a instalacao do motor da conexao do provedor de IA" "provedor de IA: PENDENTE"
-confere "a Braia continua em execucao depois do instalador e responde" responde
+confere "a Braia continua em execucao depois de o instalador terminar e o terminal fechar, e responde" responde
 confere "estado: modo local, motor instalado, sem inicio automatico" sh -c "'$BIN' estado --json | grep -q '\"modo\": \"local\"' && '$BIN' estado --json | grep -q '\"motorInstalado\": true' && '$BIN' estado --json | grep -q '\"inicioAutomatico\": false'"
 confere "o modo gravado e LOCAL" sh -c "[ \"\$('$BIN' modo)\" = local ]"
 confere "o motor instalado e o Hermes Agent 0.21.7" sh -c "'$BIN' motor -- --version 2>&1 | grep -q '0\\.21\\.7'"
@@ -191,8 +202,12 @@ if [ "$COM_VPS" = 1 ]; then
   esperar 20 sh -c "ssh-keyscan -T 3 127.0.0.1 2>/dev/null | grep -q ." && ssh-keyscan -T 5 127.0.0.1 >> "$HOME/.ssh/known_hosts" 2>/dev/null
   DESTINO="$(id -un)@127.0.0.1"
   confere "o SSH local entra sem perguntar (preparo da prova)" ssh -o BatchMode=yes "$DESTINO" true
-  instalar 04-vps --modo vps --vps "$DESTINO" --porta-remota "$PORTA_SRV" --sim
+  # Num terminal, sem --vps e sem --sim: o endereco do servidor e a confirmacao sao pedidos ali.
+  no_terminal 04-vps "--modo vps --porta-remota $PORTA_SRV" --resposta "Endereco SSH da sua VPS=$DESTINO" \
+    --resposta "Instalar a Braia em=s" --resposta "Conectar o provedor de IA agora?=n"
   codigo "o comando de uma linha do modo VPS terminou" 0
+  tem_texto "o endereco SSH do servidor foi perguntado no terminal (so o que faltava)" "Endereco SSH da sua VPS"
+  tem_texto "pediu confirmacao no terminal antes de alterar o servidor" "Instalar a Braia em"
   tem_texto "mostrou o servidor e o usuario antes de alterar" "servidor (VPS) .........."
   tem_texto "mostrou o que seria feito no servidor" "O QUE SERA FEITO NO SERVIDOR"
   tem_texto "conferiu o executavel no servidor" "executavel conferido la (mesmo SHA-256)"
