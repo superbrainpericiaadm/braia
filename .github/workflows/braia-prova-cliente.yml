@@ -98,6 +98,45 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  pergunta:
+    # A pergunta "LOCAL, VPS ou servidor" e o endereco do servidor, respondidos num terminal de verdade
+    # (pseudoterminal) enquanto o roteiro chega pela entrada padrao, como em `curl ... | bash`.
+    # Roteiro: testes/provar-pergunta.sh. Nao instala o motor; leva menos de um minuto.
+    name: ${{ matrix.nome }}
+    runs-on: ${{ matrix.executor }}
+    timeout-minutes: 20
+    permissions:
+      contents: write        # so para ler uma release em rascunho; nada e escrito
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: "Linux x64 - pergunta pelo terminal",   executor: ubuntu-24.04,     alvo: linux-x64 }
+          - { nome: "Linux arm64 - pergunta pelo terminal", executor: ubuntu-24.04-arm, alvo: linux-arm64 }
+          - { nome: "macOS arm64 - pergunta pelo terminal", executor: macos-15,         alvo: macos-arm64 }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Provar a pergunta do instalador num terminal
+        shell: bash
+        env:
+          RAMO: ${{ inputs.ramo || github.ref_name }}
+          RASCUNHO: ${{ github.event_name == 'push' || inputs.rascunho }}
+          GH_TOKEN: ${{ (github.event_name == 'push' || inputs.rascunho) && github.token || '' }}
+        run: |
+          args=(--repositorio "$GITHUB_REPOSITORY" --ramo "$RAMO" --pasta "$RUNNER_TEMP/pergunta")
+          if [ "$RASCUNHO" = true ]; then args+=(--privado); else unset GH_TOKEN; fi
+          bash testes/provar-pergunta.sh "${args[@]}"
+      - name: Guardar as telas
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prova-pergunta-${{ matrix.alvo }}
+          path: ${{ runner.temp }}/pergunta/telas
+          if-no-files-found: warn
+          retention-days: 14
+
   reinicio:
     # Partida do servico depois de reiniciar o host, num host DESCARTAVEL (conteiner com systemd como
     # processo 1, criado e destruido pelo roteiro testes/provar-reinicio.sh). Nenhum host de verdade
