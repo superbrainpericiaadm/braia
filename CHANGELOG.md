@@ -1,6 +1,35 @@
 # Histórico de mudanças
 
-## 0.3.2 — 26/11/2026 (canal de testes)
+## 0.4.0 — 26/11/2026 (canal de testes; rascunho, ainda não publicada)
+
+O comando de uma linha passa a entregar a Braia pronta para uso no computador do cliente: pergunta
+onde ela vai rodar, instala, cria o atalho e abre a interface.
+
+- **Modos LOCAL e VPS no computador do cliente.** LOCAL: motor, agendador, dados e interface no
+  computador, com o motor em segundo plano. VPS: o computador conecta por SSH ao servidor do
+  cliente, instala lá o serviço (ou usa o que já existe) e abre a interface por túnel SSH; nenhuma
+  porta é aberta para a internet e nenhuma credencial ou endereço de servidor vem embutido.
+- **O antigo "modo VPS" passa a se chamar "modo servidor"** (`--modo servidor`, `-Modo servidor`):
+  é o comando colado na própria máquina que hospeda. Quem repete o comando antigo num servidor
+  recebe a orientação, sem alteração. `braia servico ...` não mudou.
+- **Pergunta LOCAL ou VPS** lida do terminal, nunca do canal que traz o script; sem terminal e sem
+  `--modo`, mantém o modo instalado ou termina com erro de uso (código 2).
+- **Atalho "Braia"** com o ícone da Braia no Windows (`.lnk`), no Linux (`.desktop`) e no macOS
+  (`Braia.app` e alias), mais os atalhos de parar e de estado.
+- **Interface.** O instalador instala o aplicativo de mesa com a identidade Braia onde ele existe,
+  grava a conexão e só informa "interface: ABERTA" quando o aplicativo carregou essa conexão.
+- **Comandos novos:** `abrir`, `modo`, `atalho`, `app`, `vps` (`conectar`, `estado`, `registros`,
+  `reiniciar`, `configurar`, `desconectar`, `remover-servidor`), `recuperacao` e
+  `iniciar --segundo-plano`. `braia` sozinho abre a Braia quando há modo gravado.
+- **Queda anotada.** Uma sessão que não encerrou normalmente aparece em `braia estado`;
+  `braia recuperacao` explica o que é retomado e o que não é.
+- **`--primeiro-plano`** mantém o comportamento da 0.3.x para quem quer a Braia presa ao terminal.
+- **Isolamento das bancadas.** Uma instalação em pasta própria (`BRAIA_BASE`) não toca mais o
+  aplicativo, os dados do aplicativo nem a área de trabalho de quem roda os testes.
+
+Inclui as correções da 0.3.2, que não chegou a ser publicada.
+
+## 0.3.2 — 26/11/2026 (canal de testes; não publicada)
 
 Correções de três defeitos que a auditoria da 0.3.1 encontrou. Nada muda para quem instala e usa;
 muda o que acontece ao parar e ao desinstalar.

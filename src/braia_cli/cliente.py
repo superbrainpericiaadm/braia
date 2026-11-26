@@ -350,8 +350,7 @@ def app_instalar(amb: Ambiente, forcar: bool = False) -> Path | None:
             if json.loads(marca.read_text(encoding="utf-8")).get("sha256") == entrada["sha256"]:
                 return instalado
         except (OSError, ValueError):
-            if SISTEMA == "windows" and APLICATIVO.get("versao") == "0.2.1":
-                return instalado        # instalado por uma versao anterior do instalador (sem marca)
+            pass        # instalado por uma versao anterior do instalador (sem marca): instala a versao fixada por cima
     tmp = pasta_do_app(amb) / ".baixando"
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True, exist_ok=True)

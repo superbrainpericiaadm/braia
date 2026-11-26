@@ -475,6 +475,11 @@ def cmd_app(a) -> int:
         raise ErroBraia(f"nao ha aplicativo de mesa da Braia para {SISTEMA}-{ARQ} nesta versao.", SAIDA_REQUISITO)
     alvo = cliente.app_instalar(amb, forcar=a.forcar)
     eco(f"  aplicativo de mesa ...... instalado: {alvo}")
+    if cliente.ler_cliente(amb).get("modo"):
+        try:
+            cliente.atalho_criar(amb)       # o instalador do aplicativo (Windows) recria os atalhos dele; o da Braia volta a valer
+        except (ErroBraia, OSError, subprocess.SubprocessError):
+            pass
     return 0
 
 
@@ -512,7 +517,7 @@ def cmd_vps(a) -> int:
             raise ErroBraia("remover-servidor desinstala o servico da Braia NO SERVIDOR" + (" E APAGA TODOS OS DADOS DE LA" if a.apagar_dados else " (os dados de la ficam)")
                             + "; repita com --confirmo", SAIDA_USO)
         vps.parar_tunel(amb)
-        return vps.comando_remoto(amb, ["desinstalar", "--confirmo", *(["--apagar-dados"] if a.apagar_dados else [])])
+        return vps.remover_servidor(amb, a.apagar_dados)
     raise ErroBraia(f"acao desconhecida: vps {acao}", SAIDA_USO)
 
 

@@ -650,3 +650,25 @@ def comando_remoto(amb: Ambiente, argumentos: list[str]) -> int:
     finally:
         if entrada not in (None, subprocess.DEVNULL):
             entrada.close()         # type: ignore[union-attr]
+
+
+def remover_servidor(amb: Ambiente, apagar_dados: bool = False) -> int:
+    """Desinstala o servico no servidor e tira do PATH de la os comandos que apontavam para ele."""
+    v = config(amb)
+    s = sondar(v)
+    rc = comando_remoto(amb, ["desinstalar", "--confirmo", *(["--apagar-dados"] if apagar_dados else [])])
+    if rc != 0:
+        return rc
+    if s.get("ELEVA") in ("root", "sudo"):
+        # So saem os elos criados na instalacao pelo SSH, e so se ainda apontarem para o executavel removido.
+        limpar = (f'for d in /usr/local/bin /usr/bin; do for n in {MARCA} {DADOS["comando"]}; do\n'
+                  f'  if [ -L "$d/$n" ] && [ "$(readlink "$d/$n")" = "{EXE_REMOTO}" ]; then rm -f "$d/$n"; fi\n'
+                  "done; done\n")
+        try:
+            subprocess.run([*_base_ssh(v), v["destino"], f"{_prefixo(s)}sh -s"], input=limpar.encode("utf-8"),
+                           capture_output=True, timeout=60, env=_env_ssh())
+        except (OSError, subprocess.SubprocessError):
+            pass
+    eco(f"  este computador continua no modo VPS apontando para {v['destino']}; para voltar a usar a Braia, repita a instalacao "
+        "(--modo local, ou --modo vps com um servidor).")
+    return 0

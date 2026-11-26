@@ -6,33 +6,48 @@
 > versão nova ainda em rascunho ou se o repositório voltar a ser privado.
 > Para trocar o endereço, edite `versao.json` e rode `python build/sincronizar-versao.py`.
 
-## Os seis comandos de uma linha
+## Os comandos de uma linha
 
-Cada comando instala **e** inicia a Braia.
+O comando principal pergunta onde a Braia vai rodar: **LOCAL** (tudo no computador) ou **VPS**
+(motor no servidor do cliente; o computador só abre a interface). Cole num terminal comum, **sem**
+administrador e **sem** `sudo`.
 
-### Linux
-
-| Modo | Onde colar | Comando |
+| Sistema | Onde colar | Comando principal |
 |---|---|---|
-| local | Terminal, usuário comum, **sem** `sudo` | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash` |
-| VPS | Terminal da máquina remota (sessão SSH), usuário com `sudo` | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| sudo bash -s -- --modo vps` |
+| Windows | PowerShell comum | `irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1 \| iex` |
+| Linux | Terminal, usuário comum | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash` |
+| macOS | Terminal, usuário comum | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash` |
 
-### macOS
+Variantes com o modo já escolhido (obrigatórias quando não há terminal interativo):
 
-| Modo | Onde colar | Comando |
-|---|---|---|
-| local | Terminal, usuário comum, **sem** `sudo` | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash` |
-| VPS | Terminal do Mac remoto (sessão SSH), conta administradora | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| sudo bash -s -- --modo vps` |
-
-### Windows
-
-| Modo | Onde colar | Comando |
-|---|---|---|
-| local | PowerShell comum (**não** como Administrador) | `irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1 \| iex` |
-| VPS | PowerShell aberto **como Administrador**, na máquina remota | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo vps` |
+| Sistema | Modo | O que roda onde | Comando |
+|---|---|---|---|
+| Windows | LOCAL | tudo no computador | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo local` |
+| Windows | VPS | computador: interface, atalho e túnel SSH; servidor: motor, agendador e dados | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo vps -Vps usuario@endereco` |
+| Linux e macOS | LOCAL | tudo no computador | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash -s -- --modo local` |
+| Linux e macOS | VPS | computador: interface, atalho e túnel SSH; servidor: motor, agendador e dados | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash -s -- --modo vps --vps usuario@endereco` |
 
 No Windows, cole no **PowerShell**, não no Prompt de Comando (`cmd`). A forma `irm ... | iex` não
-aceita parâmetros; por isso o comando do modo VPS usa a outra forma.
+aceita parâmetros; por isso as variantes usam a outra forma.
+
+A pergunta é lida do terminal (`/dev/tty` no Linux e no macOS, o console no Windows), nunca do
+mesmo canal que traz o script. Sem terminal interativo e sem `--modo`, o instalador mantém o modo já
+instalado; se não houver instalação, termina com o código 2 e mostra as variantes acima.
+
+### Modo servidor (direto na máquina que vai hospedar)
+
+É o que até a 0.3.x se chamava "modo VPS": instala a Braia como serviço do sistema **na máquina em
+que o comando é colado**. O modo VPS de agora faz isso por você, pelo SSH, a partir do seu
+computador; o comando abaixo continua disponível para quem prefere instalar direto no servidor, e é
+o caminho para servidores macOS e Windows.
+
+| Sistema | Onde colar | Comando |
+|---|---|---|
+| Linux e macOS | Terminal da máquina remota, usuário com `sudo` | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| sudo bash -s -- --modo servidor` |
+| Windows | PowerShell **como Administrador**, na máquina remota | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo servidor` |
+
+Quem repete o comando antigo (`--modo vps` com `sudo`) num servidor que já tem a Braia recebe a
+orientação do novo nome, com código 2, sem que nada seja alterado.
 
 ## Repositório privado ou release em rascunho
 
@@ -43,20 +58,20 @@ de comando, na tela ou em registro.
 **Com o GitHub CLI autenticado** (`gh auth login`), no usuário que vai instalar:
 
 ```
-# Linux e macOS, modo local
+# Linux e macOS, computador do cliente (acrescente  bash -s -- --modo local  ou  --modo vps --vps usuario@endereco)
 gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia-testes/contents/install.sh | bash
 
-# Linux e macOS, modo VPS (o root não tem o login do gh; a credencial vai pelo ambiente)
+# Linux e macOS, modo servidor (o root não tem o login do gh; a credencial vai pelo ambiente)
 export GH_TOKEN="$(gh auth token)"
-gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia-testes/contents/install.sh | sudo --preserve-env=GH_TOKEN bash -s -- --modo vps
+gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia-testes/contents/install.sh | sudo --preserve-env=GH_TOKEN bash -s -- --modo servidor
 ```
 
 ```
-# Windows, modo local (PowerShell comum)
+# Windows, computador do cliente (PowerShell comum; a forma com -Modo e a de baixo, sem o -Modo servidor)
 gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia-testes/contents/install.ps1 | Out-String | iex
 
-# Windows, modo VPS (PowerShell como Administrador)
-& ([scriptblock]::Create((gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia-testes/contents/install.ps1 | Out-String))) -Modo vps
+# Windows, modo servidor (PowerShell como Administrador)
+& ([scriptblock]::Create((gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia-testes/contents/install.ps1 | Out-String))) -Modo servidor
 ```
 
 **Sem o GitHub CLI**, com um token só de leitura (token de acesso refinado, permissão *Contents:
@@ -64,7 +79,7 @@ Read-only* neste repositório):
 
 ```
 read -rs GH_TOKEN && export GH_TOKEN      # cole o token e aperte Enter; ele não aparece na tela
-printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" | curl -fsSL --config - -H "Accept: application/vnd.github.raw" https://api.github.com/repos/superbrainpericiaadm/braia-testes/contents/install.sh | sudo --preserve-env=GH_TOKEN bash -s -- --modo vps
+printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" | curl -fsSL --config - -H "Accept: application/vnd.github.raw" https://api.github.com/repos/superbrainpericiaadm/braia-testes/contents/install.sh | sudo --preserve-env=GH_TOKEN bash -s -- --modo servidor
 ```
 
 O instalador reconhece `BRAIA_GITHUB_TOKEN`, `GH_TOKEN` ou `GITHUB_TOKEN` e baixa o executável pela
@@ -79,7 +94,7 @@ Ao terminar, apague a variável (`unset GH_TOKEN`; no PowerShell, `Remove-Item E
 
 | | Requisito |
 |---|---|
-| Linux | x64 ou ARM64 com glibc (Ubuntu, Debian, Fedora e semelhantes; Alpine/musl é recusado). `curl` e um programa de SHA-256 (`sha256sum`, `shasum` ou `openssl`). Para o motor: `bash`, `git` e 6 GB livres. No modo VPS: systemd e `nftables` (o instalador instala `git` e `nftables` se faltarem, salvo com `--sem-pacotes`). |
+| Linux | x64 ou ARM64 com glibc (Ubuntu, Debian, Fedora e semelhantes; Alpine/musl é recusado). `curl` e um programa de SHA-256 (`sha256sum`, `shasum` ou `openssl`). Para o motor: `bash`, `git` e 6 GB livres. No modo servidor: systemd e `nftables` (o instalador instala `git` e `nftables` se faltarem, salvo com `--sem-pacotes`). |
 | macOS | Intel ou Apple Silicon. `curl` e `shasum` já vêm no sistema. Para o motor: `git` (Xcode Command Line Tools) e 6 GB livres. |
 | Windows | Windows 10 ou 11, x64 ou ARM64, com Windows PowerShell 5.1 ou mais novo. 6 GB livres. |
 
@@ -90,49 +105,79 @@ O instalador confere o que consegue antes de alterar a máquina e, se faltar alg
 
 | Linux e macOS (depois de `bash -s --`) | Windows | Para quê |
 |---|---|---|
-| `--modo local\|vps` | `-Modo local\|vps` | modo de execução (padrão: local) |
+| `--modo local\|vps\|servidor` | `-Modo local\|vps\|servidor` | onde a Braia roda (sem a opção: pergunta) |
+| `--vps usuario@endereco[:porta]` | `-Vps usuario@endereco[:porta]` | modo VPS: o servidor do cliente, pelo SSH do computador (aceita apelido do `~/.ssh/config`) |
+| `--porta-remota N` | `-PortaRemota N` | modo VPS: porta do serviço no servidor (padrão 59230; só `127.0.0.1`) |
+| `--sim` | `-Sim` | modo VPS: confirma a instalação no servidor mostrado, sem perguntar |
+| `--primeiro-plano` | `-PrimeiroPlano` | modo LOCAL: roda preso ao terminal, como até a 0.3.x (sem atalho nem interface) |
+| `--sem-app` | `-SemApp` | não instala o aplicativo de mesa |
+| `--sem-atalho` | `-SemAtalho` | não cria o atalho |
 | `--versao X.Y.Z` | `-Versao X.Y.Z` | instala uma versão específica |
-| `--porta N` | `-Porta N` | porta local do servidor (padrão: 59240 no local, 59230 no VPS) |
-| `--nao-iniciar` | `-NaoIniciar` | instala sem iniciar (local) ou sem registrar o serviço (VPS) |
+| `--porta N` | `-Porta N` | porta local do servidor (padrão: 59240 no LOCAL, 59230 no servidor) |
+| `--nao-iniciar` | `-NaoIniciar` | instala sem iniciar (LOCAL e VPS) ou sem registrar o serviço (servidor) |
 | `--enxuto` | `-Enxuto` | motor sem navegador automatizado e sem controle do computador |
 | `--sha256 HEX` | `-Sha256 HEX` | exige este SHA-256 para o executável |
 | `--exigir-atestado` | `-ExigirAtestado` | exige o atestado de procedência do GitHub (precisa do `gh` autenticado) |
-| `--sem-path` | `-SemPath` | não mexe no PATH (modo local) |
-| `--permitir-usuario U` | — | VPS no Linux: outro usuário do sistema que também pode usar a porta |
-| `--usuario U` | — | VPS no macOS: conta que roda o serviço (padrão: quem chamou o `sudo`) |
-| `--sem-pacotes` | — | VPS no Linux: não instala pacotes do sistema que faltarem |
-| `--desinstalar [--apagar-dados]` | `-Desinstalar [-ApagarDados]` | remove a Braia deste modo |
+| `--sem-path` | `-SemPath` | não mexe no PATH (LOCAL e VPS) |
+| `--permitir-usuario U` | — | servidor Linux: outro usuário do sistema que também pode usar a porta |
+| `--usuario U` | — | servidor macOS: conta que roda o serviço (padrão: quem chamou o `sudo`) |
+| `--sem-pacotes` | — | servidor Linux: não instala pacotes do sistema que faltarem |
+| `--desinstalar [--apagar-dados]` | `-Desinstalar [-ApagarDados]` | remove a Braia desta máquina (sem `--modo`: o modo instalado) |
 | `--ajuda` | `-Ajuda` | mostra a ajuda |
 
 Exemplos:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh | bash -s -- --versao 0.3.0
-curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh | sudo bash -s -- --modo vps --porta 59262
+curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh | sudo bash -s -- --modo servidor --porta 59262
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Versao 0.3.0
 ```
 
 As mesmas escolhas podem vir por variável de ambiente, o que serve à forma `irm ... | iex`:
-`BRAIA_MODO`, `BRAIA_VERSAO`, `BRAIA_PORTA`, `BRAIA_SEM_PATH=1`, `BRAIA_REPOSITORIO`. Exemplo:
+`BRAIA_MODO`, `BRAIA_VPS`, `BRAIA_VERSAO`, `BRAIA_PORTA`, `BRAIA_SEM_PATH=1`, `BRAIA_SEM_APP=1`,
+`BRAIA_NAO_INTERATIVO=1`, `BRAIA_PRIMEIRO_PLANO=1`, `BRAIA_REPOSITORIO`. Exemplo:
 `$env:BRAIA_VERSAO = '0.3.0'; irm <endereço> | iex`.
 
 ## O que aparece no final
 
-Modo local:
+Modo LOCAL:
 
 ```
-Braia de testes 0.3.0  |  modo local (primeiro plano)  |  motor Hermes Agent 0.21.7
-  iniciando o servidor em http://127.0.0.1:59240 ...
-  iniciou com sucesso ..... SIM (respondeu 200 em 3 ms)
-  endereco ................ http://127.0.0.1:59240 (somente esta maquina)
-  inicio automatico ....... desativado (modo local): ao religar a maquina, rode de novo:  braia
-  encerrar ................ Ctrl+C aqui, ou feche esta janela
+Braia de testes 0.4.0  |  modo LOCAL (tudo neste computador)  |  motor Hermes Agent 0.21.7
+  aplicativo de mesa ...... instalado (...)
+  atalho .................. C:\Users\...\Desktop\Braia.lnk
+  motor ................... em execucao em segundo plano (http://127.0.0.1:59240, somente este computador)
+  provedor de IA .......... NAO conectado (sem ele a Braia abre, mas nao responde)
+
+Braia de testes 0.4.0 instalada | modo LOCAL | iniciou com sucesso: SIM | interface: ABERTA | provedor de IA: PENDENTE
+  onde roda ............... tudo neste computador; com ele desligado ou suspenso, nada roda, e ao abrir de novo continua do que ficou gravado
+  abrir ................... atalho "Braia", ou:  braia abrir
+  parar ................... braia parar     (fechar a janela NAO para o motor: as tarefas continuam ate voce parar ou desligar)
 ```
 
-Modo VPS:
+Modo VPS (no computador do cliente):
 
 ```
-Braia de testes 0.3.0  |  modo vps (servico do sistema)  |  motor Hermes Agent 0.21.7
+Braia de testes 0.4.0  |  modo VPS (este computador e o ponto de acesso)  |  motor Hermes Agent 0.21.7
+  servidor ................ usuario@endereco (porta SSH 22)
+  o que ha la ............. <nome do servidor>: linux x64, glibc 2.39, systemd sim, ...
+  ...
+Braia de testes 0.4.0 instalada | modo VPS | iniciou com sucesso: SIM | interface: ABERTA | provedor de IA: PENDENTE
+  onde roda ............... motor, agendador, filas e dados no servidor usuario@endereco; neste computador, so a interface e o tunel SSH
+  parar ................... braia parar     (fecha so o tunel; no servidor nada para)
+  servidor ................ braia vps estado | registros | reiniciar
+```
+
+"Interface: ABERTA" só aparece quando o aplicativo de mesa abriu **e** carregou a conexão desta
+instalação. Onde não há aplicativo de mesa da Braia para o sistema, a linha diz `NAO DISPONIVEL
+para <sistema>-<arquitetura>` e nenhum painel genérico é aberto no lugar. "Provedor de IA:
+conectado" quer dizer que há um provedor configurado; a resposta da IA só é dada como certa depois
+de uma conversa de verdade.
+
+Modo servidor:
+
+```
+Braia de testes 0.3.0  |  modo servidor (servico do sistema)  |  motor Hermes Agent 0.21.7
   servico ................. braia-testes.service: active
   inicia com a maquina .... sim (enabled, multi-user.target)
   reinicio em falha ....... Restart=always, a cada 5 s
@@ -156,8 +201,8 @@ no ensaio em Linux). As partidas seguintes levam segundos.
 
 A Braia inicia sem provedor de IA conectado. Para conectar, use o fluxo do próprio motor:
 
-- modo local: `braia configurar`
-- modo VPS: `sudo braia servico configurar` (no Windows, PowerShell como Administrador, sem `sudo`)
+- modos LOCAL e VPS: `braia configurar` (no VPS, o fluxo roda no servidor, pelo SSH)
+- modo servidor: `sudo braia servico configurar` (no Windows, PowerShell como Administrador, sem `sudo`)
 
 O instalador mostra essa etapa pendente e não pede, não recebe e não exibe nenhuma chave.
 
@@ -166,12 +211,23 @@ O instalador mostra essa etapa pendente e não pede, não recebe e não exibe ne
 O instalador nunca substitui um comando `braia` que não seja o dele. Nesse caso ele avisa e o
 comando desta instalação passa a ser `braia-testes`, que está sempre disponível.
 
-## Modo local no dia a dia
+## Modo LOCAL no dia a dia
 
-- A Braia roda no terminal em que foi iniciada. **Ctrl+C, fechar a janela ou desligar a máquina
-  encerra a sessão**: o servidor e o agendador saem junto.
-- **Não há início automático.** Depois de religar a máquina, abra o terminal e rode `braia`.
-- Em outra janela: `braia estado`, `braia registros`, `braia conversar`, `braia parar`.
+- O motor roda em segundo plano, sem terminal aberto. **Fechar a janela da interface não o para**:
+  as tarefas continuam até `braia parar`, o atalho "Braia - Parar" ou o desligamento do computador.
+- **Não há início automático.** Depois de religar, use o atalho "Braia" (ou `braia abrir`): ele
+  inicia o motor, espera responder e abre a interface. Com tudo já no ar, só traz a interface.
+- `braia parar` encerra o motor e tudo o que ele iniciou (servidor, agendador e os processos
+  filhos), e só o que é desta instalação.
+- `braia estado` mostra se está rodando, em que porta, o modo e, se a sessão anterior não encerrou
+  normalmente, a anotação da queda. `braia recuperacao` explica o que acontece com o que estava em
+  andamento: conversas e histórico gravados ficam; uma execução agendada interrompida **não** é
+  repetida sozinha; agendamentos recorrentes perdidos rodam uma vez na volta; os de horário único
+  com mais de dois minutos de atraso não rodam.
+- Nada deste modo roda em outro lugar: com o computador desligado ou suspenso, nenhuma tarefa
+  desta instalação é executada.
+- `--primeiro-plano` (`-PrimeiroPlano`) mantém o comportamento da 0.3.x: a Braia presa ao
+  terminal, encerrando com Ctrl+C ou ao fechar a janela.
 - Uma segunda tentativa de iniciar, com a Braia já em execução, é recusada (código 23): nunca há
   duas.
 
@@ -188,7 +244,46 @@ instalador acrescenta uma linha marcada ao arquivo do seu terminal (`.bashrc`, `
 `.profile`). No Windows, a pasta `bin` entra no PATH do usuário. A desinstalação desfaz as duas
 coisas.
 
-## Modo VPS no dia a dia
+## Modo VPS no dia a dia (computador do cliente)
+
+O computador é o ponto de acesso. O motor, o agendador, as filas e os dados ficam no servidor, num
+serviço do sistema que inicia com o servidor e reinicia em caso de falha (ver "Modo servidor no dia
+a dia"). **Fechar a interface, fechar o túnel, perder a internet ou desligar o computador não para
+nada no servidor.**
+
+| Comando no computador | O que faz |
+|---|---|
+| `braia abrir` (ou o atalho) | abre o túnel SSH se preciso, confere que o servidor respondeu por ele e abre a interface |
+| `braia estado` | modo, servidor de destino, se o túnel está no ar e o estado do serviço lido no servidor |
+| `braia parar` | fecha só o túnel deste computador |
+| `braia vps estado`, `braia vps registros [N]`, `braia vps reiniciar` | estado, registros e reinício do serviço, pelo SSH |
+| `braia configurar` | fluxo do provedor de IA, executado no servidor |
+| `braia vps conectar --destino usuario@endereco` | conecta a outro servidor (ou reinstala neste) |
+| `braia vps desconectar` | fecha o túnel deste computador; o servidor fica como está |
+| `braia vps remover-servidor --confirmo [--apagar-dados]` | remove o serviço do servidor |
+
+Como funciona a conexão:
+
+- O SSH é o do seu computador (`ssh`, ou `ssh.exe` do Windows), com as suas chaves, o seu
+  `~/.ssh/config` e a sua confirmação de servidor conhecido. Nada do servidor vem embutido.
+- Antes de qualquer mudança o instalador mostra servidor, usuário, porta e o que será feito, e
+  pede confirmação. O executável enviado é o da mesma release, conferido por SHA-256 no servidor.
+- A elevação no servidor é a do seu usuário (root, `sudo` sem senha ou `sudo` com senha digitada no
+  terminal). Só a etapa de instalar o serviço usa elevação.
+- A credencial de acesso do serviço é lida no servidor e gravada no computador num arquivo só do
+  seu usuário (`config/vps.env`); não aparece na tela nem em registro.
+- O serviço escuta só em `127.0.0.1` do servidor. Nenhuma porta é aberta para a internet; o túnel
+  liga uma porta local do computador (padrão 59250) a ela. Se a porta local estiver ocupada, outra é
+  escolhida.
+- O túnel se refaz sozinho quando a rede volta. Ao reconectar, a interface mostra de novo as
+  tarefas e o histórico, que estão no servidor.
+- Tarefas que dependem de arquivos ou dispositivos do seu computador não os enxergam: no modo VPS
+  elas rodam no servidor e veem os arquivos do servidor.
+
+Clientes Windows, Linux e macOS usam o mesmo servidor Linux. Servidores macOS e Windows existem
+pelo modo servidor (comando colado na própria máquina) e não são instalados pelo SSH.
+
+## Modo servidor no dia a dia
 
 O comando é colado **no terminal da máquina remota**. O serviço pertence ao sistema, não à sessão:
 fechar o terminal, cair o SSH ou desligar o computador do cliente não o afeta.
@@ -242,8 +337,10 @@ ainda restrita por regra de firewall ao root, ao usuário do serviço e aos usu�
 Rode o mesmo comando de novo. O instalador reconhece a instalação existente e:
 
 - preserva a configuração, a porta escolhida e a credencial de acesso;
-- no modo VPS, reconfigura e reinicia **o mesmo** serviço; nunca cria um segundo;
-- no modo local, se a Braia estiver rodando, avisa e não abre outra;
+- no modo servidor, reconfigura e reinicia **o mesmo** serviço; nunca cria um segundo;
+- sem `--modo`, mantém o modo instalado; o atalho e a conexão da interface são refeitos, não duplicados;
+- no modo LOCAL, se a Braia estiver rodando, avisa e não abre outra (para usar a versão nova: `braia parar` e `braia abrir`);
+- no modo VPS, reabre o túnel com o executável novo; no servidor nada é parado;
 - guarda o executável anterior e o devolve se a versão nova não iniciar.
 
 Para instalar uma versão específica, inclusive uma anterior, use `--versao X.Y.Z` (`-Versao`).
@@ -255,8 +352,8 @@ Em qualquer falha o instalador explica o que aconteceu e diz se a instalação a
 | Código | Significado | A instalação anterior |
 |---|---|---|
 | 0 | instalou (e iniciou, salvo `--nao-iniciar`) | — |
-| 2 | uso incorreto (opção inválida, endereço sem HTTPS) | intacta |
-| 10 | falta elevação para o modo VPS | intacta |
+| 2 | uso incorreto (opção inválida, endereço sem HTTPS, modo não informado sem terminal, destino SSH inválido) | intacta |
+| 10 | falta elevação para o modo servidor | intacta |
 | 11 | requisito ausente | intacta |
 | 30 | falha de download (versão inexistente, sem acesso, sem rede) | intacta |
 | 31 | SHA-256 não confere, ou atestado exigido e ausente | intacta |
@@ -283,16 +380,16 @@ HTTPS é aceito.
 
 Pelo comando instalado:
 
-- modo local: `braia desinstalar --confirmo` (acrescente `--apagar-dados` para remover tudo)
-- modo VPS: `sudo braia servico desinstalar --confirmo` (idem)
+- modos LOCAL e VPS (no computador): `braia desinstalar --confirmo` (acrescente `--apagar-dados` para remover tudo); sai também o atalho, o aplicativo de mesa e, no VPS, o túnel. O servidor não é tocado: para removê-lo, `braia vps remover-servidor --confirmo` antes de desinstalar
+- modo servidor: `sudo braia servico desinstalar --confirmo` (idem)
 
 Ou pelo instalador, que também desfaz o PATH:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh | bash -s -- --desinstalar
-curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh | sudo bash -s -- --modo vps --desinstalar
+curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh | sudo bash -s -- --modo servidor --desinstalar
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Desinstalar
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo vps -Desinstalar
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo servidor -Desinstalar
 ```
 
 Sem `--apagar-dados` (`-ApagarDados`), a configuração e os dados ficam na máquina e uma nova

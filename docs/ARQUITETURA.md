@@ -14,7 +14,7 @@
         ▼
      braia  (executável próprio: lançador e supervisor)
         │   modo local: primeiro plano, no terminal
-        │   modo VPS:   processo do serviço do sistema
+        │   modo servidor:   processo do serviço do sistema
         ▼
      motor  (Hermes Agent, versão fixada, instalado na primeira partida)
         servidor em 127.0.0.1:<porta>  +  agendador
@@ -38,14 +38,14 @@ oficial do motor, baixado de um commit fixado e conferido por SHA-256 antes de r
 | `src/braia_cli/nucleo.py` | pastas de cada modo, configuração, credencial de acesso, sonda da porta, mascaramento de segredos |
 | `src/braia_cli/motor.py` | requisitos, instalação e chamada do motor |
 | `src/braia_cli/supervisor.py` | sobe o servidor e o agendador do motor, vigia os dois e encerra tudo junto |
-| `src/braia_cli/servico.py` | modo VPS: systemd, LaunchDaemon e Windows Service |
+| `src/braia_cli/servico.py` | modo servidor: systemd, LaunchDaemon e Windows Service |
 | `src/braia_cli/winsvc.py` | conversa com o gerenciador de serviços do Windows |
 
 ### Os mesmos binários em dois modos
 
 O supervisor é o mesmo. O que muda é quem o inicia e quem é o dono do processo.
 
-| | Modo local | Modo VPS |
+| | Modo local | Modo servidor |
 |---|---|---|
 | Quem inicia | a pessoa, com `braia` | o gerenciador de serviços, com `braia servico executar` |
 | Dono do processo | o terminal | o sistema (systemd, launchd ou o gerenciador de serviços do Windows) |
@@ -83,11 +83,47 @@ Regras que valem para os dois modos:
   atrasado e ações de falha (reiniciar em 5 s, 5 s e 60 s). A conta só escreve na pasta de dados e
   só lê a configuração.
 
+## O computador do cliente (0.4.0)
+
+Os modos LOCAL e VPS são do computador de quem usa; o modo servidor é o serviço do sistema na
+máquina que hospeda. O instalador grava o executável e chama `braia concluir`, que faz o resto:
+
+| Etapa | LOCAL | VPS |
+|---|---|---|
+| Modo | grava `config/cliente.json` (`modo: local`) | idem, com o destino SSH, a porta do serviço e a do túnel |
+| Motor | `braia iniciar` desacoplado do terminal (mesmo supervisor, trava e registros do primeiro plano) | no servidor: `braia servico instalar`, enviado e executado pelo SSH (`src/braia_cli/vps.py`) |
+| Acesso | `http://127.0.0.1:<porta local>` | túnel `ssh -N -L` mantido por `braia vps tunel`, que se refaz com espera crescente |
+| Credencial | `config/servidor.env`, gerada no computador | lida no servidor (`servico token`) e gravada em `config/vps.env`, só do usuário |
+| Interface | aplicativo de mesa com a identidade Braia, fixado por versão e SHA-256 em `versao.json` (`aplicativo`) | o mesmo aplicativo, apontado para o túnel |
+| Atalho | `braia abrir` | `braia abrir` |
+
+- **Interface.** O `braia` grava a conexão no arquivo que o aplicativo lê (`connection.json`,
+  credencial em formato simples, permissão só do usuário) e abre o aplicativo. A interface só conta
+  como aberta quando o aplicativo regrava o próprio registro (`connections.json`) com essa conexão
+  como principal: processo em execução, porta aberta ou HTTP 200 não bastam. Uma conexão criada
+  pela pessoa é guardada ao lado antes de ser trocada.
+- **Atalho.** `.lnk` na área de trabalho de verdade (respeita redirecionamento e OneDrive) e no menu
+  Iniciar, com "Braia - Parar" e "Braia - Estado"; `.desktop` XDG no menu e na área de trabalho, com
+  as ações Parar e Estado; `Braia.app` mínimo em `~/Applications` e alias na Mesa. O ícone é o da
+  identidade existente (`build/recursos`).
+- **Isolamento.** Tudo fica nas pastas próprias da Braia de testes; o `~/.hermes` da pessoa e
+  outras instalações não são lidos nem alterados. Com `BRAIA_BASE` (instalação em pasta própria,
+  usada pelas bancadas), o `braia` não enxerga o aplicativo, os dados do aplicativo nem a área de
+  trabalho de verdade, salvo indicação explícita (`BRAIA_APP_EXE`, `BRAIA_APP_DADOS`,
+  `BRAIA_ATALHOS_EM`).
+- **Queda.** Uma parada normal apaga `estado/execucao.json`; se ele sobrar, a partida seguinte
+  anota `estado/ultima-queda.json`, que `braia estado` e `braia recuperacao` mostram. A retomada é
+  a do motor: conversas e histórico persistem; execução agendada interrompida não é repetida;
+  agendamento recorrente perdido roda uma vez na volta; o de horário único atrasado é aposentado.
+- **Destino SSH.** Só `usuario@host[:porta]` ou um apelido, com caracteres restritos: nada que o
+  `ssh` possa ler como opção ou comando. Os roteiros vão pelo stdin do `ssh`, e os argumentos
+  repassados ao servidor passam por uma lista de caracteres permitidos.
+
 ## Os instaladores
 
 `install.sh` (Linux e macOS) e `install.ps1` (Windows) seguem a mesma sequência:
 
-1. Leem as opções; no modo VPS, exigem elevação e avisam como obtê-la.
+1. Leem as opções; no modo servidor, exigem elevação e avisam como obtê-la.
 2. Detectam sistema e arquitetura; conferem os requisitos.
 3. Pegam uma trava (uma instalação por vez) e criam uma pasta temporária ao lado da instalação.
 4. Baixam `SHA256SUMS.txt` e o executável, só por HTTPS.
@@ -173,13 +209,13 @@ release antes de enviar ao `main` a mudança do `versao.json` (tag criada a part
 | `testes/test_unidade.py` | argumentos, portas, configuração, regras de porta e de partida | Python |
 | `testes/testar-instalador.sh` | instalação em uma linha, modo local, no Linux e no macOS | usuário comum |
 | `testes/testar-instalador.ps1` | o mesmo no Windows | usuário comum |
-| `testes/testar-servico.sh` | modo VPS com systemd ou LaunchDaemon | root, máquina descartável |
-| `testes/testar-servico.ps1` | modo VPS com Windows Service | Administrador, máquina descartável |
+| `testes/testar-servico.sh` | modo servidor com systemd ou LaunchDaemon | root, máquina descartável |
+| `testes/testar-servico.ps1` | modo servidor com Windows Service | Administrador, máquina descartável |
 
 As bancadas usam um servidor HTTPS local que imita as releases e a API do GitHub
 (`testes/servidor-https-local.py`) e um motor simulado (`testes/motor-simulado.py`). Elas executam
 o comando de uma linha de verdade (`curl ... | bash`, `irm ... | iex`) contra esse servidor. As de
-serviço alteram a máquina e se recusam a rodar onde já exista uma Braia de testes em modo VPS.
+serviço alteram a máquina e se recusam a rodar onde já exista uma Braia de testes em modo servidor.
 
 ## Limites conhecidos
 

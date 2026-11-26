@@ -21,12 +21,28 @@
   },
   "_aplicativo": "Aplicativo de mesa (interface com a identidade Braia), publicado em release propria do mesmo repositorio. O SHA-256 de cada arquivo fica fixado aqui e vai embutido no executavel braia, que o confere antes de instalar.",
   "aplicativo": {
-    "versao": "0.2.1",
-    "tag": "app-0.2.1",
+    "versao": "0.3.0",
+    "tag": "app-0.3.0",
     "arquivos": {
       "windows-x64": {
-        "arquivo": "Braia-Testes-0.2.1-windows-x64-instalador.exe",
-        "sha256": "7e5f8f27fb862c02f48e7d0322266cc1c29af0a8e12d77eb2013bca5253eec10"
+        "arquivo": "Braia-Testes-0.3.0-windows-x64-instalador.exe",
+        "sha256": "b1a11d85a115ea406c2194e8b217db5f094b58ca01a74c654e9fc51e1fd8295c"
+      },
+      "linux-x64": {
+        "arquivo": "Braia-Testes-0.3.0-linux-x64.AppImage",
+        "sha256": "956def0f1fe9b8cb2c3179abdc94a4233a19d7bff875e3ebe45362cf8eb36e06"
+      },
+      "linux-arm64": {
+        "arquivo": "Braia-Testes-0.3.0-linux-arm64.AppImage",
+        "sha256": "91bf04deda7c3044c007ed5d1d41dbb4d9d8651b1a2238da01ccd16233eba184"
+      },
+      "macos-x64": {
+        "arquivo": "Braia-Testes-0.3.0-macos-x64.zip",
+        "sha256": "55abe040bb9605d58abd4d0cc79eb40656a91a1e4610bb6bab7b21b2145b37a5"
+      },
+      "macos-arm64": {
+        "arquivo": "Braia-Testes-0.3.0-macos-arm64.zip",
+        "sha256": "afaafb37f328d9e9e85444efd05fb4c9349f973d22933b5cca50e882fe0ab4a3"
       }
     }
   },
