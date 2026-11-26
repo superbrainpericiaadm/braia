@@ -449,6 +449,44 @@ $BraiaOpcoes = @{
       $global:LASTEXITCODE = 0; return
     }
 
+    # ---- aplicativo de mesa (modo local, Windows x64): baixa da release app-*, confere o SHA-256,
+    # instala sem administrador e, depois que o servidor responder, aponta o aplicativo para esta
+    # maquina e o abre. Pular: BRAIA_SEM_APP=1. Falha aqui nunca derruba a instalacao do servidor.
+    $AppTag = 'app-0.2.1'; $AppArquivo = 'Braia-Testes-0.2.1-windows-x64-instalador.exe'
+    $AppSha = '7e5f8f27fb862c02f48e7d0322266cc1c29af0a8e12d77eb2013bca5253eec10'
+    $AppExe = ''
+    if ($Modo -eq 'local' -and $Arq -eq 'x64' -and $env:BRAIA_SEM_APP -ne '1' -and -not $env:BRAIA_BASE) {
+      try {
+        $AppExe = Join-Path $env:LOCALAPPDATA 'Programs\BraiaTestes\Braia.exe'
+        if (Test-Path -LiteralPath $AppExe) {
+          Diz '  aplicativo de mesa ...... ja instalado (mantido)'
+        } else {
+          $appBaixado = Join-Path $E.Tmp $AppArquivo
+          $urlApp = if ($UrlBase) { "$UrlBase/$AppArquivo" } else { "https://github.com/$Repo/releases/download/$AppTag/$AppArquivo" }
+          Diz '  aplicativo de mesa ...... baixando (cerca de 120 MB)'
+          $h = @{}; if ($E.Token) { $h = @{ Authorization = "Bearer $($E.Token)" } }; Baixar-Https $urlApp $appBaixado $h
+          $shaApp = (Get-FileHash -LiteralPath $appBaixado -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($shaApp -ne $AppSha) { throw "SHA-256 do aplicativo nao confere (esperado $AppSha, obtido $shaApp)" }
+          $pi = Start-Process -FilePath $appBaixado -ArgumentList '/S' -PassThru -Wait
+          if ($pi.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $AppExe)) { throw "o instalador do aplicativo terminou com codigo $($pi.ExitCode)" }
+          Diz "  aplicativo de mesa ...... instalado: $AppExe"
+        }
+      } catch {
+        $AppExe = ''
+        Aviso "o aplicativo de mesa nao foi instalado ($($_.Exception.Message)). O servidor segue normalmente; para tentar de novo, rode o comando outra vez."
+      }
+    }
+    if ($AppExe -and -not $Op.NaoIniciar) {
+      # Ajudante oculto: espera o servidor responder (a primeira partida instala o motor e leva varios
+      # minutos), grava a conexao no aplicativo e o abre.
+      $portaApp = if ($Porta) { $Porta } else { 59240 }
+      $roteiro = "`$ErrorActionPreference='SilentlyContinue'; for (`$i=0; `$i -lt 270; `$i++) { try { if ((Invoke-WebRequest -Uri 'http://127.0.0.1:$portaApp' -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) { break } } catch { }; Start-Sleep -Seconds 5 }; & '$ExeChamado' conectar-app *> `$null; Start-Process -FilePath '$AppExe'"
+      try {
+        Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($roteiro)))
+        Diz '  aplicativo de mesa ...... abrira sozinho quando o servidor estiver no ar'
+      } catch { Aviso "nao consegui agendar a abertura do aplicativo: $($_.Exception.Message)" }
+    }
+
     # ---- modo local: primeiro plano
     if ($Op.NaoIniciar -or $jaRodando) {
       Diz ''
