@@ -461,7 +461,9 @@ $BraiaOpcoes = @{
         if (Test-Path -LiteralPath $AppExe) {
           Diz '  aplicativo de mesa ...... ja instalado (mantido)'
         } else {
-          $appBaixado = Join-Path $E.Tmp $AppArquivo
+          $appTmp = Join-Path ([IO.Path]::GetTempPath()) ('braia-app-' + [IO.Path]::GetRandomFileName().Replace('.', ''))
+          New-Item -ItemType Directory -Path $appTmp | Out-Null
+          $appBaixado = Join-Path $appTmp $AppArquivo
           $urlApp = if ($UrlBase) { "$UrlBase/$AppArquivo" } else { "https://github.com/$Repo/releases/download/$AppTag/$AppArquivo" }
           Diz '  aplicativo de mesa ...... baixando (cerca de 120 MB)'
           $h = @{}; if ($E.Token) { $h = @{ Authorization = "Bearer $($E.Token)" } }; Baixar-Https $urlApp $appBaixado $h
@@ -470,6 +472,7 @@ $BraiaOpcoes = @{
           $pi = Start-Process -FilePath $appBaixado -ArgumentList '/S' -PassThru -Wait
           if ($pi.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $AppExe)) { throw "o instalador do aplicativo terminou com codigo $($pi.ExitCode)" }
           Diz "  aplicativo de mesa ...... instalado: $AppExe"
+          Remove-Item -LiteralPath $appTmp -Recurse -Force -ErrorAction SilentlyContinue
         }
       } catch {
         $AppExe = ''
