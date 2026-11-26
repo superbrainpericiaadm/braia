@@ -11,6 +11,10 @@
 #     cliente, confere por outra conexao que a tarefa continuou, derruba o servico e confere a
 #     recuperacao. O reinicio do host nao e exercitado (o executor nao sobrevive a ele).
 #
+# Como disparar: "Run workflow" (depois que este arquivo estiver no ramo padrao), ou o push de um ramo
+# chamado prova/<qualquer coisa>: nesse caso a prova usa o install.sh desse ramo e trata a release como
+# rascunho. E o caminho para provar uma versao ANTES de ela chegar ao ramo padrao.
+#
 # Com "rascunho", o token do proprio GitHub Actions entra pelo ambiente, so para ler a release em
 # rascunho (ler rascunho exige permissao de escrita; nada e escrito). E a prova a fazer ANTES de
 # publicar uma versao. As telas e os registros ficam como artefato (o roteiro apaga do artefato
@@ -18,6 +22,8 @@
 name: Braia de testes - prova no computador do cliente (Linux e macOS)
 
 on:
+  push:
+    branches: ["prova/**"]
   workflow_dispatch:
     inputs:
       ramo:
@@ -37,7 +43,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: braia-prova-cliente-${{ inputs.ramo }}
+  group: braia-prova-cliente-${{ inputs.ramo || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -67,11 +73,11 @@ jobs:
       - name: Provar o comando de uma linha (motor real)
         shell: bash
         env:
-          RAMO: ${{ inputs.ramo }}
-          RASCUNHO: ${{ inputs.rascunho }}
-          COM_APP: ${{ inputs.com_app }}
+          RAMO: ${{ inputs.ramo || github.ref_name }}
+          RASCUNHO: ${{ github.event_name == 'push' || inputs.rascunho }}
+          COM_APP: ${{ github.event_name == 'push' || inputs.com_app }}
           VPS: ${{ matrix.vps }}
-          GH_TOKEN: ${{ inputs.rascunho && github.token || '' }}
+          GH_TOKEN: ${{ (github.event_name == 'push' || inputs.rascunho) && github.token || '' }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
