@@ -6,12 +6,10 @@ código do executável `braia`, o processo de build e o fluxo de release.
 
 > **Canal de testes.** Nada aqui é a Braia de produção nem altera a configuração de produção.
 
-> **Repositório privado, release em rascunho (decisão da Super Brain em 26/11/2026).** Os comandos
-> abaixo usam `superbrainpericiaadm/braia-testes` e o branch `main`, e funcionam como estão quando o
-> repositório for público e a release estiver publicada. Até lá, use as variantes com acesso
-> autorizado de [docs/INSTALACAO.md](docs/INSTALACAO.md) (GitHub CLI ou token no ambiente). Para
-> mudar o endereço, troque em `versao.json` e rode `python build/sincronizar-versao.py`: os
-> instaladores e esta documentação são atualizados juntos.
+> **Repositório público, release `v0.3.0` publicada como pré-release (decisão da Super Brain em
+> 26/11/2026).** Os comandos abaixo usam `superbrainpericiaadm/braia-testes` e o branch `main` e
+> funcionam como estão, sem login no GitHub. Para mudar o endereço, troque em `versao.json` e rode
+> `python build/sincronizar-versao.py`: os instaladores e esta documentação são atualizados juntos.
 
 ## Os seis comandos
 
@@ -24,8 +22,9 @@ código do executável `braia`, o processo de build e o fluxo de release.
 | Windows | local | PowerShell comum (não como Administrador) | `irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1 \| iex` |
 | Windows | VPS | PowerShell **como Administrador**, na máquina remota | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo vps` |
 
-Esses endereços funcionam com o repositório **público** e a release **publicada**. Com repositório
-privado, ou enquanto a release for rascunho, use as variantes de [docs/INSTALACAO.md](docs/INSTALACAO.md#repositório-privado-ou-release-em-rascunho).
+Esses endereços funcionam com o repositório **público** e a release **publicada**, que é a situação
+atual. Uma versão nova nasce como rascunho: enquanto ela não for publicada, ou se o repositório voltar
+a ser privado, use as variantes de [docs/INSTALACAO.md](docs/INSTALACAO.md#repositório-privado-ou-release-em-rascunho).
 
 ## Os dois modos
 
@@ -92,4 +91,6 @@ python -m unittest discover -s testes -p "test_*.py"
 
 As bancadas de instalação (`testes/testar-instalador.*` e `testes/testar-servico.*`) e o fluxo
 `.github/workflows/braia-release.yml` estão descritos em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
-A release é sempre criada como **rascunho**; publicar é uma decisão de uma pessoa.
+A release é sempre criada como **rascunho**; publicar é uma decisão de uma pessoa. O instalador do
+branch `main` aponta para a versão do `versao.json`: só suba essa versão no `main` depois de publicar
+a release correspondente, senão o comando de uma linha fica sem o que baixar.

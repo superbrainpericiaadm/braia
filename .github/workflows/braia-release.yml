@@ -300,6 +300,13 @@ jobs:
               gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease \
                 --title "Braia de testes $VERSAO" --notes-file "$RUNNER_TEMP/notas.md" ;;
             *)
+              # Publicar o rascunho cria a tag, e a tag dispara este fluxo de novo. Nesse caso nao ha
+              # o que fazer: a release publicada fica como esta.
+              if [ "$GITHUB_REF_TYPE" = tag ]; then
+                echo "::notice::a release $tag ja esta publicada; esta execucao (disparada pela tag) so compilou e testou"
+                echo "Release $tag ja publicada: nada foi alterado nela." >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
               echo "::error::a release $tag ja esta publicada e nao e sobrescrita; suba a versao no versao.json"
               exit 1 ;;
           esac

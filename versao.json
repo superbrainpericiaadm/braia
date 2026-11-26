@@ -5,7 +5,7 @@
   "marca": "braia-testes",
   "comando": "braia",
   "repositorio": "superbrainpericiaadm/braia-testes",
-  "_repositorio": "Repositorio do GitHub que hospeda as releases de testes (criado em 26/11/2026, privado). Para trocar, edite aqui e rode build/sincronizar-versao.py.",
+  "_repositorio": "Repositorio do GitHub que hospeda as releases de testes (criado em 26/11/2026; publico desde a mesma data). Para trocar, edite aqui e rode build/sincronizar-versao.py.",
   "motor": {
     "nome": "Hermes Agent",
     "versao": "0.21.7",

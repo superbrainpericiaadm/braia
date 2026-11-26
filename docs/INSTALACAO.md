@@ -1,8 +1,9 @@
 # Instalação da Braia de testes
 
-> **Repositório privado, release em rascunho (decisão da Super Brain em 26/11/2026).** Os comandos
-> usam `superbrainpericiaadm/braia-testes` e o branch `main`. Enquanto o repositório for privado ou
-> a release estiver em rascunho, use as variantes da seção sobre repositório privado, mais abaixo.
+> **Repositório público, release `v0.3.0` publicada como pré-release (decisão da Super Brain em
+> 26/11/2026).** Os comandos usam `superbrainpericiaadm/braia-testes` e o branch `main` e funcionam
+> sem login no GitHub. As variantes da seção sobre repositório privado, mais abaixo, valem para uma
+> versão nova ainda em rascunho ou se o repositório voltar a ser privado.
 > Para trocar o endereço, edite `versao.json` e rode `python build/sincronizar-versao.py`.
 
 ## Os seis comandos de uma linha
@@ -35,8 +36,8 @@ aceita parâmetros; por isso o comando do modo VPS usa a outra forma.
 
 ## Repositório privado ou release em rascunho
 
-Os endereços acima só respondem com o repositório público e a release publicada. Antes disso, quem
-instala precisa de acesso de leitura ao repositório. Nenhuma das formas abaixo põe o token na linha
+Os endereços acima só respondem com o repositório público e a release publicada (situação atual da
+`v0.3.0`). Fora disso, quem instala precisa de acesso de leitura ao repositório. Nenhuma das formas abaixo põe o token na linha
 de comando, na tela ou em registro.
 
 **Com o GitHub CLI autenticado** (`gh auth login`), no usuário que vai instalar:
