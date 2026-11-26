@@ -366,6 +366,18 @@ class ConsoleOculto(unittest.TestCase):
         self.assertEqual(r.returncode, 0, "num console sem janela as perguntas tem de ser dispensadas, nao esperar para sempre")
 
 
+class ExecutavelInstalado(Isolado):
+    def test_o_arquivo_instalado_nao_muda_com_o_nome_chamado_ou_mostrado(self):
+        esperado = nucleo.DADOS["comando"] + (".exe" if os.name == "nt" else "")
+        self.assertEqual(self.amb.executavel.name, esperado)
+        with mock.patch.object(nucleo, "COMANDO", nucleo.MARCA):       # chamado ou mostrado como braia-testes
+            self.assertEqual(self.amb.executavel.name, esperado)
+            self.assertEqual(nucleo.Ambiente("vps").executavel.name, esperado)
+
+    def test_o_modo_vps_procura_o_executavel_onde_o_servico_instala(self):
+        self.assertEqual(PurePosixPath(vps.EXE_REMOTO).name, nucleo.DADOS["comando"])
+
+
 class FecharApp(Isolado):
     def test_instalacao_portatil_nunca_fecha_aplicativo(self):
         # Em pasta propria (bancada ou uso portatil) nao ha aplicativo de mesa desta instalacao: nada e encerrado.

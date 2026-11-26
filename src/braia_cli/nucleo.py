@@ -180,7 +180,9 @@ class Ambiente:
 
     @property
     def executavel(self) -> Path:
-        return self.bin_dir / (COMANDO + (".exe" if SISTEMA == "windows" else ""))
+        # O arquivo instalado tem sempre o nome canonico (o mesmo que os instaladores e o modo VPS
+        # usam), seja qual for o nome pelo qual o programa foi chamado ou o nome mostrado nas mensagens.
+        return self.bin_dir / (DADOS["comando"] + (".exe" if SISTEMA == "windows" else ""))
 
     @property
     def porta_padrao(self) -> int:
