@@ -246,6 +246,97 @@ class Atalho(unittest.TestCase):
                 self.assertGreater(nucleo.recurso(nome).stat().st_size, 10_000)
 
 
+@unittest.skipIf(os.name == "nt", "no Windows o Job encerra os filhos junto com o supervisor")
+class Sobras(Isolado):
+    """Depois de uma queda do supervisor, so o que e do motor DESTA instalacao e encerrado."""
+
+    def _filho(self, marca: str):
+        import subprocess
+
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", marca], start_new_session=True)
+        self.addCleanup(lambda: (p.poll() is None and p.kill(), p.wait()))
+        return p
+
+    def _estado(self, supervisor_pid: int, filhos: dict):
+        self.amb.estado.mkdir(parents=True, exist_ok=True)
+        self.amb.exec_arq.write_text(json.dumps({"pid": supervisor_pid, "modo": "local", "porta": 1, "filhos": filhos}), encoding="utf-8")
+
+    def test_encerra_o_filho_do_motor_e_poupa_o_que_nao_e_dele(self):
+        from braia_cli import supervisor
+
+        nosso, alheio = self._filho(str(self.amb.rt)), self._filho("/outro/programa")
+        self._estado(4242, {"servidor": nosso.pid, "agendador": alheio.pid})
+        self.assertEqual(supervisor.encerrar_sobras(self.amb), 1)
+        nosso.wait(15)
+        self.assertIsNone(alheio.poll())
+
+    def test_sentinela_so_age_na_sessao_do_proprio_supervisor(self):
+        from braia_cli import supervisor
+
+        nosso = self._filho(str(self.amb.rt))
+        self._estado(4242, {"servidor": nosso.pid})
+        self.assertEqual(supervisor.encerrar_sobras(self.amb, do_supervisor=777), 0)     # o estado ja e de outra sessao
+        self.assertIsNone(nosso.poll())
+        self.assertEqual(supervisor.encerrar_sobras(self.amb, do_supervisor=4242), 1)
+        nosso.wait(15)
+
+
+    def test_comando_sentinela_encerra_as_sobras_quando_o_canal_fecha(self):
+        import subprocess
+
+        nosso = self._filho(str(self.amb.rt))
+        self._estado(4242, {"servidor": nosso.pid})
+        fonte = str(Path(cli.__file__).resolve().parents[1])
+        env = {**os.environ, "PYTHONPATH": fonte}
+        s = subprocess.Popen([sys.executable, "-m", "braia_cli", "sentinela", "local", "4242"], stdin=subprocess.PIPE,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        self.addCleanup(lambda: (s.poll() is None and s.kill(), s.wait()))
+        import time as _t
+        _t.sleep(1.5)
+        self.assertIsNone(s.poll(), "a sentinela espera enquanto o canal estiver aberto")
+        self.assertIsNone(nosso.poll(), "nada e encerrado enquanto o supervisor vive")
+        s.stdin.close()                 # o supervisor morreu
+        self.assertEqual(s.wait(30), 0)
+        nosso.wait(15)
+
+
+class CausaConhecida(Isolado):
+    def test_dependencia_que_precisa_ser_compilada(self):
+        from braia_cli import motor
+
+        registro = self.pasta / "instalacao-motor.log"
+        registro.write_text("  x Failed to build `cryptography==50.0.1`\n  Running `maturin pep517 build-wheel`\n"
+                            "  error: rustup could not choose a version of cargo to run\n", encoding="utf-8")
+        self.assertIn("nao tem suporte ao modo LOCAL neste sistema", motor.causa_conhecida(registro))
+
+    def test_outra_falha_nao_recebe_explicacao_inventada(self):
+        from braia_cli import motor
+
+        registro = self.pasta / "instalacao-motor.log"
+        registro.write_text("fatal: unable to access 'https://github.com/': Could not resolve host\n", encoding="utf-8")
+        self.assertEqual(motor.causa_conhecida(registro), "")
+        self.assertEqual(motor.causa_conhecida(self.pasta / "nao-existe.log"), "")
+
+
+class EstadoDoServico(unittest.TestCase):
+    def test_estado_completo_quando_a_sonda_leu(self):
+        s = {"ESTADO": {"servico": "active", "porta": 59262, "pid": 10, "inicioAutomatico": True}, "ATIVO": "active"}
+        self.assertEqual(vps.estado_do_servico(s)["porta"], 59262)
+
+    def test_sem_elevacao_vale_o_que_o_systemctl_informa(self):
+        # usuario que nao e root e sem sudo sem senha: o estado completo nao abre, mas o servico esta no ar
+        e = vps.estado_do_servico({"ESTADO": None, "ATIVO": "active", "HABILITADO": "enabled"})
+        self.assertEqual((e["servico"], e["inicioAutomatico"]), ("active", True))
+        self.assertEqual(vps.estado_do_servico({"ESTADO": None, "ATIVO": "inactive", "HABILITADO": "disabled"})["servico"], "inactive")
+
+    def test_servidor_sem_a_braia(self):
+        self.assertEqual(vps.estado_do_servico({}), {})
+
+    def test_a_sonda_usa_a_elevacao_disponivel(self):
+        self.assertIn("sudo -n " + vps.EXE_REMOTO + " servico estado --json", vps._SONDA)
+        self.assertIn("systemctl is-active", vps._SONDA)
+
+
 class FecharApp(Isolado):
     def test_instalacao_portatil_nunca_fecha_aplicativo(self):
         # Em pasta propria (bancada ou uso portatil) nao ha aplicativo de mesa desta instalacao: nada e encerrado.

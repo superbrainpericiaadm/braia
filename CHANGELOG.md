@@ -31,6 +31,16 @@ onde ela vai rodar, instala, cria o atalho e abre a interface.
 - **Prova em máquina limpa também no Linux e no macOS** (`testes/provar-release.sh`, fluxo
   `braia-prova-cliente.yml`): motor de verdade, aplicativo de mesa de verdade, uma tarefa de
   verdade no agendador (sem IA) e, no Linux, o modo VPS inteiro pelo SSH local.
+- **macOS: o motor não fica órfão.** Encerrar à força o processo da Braia deixava o servidor e o
+  agendador em execução no macOS até a próxima abertura (o Linux e o Windows já encerravam
+  junto). Agora um processo sentinela os encerra em segundos, e `braia parar` também encerra
+  o que tiver sobrado de uma sessão que caiu. Achado na prova com o motor real.
+- **Modo VPS com usuário que não é root.** Com `sudo` sem senha, o serviço era instalado no
+  servidor e o computador concluía com "o serviço não ficou ativo": a consulta de estado
+  não usava a elevação. Achado na prova pelo SSH local.
+- **Falha conhecida explicada.** No macOS com processador Intel o motor 0.21.7 não instala
+  (a dependência `cryptography` não tem pacote pronto e exigiria compilar com Rust): o erro
+  agora diz isso e aponta o modo VPS como alternativa.
 - **Queda anotada.** Uma sessão que não encerrou normalmente aparece em `braia estado`;
   `braia recuperacao` explica o que é retomado e o que não é.
 - **`--primeiro-plano`** mantém o comportamento da 0.3.x para quem quer a Braia presa ao terminal.

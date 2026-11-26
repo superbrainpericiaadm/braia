@@ -159,10 +159,28 @@ echo "GLIBC=$(getconf GNU_LIBC_VERSION 2>/dev/null | sed 's/.* //')"
 echo "LIVRE_MB=$(df -Pm /var/lib 2>/dev/null | awk 'NR==2 {{print $4}}')"
 if [ -x {EXE_REMOTO} ]; then
   echo "INSTALADA=$({EXE_REMOTO} versao --json 2>/dev/null)"
-  echo "ESTADO=$({EXE_REMOTO} servico estado --json 2>/dev/null)"
+  # O estado completo (porta, PID) so e legivel com elevacao: a configuracao do servico nao abre para outros usuarios.
+  if [ "$(id -u)" != 0 ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+    echo "ESTADO=$(sudo -n {EXE_REMOTO} servico estado --json 2>/dev/null)"
+  else
+    echo "ESTADO=$({EXE_REMOTO} servico estado --json 2>/dev/null)"
+  fi
+fi
+if [ -d /run/systemd/system ]; then
+  echo "ATIVO=$(systemctl is-active {MARCA} 2>/dev/null)"; echo "HABILITADO=$(systemctl is-enabled {MARCA} 2>/dev/null)"
 fi
 echo FIM=1
 """
+
+
+def estado_do_servico(s: dict) -> dict:
+    """Estado do servico no servidor, a partir da sonda: o completo quando deu para ler; senao, o que o
+    systemctl informa sem elevacao (ativo e habilitado), para nao tratar um servico no ar como parado."""
+    estado = dict(s.get("ESTADO") or {})
+    if not estado.get("servico") and s.get("ATIVO"):
+        estado["servico"] = s["ATIVO"]
+        estado.setdefault("inicioAutomatico", s.get("HABILITADO") == "enabled")
+    return estado
 
 
 def sondar(v: dict) -> dict:
@@ -570,7 +588,7 @@ def conectar(amb: Ambiente, destino: str, porta_remota: int | None = None, enxut
     s = sondar(v)
     v["usuario"] = v["usuario"] or s.get("USUARIO", "")
     instalada = s.get("INSTALADA") or {}
-    estado = s.get("ESTADO") or {}
+    estado = estado_do_servico(s)
     eco(f"  o que ha la ............. {s.get('HOST', '?')}: {s.get('SIS', '?')} {s.get('ARQ', '?')}, glibc {s.get('GLIBC') or '?'}, "
         f"usuario {s.get('USUARIO', '?')} ({'root' if s.get('ELEVA') == 'root' else 'sudo sem senha' if s.get('ELEVA') == 'sudo' else 'sudo com senha' if s.get('ELEVA') == 'senha' else 'SEM elevacao'})")
     if instalada.get("versao"):
@@ -601,7 +619,7 @@ def conectar(amb: Ambiente, destino: str, porta_remota: int | None = None, enxut
                 raise ErroBraia("cancelado; nada foi alterado no servidor.", SAIDA_USO)
         provisionar(v, s, v["porta_remota"], enxuto)
         s = sondar(v)
-        estado = s.get("ESTADO") or {}
+        estado = estado_do_servico(s)
         if estado.get("servico") != "active":
             raise ErroBraia(f"o servico nao ficou ativo no servidor (situacao: {estado.get('servico', '?')}); veja:  {COMANDO} vps registros")
         v["porta_remota"] = int(estado.get("porta") or v["porta_remota"])

@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from .nucleo import (MOTOR, SAIDA_FALHA_MOTOR, SAIDA_INTERROMPIDO, SAIDA_REQUISITO, SISTEMA, Ambiente, ErroBraia,
+from .nucleo import (ARQ, MOTOR, SAIDA_FALHA_MOTOR, SAIDA_INTERROMPIDO, SAIDA_REQUISITO, SISTEMA, Ambiente, ErroBraia,
                      aviso, baixar_https, eco, ler_token, limpar_env_filho, mascarar, sha256_arquivo)
 
 _NOME_INSTALADOR = "install.ps1" if SISTEMA == "windows" else "install.sh"
@@ -233,6 +233,20 @@ class GuardaDoPath:
         return False
 
 
+def causa_conhecida(registro: Path) -> str:
+    """Explicacao para uma falha de instalacao do motor que ja foi vista e tem causa conhecida; senao, vazio."""
+    try:
+        texto = registro.read_text(encoding="utf-8", errors="replace")[-200_000:]
+    except OSError:
+        return ""
+    if "maturin" in texto and ("cargo" in texto or "rustc" in texto) and "Failed to build" in texto:
+        return (f"\n\n  CAUSA: neste sistema ({SISTEMA}-{ARQ}) uma dependencia do motor nao tem pacote pronto e precisaria ser "
+                "compilada (exige o conjunto de ferramentas Rust). Visto no macOS com processador Intel, com a dependencia "
+                "`cryptography`.\n  Esta versao da Braia nao tem suporte ao modo LOCAL neste sistema. Alternativa: o modo VPS, "
+                "em que o motor roda no seu servidor e este computador so abre a interface.")
+    return ""
+
+
 def instalar(amb: Ambiente, enxuto: bool = False, cancelado=lambda: False) -> int:
     """Instala o motor na versao fixada. Devolve os segundos gastos. Erro -> ErroBraia(21)."""
     if motor_alternativo():
@@ -309,8 +323,8 @@ def instalar(amb: Ambiente, enxuto: bool = False, cancelado=lambda: False) -> in
     segundos = int(time.monotonic() - t0)
     if proc.returncode != 0 or not instalado(amb):
         cauda = _cauda(registro, 15)
-        raise ErroBraia(f"a instalacao do motor falhou (codigo {proc.returncode}); ultimas linhas de {registro}:\n{cauda}",
-                        SAIDA_FALHA_MOTOR)
+        raise ErroBraia(f"a instalacao do motor falhou (codigo {proc.returncode}); ultimas linhas de {registro}:\n{cauda}"
+                        + causa_conhecida(registro), SAIDA_FALHA_MOTOR)
     eco(f"  motor instalado em {segundos} s")
     return segundos
 

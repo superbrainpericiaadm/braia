@@ -116,6 +116,71 @@ def _morrer_com_o_pai() -> None:
         pass
 
 
+def encerrar_sobras(amb: Ambiente, anotar=None, do_supervisor: int | None = None) -> int:
+    """Encerra o servidor e o agendador que sobraram de uma sessao cujo supervisor morreu de repente.
+
+    So os processos anotados no arquivo de estado desta instalacao E cuja linha de comando e a do
+    motor desta instalacao (depois de uma queda, um PID guardado pode ja ser de outro programa).
+    Com `do_supervisor`, so age se o arquivo de estado ainda for o da sessao daquele supervisor.
+    Devolve quantos processos encerrou."""
+    if SISTEMA == "windows":
+        return 0        # no Windows o Job encerra os filhos junto com o supervisor
+    dados = ler_execucao(amb)
+    if do_supervisor is not None and int(dados.get("pid") or 0) != do_supervisor:
+        return 0
+    marcas = [str(amb.rt)]
+    if motor.motor_alternativo():
+        marcas.append(str(motor.motor_alternativo()))
+    encerrados = 0
+    for nome, pid in (dados.get("filhos") or {}).items():
+        try:
+            pid = int(pid)
+        except (TypeError, ValueError):
+            continue
+        if pid_vivo(pid) and any(m in linha_de_comando(pid) for m in marcas):
+            if anotar:
+                anotar(f"encerrando {nome} que sobrou de uma execucao anterior (PID {pid})")
+            encerrados += 1
+            for sinal in (signal.SIGTERM, signal.SIGKILL):
+                try:
+                    os.killpg(pid, sinal)
+                except OSError:
+                    break
+                for _ in range(20):
+                    if not pid_vivo(pid):
+                        break
+                    time.sleep(0.25)
+    return encerrados
+
+
+def lancar_sentinela(amb: Ambiente):
+    """macOS nao avisa um filho da morte do pai (no Linux ha PR_SET_PDEATHSIG; no Windows, o Job).
+    Um processo pequeno fica lendo um canal cuja ponta de escrita so este supervisor segura: quando
+    o supervisor termina de qualquer forma (ate com `kill -9`), o canal fecha e a sentinela encerra
+    o servidor e o agendador que tiverem sobrado. Devolve o processo, ou None se nao deu para iniciar."""
+    from .cliente import env_proprio, proprio
+
+    try:
+        return subprocess.Popen(proprio("sentinela", amb.modo, str(os.getpid())), stdin=subprocess.PIPE,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                                close_fds=True, env=env_proprio())
+    except OSError:
+        return None
+
+
+def sentinela(amb: Ambiente, supervisor: int) -> int:
+    """Corpo da sentinela (ver lancar_sentinela): espera o fim do canal e encerra as sobras daquela sessao.
+    Num encerramento normal o supervisor ja parou os filhos e apagou o arquivo de estado: nada a fazer."""
+    try:
+        while os.read(0, 4096):
+            pass
+    except OSError:
+        pass
+    time.sleep(0.5)
+    encerrar_sobras(amb, do_supervisor=supervisor)
+    return 0
+
+
 class Supervisor:
     def __init__(self, amb: Ambiente, porta: int, agendador: bool = True, enxuto: bool = False, detalhado: bool = False,
                  parar_evento: threading.Event | None = None, ao_pronto=None, ao_iniciar_espera=None):
@@ -131,6 +196,7 @@ class Supervisor:
         self.registro = Registro(amb.registros / "servidor.log", na_tela=detalhado)
         self.inicio = ""
         self._job = None
+        self._sentinela = None
         self._pai = os.getppid()
 
     # ------------------------------------------------------------------ ciclo de vida
@@ -154,6 +220,8 @@ class Supervisor:
             self._sinais()
             if SISTEMA == "windows":
                 self._job = _job_matar_ao_fechar()
+            elif SISTEMA == "macos":
+                self._sentinela = lancar_sentinela(amb)
             # Pedido de parada que sobrou de uma sessao anterior: sai antes de qualquer espera, para que um
             # `braia parar` dado durante esta partida nao seja apagado por engano (ele tambem refaz o pedido).
             try:
@@ -219,6 +287,11 @@ class Supervisor:
             for arquivo in (amb.exec_arq, amb.parar_arq):
                 try:
                     arquivo.unlink()
+                except OSError:
+                    pass
+            if self._sentinela is not None:         # canal fechado com o estado ja apagado: a sentinela so sai
+                try:
+                    self._sentinela.stdin.close()
                 except OSError:
                     pass
             trava.soltar()
@@ -408,27 +481,7 @@ class Supervisor:
 
     def _limpar_orfaos(self) -> None:
         """Sobras de uma execucao que morreu de repente (a trava estava livre, entao nao ha outra viva)."""
-        if SISTEMA == "windows":
-            return      # no Windows o Job encerra os filhos junto com o supervisor
-        marcas = [str(self.amb.rt)]
-        if motor.motor_alternativo():
-            marcas.append(str(motor.motor_alternativo()))
-        for nome, pid in (ler_execucao(self.amb).get("filhos") or {}).items():
-            try:
-                pid = int(pid)
-            except (TypeError, ValueError):
-                continue
-            if pid_vivo(pid) and any(m in linha_de_comando(pid) for m in marcas):
-                self.registro.escrever("braia", f"encerrando {nome} que sobrou de uma execucao anterior (PID {pid})")
-                for sinal in (signal.SIGTERM, signal.SIGKILL):
-                    try:
-                        os.killpg(pid, sinal)
-                    except OSError:
-                        break
-                    for _ in range(20):
-                        if not pid_vivo(pid):
-                            break
-                        time.sleep(0.25)
+        encerrar_sobras(self.amb, anotar=lambda texto: self.registro.escrever("braia", texto))
 
     def _gravar_estado(self) -> None:
         dados = {"pid": os.getpid(), "modo": self.amb.modo, "porta": self.porta, "versao": VERSAO, "inicio": self.inicio,

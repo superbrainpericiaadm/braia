@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import baixar, cliente, motor, servico, vps
+from . import baixar, cliente, motor, servico, supervisor, vps
 from .nucleo import (COMANDO, MARCA, SAIDA_ERRO, SAIDA_INTERROMPIDO, SAIDA_USO, SISTEMA, TITULO, VERSAO, Ambiente,
                      ErroBraia, apagar_arvore, aviso, eco, em_execucao, garantir_token, gravar_atomico, informacoes_de_versao,
                      ler_execucao, ler_token, linha_de_comando, mascarar, preparar_processo, sonda)
@@ -126,7 +126,11 @@ def cmd_parar(a) -> int:
 
 def _parar_local(amb: Ambiente, calado: bool = False) -> int:
     if not em_execucao(amb):
-        if not calado:
+        # Sessao que caiu de repente: o que tiver sobrado do motor desta instalacao e encerrado aqui.
+        sobras = supervisor.encerrar_sobras(amb)
+        if sobras:
+            eco(f"a sessao anterior nao tinha encerrado normalmente: {sobras} processo(s) do motor que sobraram foram encerrados")
+        elif not calado:
             eco("nao ha Braia em execucao no modo local")
         return 0
     amb.estado.mkdir(parents=True, exist_ok=True)
@@ -487,6 +491,11 @@ def cmd_app(a) -> int:
     return 0
 
 
+def cmd_sentinela(a) -> int:
+    """Uso interno (macOS): ver supervisor.lancar_sentinela."""
+    return supervisor.sentinela(Ambiente(a.modo), a.supervisor)
+
+
 def cmd_vps(a) -> int:
     amb = Ambiente("local")
     acao = a.acao
@@ -766,6 +775,9 @@ def _analisador() -> argparse.ArgumentParser:
     s.add_argument("--apagar-dados", action="store_true")
     s.add_argument("--confirmo", action="store_true")
     novo("versao", cmd_versao).add_argument("--json", action="store_true")
+    s = novo("sentinela", cmd_sentinela)        # uso interno
+    s.add_argument("modo", choices=["local", "vps"])
+    s.add_argument("supervisor", type=int)
 
     s = novo("servico", cmd_servico, apelidos=("serviço",))
     s.add_argument("acao", choices=["instalar", "desinstalar", "estado", "registros", "iniciar", "parar", "reiniciar",
