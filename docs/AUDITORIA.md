@@ -161,6 +161,8 @@ responsável; releases `v0.3.0` e `v0.3.1` publicadas como pré-release.
 | 45863680911 | prova com o motor real, Windows limpo, release 0.3.0 | instalou e iniciou em 396 s; o roteiro parou depois por um erro do próprio roteiro |
 | 45866854876 (0.3.1, `be67ea5`) | build e testes da 0.3.1 | seis plataformas aprovadas (o macOS Apple Silicon na segunda tentativa: na primeira o GitHub não entregou executor em 15 min); rascunho `v0.3.1` |
 | 45870633374 | prova com o motor real, Windows limpo, **rascunho** 0.3.1, pela variante de acesso com credencial | 40 passaram, 2 falharam (abaixo) |
+| 45872062085 (tag `v0.3.1`) | execução que a publicação da release dispara, com o mesmo código | cinco plataformas aprovadas; macOS Intel com 100 de 108: o defeito A, abaixo. Repetido em seguida (ver o resultado na página da execução) |
+| 45873785276 | prova com o motor real, Windows limpo, release 0.3.1 **publicada**, pelo comando público | 40 passaram, 2 falharam: uma falha falsa do roteiro e o defeito B (abaixo) |
 
 ### Defeito encontrado com o motor real no Windows (corrigido na 0.3.1)
 
@@ -179,18 +181,26 @@ nenhum `hermes` novo, e voltou idêntico após desinstalar) e a própria máquin
 ### O que a prova com o motor real cobriu (Windows limpo, 0.3.1)
 
 Comando de uma linha → download, SHA-256, motor de verdade (Hermes Agent 0.21.7, 3,04 GB) → primeira
-resposta em 396 s → escuta só em 127.0.0.1 → nenhuma variável de ambiente criada ou alterada, nada
+resposta em 396 s (499 s na segunda prova) → escuta só em 127.0.0.1 → nenhuma variável de ambiente criada ou alterada, nada
 registrado para iniciar sozinho → encerrar o processo fecha a porta e não deixa processo → o comando
-`braia` inicia de novo em 7 s sem reinstalar o motor → reinstalar sem iniciar preserva credencial,
+`braia` inicia de novo em 7 s sem reinstalar o motor → `braia parar` encerra em 2 s com código 0 → reinstalar sem iniciar preserva credencial,
 configuração e motor → desinstalar devolve o PATH e o ambiente exatamente ao que eram → nenhuma
 credencial (de acesso ou de download) em telas e registros.
 
-### Defeitos conhecidos, ainda abertos
+### Defeitos da 0.3.1 (correção preparada no ramo `v0.3.2`, ainda não publicada)
 
-| # | Defeito | Onde apareceu | Efeito |
+| # | Defeito | Onde apareceu | Efeito e causa |
 |---|---|---|---|
-| A | `braia parar` terminou com código diferente de zero | prova no Windows limpo, com o comando dado 3 s depois da primeira resposta da segunda partida | a parada em si funcionou (porta fechada, Braia encerrada com código 0, nenhum processo); a mensagem não foi guardada. Na máquina A, com o comando dado 12 s depois da partida, terminou com código 0 em 5 s. Causa não apurada |
-| B | `-Desinstalar -ApagarDados` diz "dados removidos", mas deixa arquivos | prova no Windows limpo | ficaram 277 MB em `%LOCALAPPDATA%\braia-testes` e a pasta de descarte `braia-testes.removendo-*` (9 MB). **Causa:** o Git grava os pacotes de `hermes\hermes-agent\.git\objects` como somente leitura (na máquina A: 6 arquivos, 277 MB), e a remoção (`shutil.rmtree(..., ignore_errors=True)`) pula o que não consegue apagar sem avisar. Fora da pasta da Braia ficam também o cache do `uv` (`%APPDATA%\uv`, 58 MB) e, quando instalado, o aplicativo de mesa |
+| A | `braia parar` dado enquanto a Braia ainda está iniciando se perde | bancada do macOS Intel, na execução da tag `v0.3.1`, logo depois de uma queda forçada (`kill -9`); nas outras quatro execuções do macOS o mesmo trecho passou | o comando esperou 90 s, terminou com código 1 ("a Braia (PID …) nao encerrou em 90 s") e a Braia continuou rodando. **Causa:** ao partir, a Braia apaga o pedido de parada que encontra (pode ser sobra de uma sessão anterior) e só depois grava o próprio PID; um pedido feito nessa janela é apagado e o sinal vai para o PID da sessão que caiu. A janela dura enquanto a partida limpa processos de uma queda anterior (até 10 s por processo); numa partida comum é de milésimos de segundo. Vale para as três plataformas |
+| B | `-Desinstalar -ApagarDados` diz "dados removidos", mas deixa arquivos (Windows) | as duas provas no Windows limpo | ficaram 6 arquivos, 278 MB, em `%LOCALAPPDATA%\braia-testes\hermes\hermes-agent\.git\objects\pack`. **Causa:** o Git grava esses pacotes como somente leitura, e a remoção (`shutil.rmtree(..., ignore_errors=True)`) pula o que não consegue apagar sem avisar. Desinstalar preservando os dados deixa os mesmos arquivos. Fora da pasta da Braia ficam, por desenho, o cache do `uv` (`%APPDATA%\uv`, 58 MB) e, quando instalado, o aplicativo de mesa |
+
+**Falha falsa do roteiro da prova (não é defeito do produto).** Nas duas provas a linha "braia parar
+terminou com código 0" saiu como falha. A tela guardada na segunda prova mostra o contrário: código
+0, "Braia encerrada", em 2 s. O erro era do roteiro (`testes/provar-release.ps1`): a variável do
+resultado tinha o mesmo nome de uma variável interna da função de conferência. Corrigido.
+
+A pasta `braia-testes.removendo-*` (9 MB) listada logo após a desinstalação é a pasta de descarte do
+executável em uso; o próprio programa a apaga alguns segundos depois (a bancada confere isso).
 
 ## Validações pendentes
 
@@ -203,7 +213,7 @@ credencial (de acesso ou de download) em telas e registros.
 | 5 | Execução em distribuição com glibc antiga (por exemplo, Ubuntu 22.04) | o servidor de testes tem glibc 2.43 | exigência medida: glibc 2.17 no x64 e **2.35 no ARM64** |
 | 6 | Assinatura de código e notarização | não há certificado | ver "Limites conhecidos" em `ARQUITETURA.md` |
 | 7 | Aplicativo de mesa instalado pelo `install.ps1` (Windows x64, modo local) | bloco acrescentado por outra frente de trabalho; as bancadas e a prova o pulam (`BRAIA_BASE` ou `BRAIA_SEM_APP=1`) | visto funcionando na máquina A |
-| 8 | Causa do defeito A e correção do defeito B | acima | a prova passa a guardar a tela do `braia parar` |
+| 8 | Publicar a correção dos defeitos A e B | a 0.3.2 depende de passar no GitHub Actions e de autorização para publicar | correções e testes no ramo `v0.3.2` |
 
 Itens da lista original já cobertos: Windows Service, macOS, ARM64, primeira execução do fluxo,
 release em rascunho e comando de uma linha do Windows contra o GitHub real.

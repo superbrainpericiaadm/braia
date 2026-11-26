@@ -71,8 +71,8 @@ nem mostrar segredo.
 Cada plataforma foi compilada e testada no executor nativo dela, no GitHub Actions (versão 0.3.1).
 "Motor simulado" quer dizer que a bancada troca o Hermes Agent por um programa de teste; o motor real
 foi exercitado no Linux x64 (dois modos) e no Windows x64 (modo local). Há dois defeitos conhecidos
-no Windows, ainda abertos: o código de saída do `braia parar` em um ensaio e arquivos que sobram ao
-desinstalar apagando os dados. O detalhe, os comandos de verificação, os resultados e o que continua
+na 0.3.1, com correção preparada no ramo `v0.3.2` (ainda não publicada): `braia parar` dado durante a partida se
+perde, e desinstalar no Windows deixa 278 MB de arquivos somente leitura do motor. O detalhe, os comandos de verificação, os resultados e o que continua
 pendente estão em [docs/AUDITORIA.md](docs/AUDITORIA.md).
 
 ## Documentação

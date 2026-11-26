@@ -63,13 +63,15 @@ if ($Privado) {
 $script:Passou = 0; $script:Falhou = 0; $script:Falhas = @(); $script:NumFilho = 0; $script:SAIDA = ''
 function Ok([string]$d) { $script:Passou++; Write-Host "PASSOU  $d" }
 function Nok([string]$d, [string]$detalhe = '') { $script:Falhou++; $script:Falhas += $d; Write-Host "FALHOU  $d"; if ($detalhe) { Write-Host "        $detalhe" } }
-function Confere([string]$d, [scriptblock]$c) { $r = $false; try { $r = [bool](& $c) } catch { $r = $false }; if ($r) { Ok $d } else { Nok $d ("condicao: " + $c.ToString().Trim()) } }
-function Nega([string]$d, [scriptblock]$c) { $r = $true; try { $r = [bool](& $c) } catch { $r = $false }; if ($r) { Nok $d ("nao deveria: " + $c.ToString().Trim()) } else { Ok $d } }
+# As conferencias rodam o bloco de quem chama DENTRO da funcao: os nomes internos sao proprios (__ok, __d, __c)
+# para nunca esconder uma variavel usada no bloco. Um $r interno fez "braia parar terminou com codigo 0" falhar a toa.
+function Confere([string]$__d, [scriptblock]$__c) { $__ok = $false; try { $__ok = [bool](& $__c) } catch { $__ok = $false }; if ($__ok) { Ok $__d } else { Nok $__d ("condicao: " + $__c.ToString().Trim()) } }
+function Nega([string]$__d, [scriptblock]$__c) { $__ok = $true; try { $__ok = [bool](& $__c) } catch { $__ok = $false }; if ($__ok) { Nok $__d ("nao deveria: " + $__c.ToString().Trim()) } else { Ok $__d } }
 function Texto-Em([string]$arquivo, [string]$trecho) { return [bool](Select-String -LiteralPath $arquivo -SimpleMatch -Pattern $trecho -Quiet -ErrorAction SilentlyContinue) }
 function Tem-Texto([string]$d, [string]$trecho) { if (Texto-Em $script:SAIDA $trecho) { Ok $d } else { Nok $d "nao achei '$trecho' em $($script:SAIDA)" } }
-function Esperar([int]$segundos, [scriptblock]$c) {
-  $fim = (Get-Date).AddSeconds($segundos)
-  while ((Get-Date) -lt $fim) { $r = $false; try { $r = [bool](& $c) } catch { $r = $false }; if ($r) { return $true }; Start-Sleep -Milliseconds 500 }
+function Esperar([int]$__segundos, [scriptblock]$__c) {
+  $__fim = (Get-Date).AddSeconds($__segundos)
+  while ((Get-Date) -lt $__fim) { $__ok = $false; try { $__ok = [bool](& $__c) } catch { $__ok = $false }; if ($__ok) { return $true }; Start-Sleep -Milliseconds 500 }
   return $false
 }
 function Sha([string]$arquivo) { return (Get-FileHash -LiteralPath $arquivo -Algorithm SHA256).Hash.ToLowerInvariant() }
@@ -264,12 +266,12 @@ try {
   Tem-Texto 'a segunda partida informa que iniciou com sucesso' 'iniciou com sucesso ..... SIM'
   Nega 'a segunda partida nao reinstala o motor' { Texto-Em $script:SAIDA 'instalando o motor' }
   $tParar = Get-Date
-  $r = Executar $Bin 'parar' 120
+  $parar = Executar $Bin 'parar' 120
   # A tela do parar fica guardada: na primeira prova ele saiu com codigo diferente de zero e nao havia o que ler.
-  $telaParar = "codigo: {0} (0x{0:X8}) em {1} s`r`n--- saida`r`n{2}`r`n--- erro`r`n{3}" -f $r.Codigo, [int]((Get-Date) - $tParar).TotalSeconds, $r.Saida, $r.Erro
+  $telaParar = "codigo: {0} (0x{0:X8}) em {1} s`r`n--- saida`r`n{2}`r`n--- erro`r`n{3}" -f $parar.Codigo, [int]((Get-Date) - $tParar).TotalSeconds, $parar.Saida, $parar.Erro
   Set-Content -LiteralPath (Join-Path $Telas '04b-parar.txt') -Value $telaParar -Encoding utf8
-  Write-Host ("        braia parar: codigo {0} (0x{0:X8}) em {1} s | saida: {2} | erro: {3}" -f $r.Codigo, [int]((Get-Date) - $tParar).TotalSeconds, ($r.Saida.Trim() -replace '\s+', ' '), (($r.Erro.Trim() -replace '\s+', ' ') -replace '[^\x20-\x7E]', '?'))
-  Confere 'braia parar terminou com codigo 0' { $r.Codigo -eq 0 }
+  Write-Host ("        braia parar: codigo {0} (0x{0:X8}) em {1} s | saida: {2} | erro: {3}" -f $parar.Codigo, [int]((Get-Date) - $tParar).TotalSeconds, ($parar.Saida.Trim() -replace '\s+', ' '), (($parar.Erro.Trim() -replace '\s+', ' ') -replace '[^\x20-\x7E]', '?'))
+  Confere 'braia parar terminou com codigo 0' { $parar.Codigo -eq 0 }
   if (Esperar 60 { -not (Porta-Aberta) }) { Ok 'a porta fechou depois do braia parar' } else { Nok 'a porta fechou depois do braia parar' }
   [void]$pBraia.WaitForExit(60000)
   Confere 'a Braia em primeiro plano terminou com codigo 0' { $pBraia.HasExited -and $pBraia.ExitCode -eq 0 }
@@ -308,6 +310,7 @@ try {
       Write-Host ("          {0,5} MB  {1}{2}" -f [int]($f.Length / 1MB), $f.FullName.Substring($Base.Length + 1), $(if ($f.IsReadOnly) { '  [somente leitura]' } else { '' }))
     }
   }
+  if (Esperar 30 { @(Get-ChildItem -LiteralPath (Split-Path -Parent $Base) -Force -Filter 'braia-testes.removendo-*' -ErrorAction SilentlyContinue).Count -eq 0 }) { Ok 'a pasta de descarte do executavel em uso sumiu' } else { Nok 'a pasta de descarte do executavel em uso sumiu' }
   $AmbFim = Ambiente-Do-Usuario
   Confere 'o PATH do usuario voltou exatamente ao que era' { ([string]$AmbFim['Path']) -ceq $PathAntes }
   Confere 'o ambiente do usuario voltou ao que era' { @($AmbFim.Keys | Where-Object { -not $AmbAntes.ContainsKey($_) }).Count -eq 0 -and @($AmbAntes.Keys | Where-Object { $AmbFim[$_] -cne $AmbAntes[$_] }).Count -eq 0 }
