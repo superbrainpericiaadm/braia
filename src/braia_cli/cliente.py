@@ -64,8 +64,14 @@ def _console_windows() -> bool:
         import ctypes
         import msvcrt
 
+        k = ctypes.windll.kernel32
+        k.GetConsoleWindow.restype = ctypes.c_void_p
+        if not k.GetConsoleWindow():
+            # Console sem janela: o processo foi criado oculto por uma automacao. A entrada ainda e um
+            # "console", mas nao ha ninguem para responder; perguntar ali e esperar para sempre.
+            return False
         modo = ctypes.c_ulong()
-        return bool(ctypes.windll.kernel32.GetConsoleMode(msvcrt.get_osfhandle(sys.stdin.fileno()), ctypes.byref(modo)))
+        return bool(k.GetConsoleMode(msvcrt.get_osfhandle(sys.stdin.fileno()), ctypes.byref(modo)))
     except Exception:
         return False
 

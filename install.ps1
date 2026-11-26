@@ -119,7 +119,22 @@ $BraiaOpcoes = @{
   # ---------------------------------------------------------------------------- modo (LOCAL, VPS ou servidor)
   function Ha-Terminal {      # ha uma pessoa numa janela de console? (colado com `irm | iex`, a entrada continua sendo o teclado)
     if ($env:BRAIA_NAO_INTERATIVO -eq '1') { return $false }
-    try { return ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) } catch { return $false }
+    try {
+      if (-not [Environment]::UserInteractive -or [Console]::IsInputRedirected) { return $false }
+      # PowerShell iniciado com -NonInteractive (automacao): nao ha a quem perguntar.
+      foreach ($a in [Environment]::GetCommandLineArgs()) { if ($a -match '^[-/]non') { return $false } }
+      # Console sem janela (processo criado oculto): a pergunta ficaria esperando para sempre.
+      return (Ha-Janela-De-Console)
+    } catch { return $false }
+  }
+  function Ha-Janela-De-Console {
+    try {
+      $tipo = 'Braia.Instalador.Console' -as [type]
+      if (-not $tipo) {
+        $tipo = Add-Type -Namespace 'Braia.Instalador' -Name 'Console' -PassThru -ErrorAction Stop -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();'
+      }
+      return ($tipo::GetConsoleWindow() -ne [IntPtr]::Zero)
+    } catch { return $true }      # sem como conferir (ambiente restrito), vale o que ja se sabia
   }
   function Modo-Ja-Instalado {      # 'local' ou 'vps' quando ha instalacao deste usuario; '' quando nao ha
     $base = if ($env:BRAIA_BASE) { $env:BRAIA_BASE } else { Join-Path $env:LOCALAPPDATA $Marca }
@@ -577,12 +592,15 @@ $BraiaOpcoes = @{
       $rc = -1
       try {
         if ($E.Token) { $env:BRAIA_DOWNLOAD_TOKEN = $E.Token }
+        $semTerminal = (-not $env:BRAIA_NAO_INTERATIVO) -and -not (Ha-Terminal)
+        if ($semTerminal) { $env:BRAIA_NAO_INTERATIVO = '1' }      # so durante esta chamada
         $ErrorActionPreference = 'Continue'       # a saida do braia vai direto para a janela
         & $ExeChamado @argumentos
         $rc = $LASTEXITCODE
       } finally {
         $ErrorActionPreference = 'Stop'
         Remove-Item Env:BRAIA_DOWNLOAD_TOKEN -ErrorAction SilentlyContinue
+        if ($semTerminal) { Remove-Item Env:BRAIA_NAO_INTERATIVO -ErrorAction SilentlyContinue }
       }
       if ($rc -eq 0) {
         if ($jaRodando) {

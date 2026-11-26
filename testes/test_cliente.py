@@ -352,6 +352,20 @@ class NomeDoComando(unittest.TestCase):
         self.assertNotIn('"$d/' + nucleo.DADOS["comando"] + '"', vps._ROTEIRO_SERVIDOR)
 
 
+@unittest.skipUnless(os.name == "nt", "console sem janela e coisa do Windows")
+class ConsoleOculto(unittest.TestCase):
+    def test_console_sem_janela_nao_e_terminal_interativo(self):
+        # Processo criado oculto (CREATE_NO_WINDOW), como numa automacao: a entrada e um console, mas ninguem responde.
+        import subprocess
+
+        fonte = str(Path(cli.__file__).resolve().parents[1])
+        env = {k: v for k, v in os.environ.items() if k != "BRAIA_NAO_INTERATIVO"}
+        env["PYTHONPATH"] = fonte
+        codigo = "import sys; from braia_cli import cliente; sys.exit(7 if cliente.interativo() else 0)"
+        r = subprocess.run([sys.executable, "-c", codigo], env=env, creationflags=0x08000000, timeout=120)
+        self.assertEqual(r.returncode, 0, "num console sem janela as perguntas tem de ser dispensadas, nao esperar para sempre")
+
+
 class FecharApp(Isolado):
     def test_instalacao_portatil_nunca_fecha_aplicativo(self):
         # Em pasta propria (bancada ou uso portatil) nao ha aplicativo de mesa desta instalacao: nada e encerrado.

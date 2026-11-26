@@ -43,6 +43,11 @@ onde ela vai rodar, instala, cria o atalho e abre a interface.
   `braia vps remover-servidor` informa o modo em que o computador realmente está; e o aviso sobre o
   motor que já estava em execução durante uma reinstalação não fala mais em "versão anterior" quando
   não houve troca de versão.
+- **Windows: execução sem janela não fica esperando resposta.** Num console sem janela (processo
+  criado oculto por uma automação) ou num PowerShell iniciado com `-NonInteractive`, o instalador e o
+  `braia` passam a se reconhecer como não interativos: a pergunta opcional sobre o provedor de IA é
+  dispensada (a etapa fica informada como pendente) e a falta de `-Modo` vira erro claro. Antes, a
+  pergunta ficava esperando para sempre.
 - **Falha conhecida explicada.** No macOS com processador Intel o motor 0.21.7 não instala
   (a dependência `cryptography` não tem pacote pronto e exigiria compilar com Rust): o erro
   agora diz isso e aponta o modo VPS como alternativa.
