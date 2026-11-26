@@ -5,7 +5,8 @@
 #
 #   bash testes/provar-reinicio.sh [--repositorio org/repo] [--versao X.Y.Z] [--pasta DIR] [--privado]
 #
-#   1. instala o servico no host descartavel (modo servidor), com o executavel da release conferido;
+#   1. instala o servico num host minimo (sem git, nftables, curl nem libatomic1) com o roteiro que o
+#      modo VPS envia ao servidor, usando o executavel da release conferido;
 #   2. cria uma tarefa de verdade no agendador do motor (sem IA) e espera a primeira execucao;
 #   3. reinicia o sistema (docker restart: o systemd encerra tudo e sobe de novo) e NAO roda nenhum
 #      comando da Braia: o servico tem de voltar sozinho, com os dados, e a tarefa tem de continuar;
@@ -73,7 +74,7 @@ cat > "$PASTA/Dockerfile" <<'DOCKERFILE'
 FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update -qq \
- && apt-get install -y -qq --no-install-recommends systemd systemd-sysv dbus ca-certificates curl git nftables iproute2 procps sudo xz-utils unzip bzip2 >/dev/null \
+ && apt-get install -y -qq --no-install-recommends systemd systemd-sysv dbus ca-certificates iproute2 procps sudo xz-utils unzip bzip2 >/dev/null \
  && rm -rf /var/lib/apt/lists/*
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]
@@ -84,12 +85,22 @@ docker run -d --name "$NOME" --hostname braia-descartavel --privileged --cgroupn
 if esperar 120 no_host systemctl is-active multi-user.target; then ok "o host descartavel subiu com o systemd como processo 1 ($(no_host cat /proc/1/comm | tr -d '\r'))"
 else nok "o host descartavel subiu com o systemd como processo 1" "$(no_host systemctl is-system-running 2>&1 | tr -d '\r')"; no_host systemctl --failed --no-legend 2>&1 | head -5; exit 1; fi
 
-echo "-- 2. instalar o servico (modo servidor) e criar uma tarefa de verdade no agendador do motor"
-docker cp "$PASTA/dl/$ARQUIVO" "$NOME:/root/braia-testes" && no_host chmod 755 /root/braia-testes
-timeout 2700 docker exec "$NOME" /root/braia-testes servico instalar --porta "$PORTA" > "$TELAS/01-instalar-servico.txt" 2>&1; RC=$?
+echo "-- 2. instalar o servico com o roteiro que o modo VPS envia ao servidor, e criar uma tarefa de verdade no agendador"
+# O host e minimo de proposito: sem git, nftables, curl nem libatomic1. O roteiro e o mesmo que o
+# `braia` do computador do cliente envia pelo SSH (tirado do codigo deste ramo) e roda como root.
+PYTHONPATH="$RAIZ/src" python3 -c "import sys; from braia_cli import vps; sys.stdout.write(vps._ROTEIRO_SERVIDOR)" > "$PASTA/provisionar.sh" \
+  || { echo "nao consegui gerar o roteiro do servidor a partir do codigo" >&2; exit 2; }
+no_host mkdir -p /root/envio
+docker cp "$PASTA/dl/$ARQUIVO" "$NOME:/root/envio/braia" && docker cp "$PASTA/provisionar.sh" "$NOME:/root/envio/provisionar.sh"
+confere "o host comeca sem a biblioteca libatomic (imagem minima de servidor)" sh -c "! docker exec $NOME sh -c 'ldconfig -p | grep -q libatomic.so.1'"
+timeout 2700 docker exec "$NOME" sh /root/envio/provisionar.sh /root/envio/braia "$PORTA" "" 0 > "$TELAS/01-instalar-servico.txt" 2>&1; RC=$?
 tail -12 "$TELAS/01-instalar-servico.txt" | cut -c1-200
 [ "$RC" = 0 ] && ok "o servico foi instalado (codigo 0)" || nok "o servico foi instalado" "codigo $RC; veja $TELAS/01-instalar-servico.txt"
+confere "o roteiro instalou os pacotes que faltavam no servidor, inclusive a libatomic1" grep -Eq 'instalando pacotes do sistema que faltam:.*libatomic1' "$TELAS/01-instalar-servico.txt"
+confere "a biblioteca de que o Node do motor precisa esta instalada" no_host sh -c 'ldconfig -p | grep -q libatomic.so.1'
 confere "a instalacao informa que iniciou com sucesso" grep -q 'iniciou com sucesso ..... SIM' "$TELAS/01-instalar-servico.txt"
+confere "as dicas de operacao usam o comando publicado no servidor (braia-testes)" grep -q 'sudo braia-testes servico estado' "$TELAS/01-instalar-servico.txt"
+confere "o comando braia-testes esta no PATH do servidor e aponta para o executavel instalado" sh -c "[ \"\$(docker exec $NOME readlink /usr/local/bin/braia-testes | tr -d '\r')\" = $EXE_SERVIDOR ] && docker exec $NOME test -x $EXE_SERVIDOR"
 confere "o servico esta ativo" ativo
 confere "o servico esta habilitado para iniciar com o sistema" sh -c "[ \"\$(docker exec $NOME systemctl is-enabled braia-testes | tr -d '\r')\" = enabled ]"
 confere "o motor instalado e o de verdade e responde" responde

@@ -94,7 +94,7 @@ Ao terminar, apague a variável (`unset GH_TOKEN`; no PowerShell, `Remove-Item E
 
 | | Requisito |
 |---|---|
-| Linux | x64 ou ARM64 com glibc (Ubuntu, Debian, Fedora e semelhantes; Alpine/musl é recusado). `curl` e um programa de SHA-256 (`sha256sum`, `shasum` ou `openssl`). Para o motor: `bash`, `git` e 6 GB livres. No modo servidor: systemd e `nftables` (o instalador instala `git` e `nftables` se faltarem, salvo com `--sem-pacotes`). |
+| Linux | x64 ou ARM64 com glibc (Ubuntu, Debian, Fedora e semelhantes; Alpine/musl é recusado). `curl` e um programa de SHA-256 (`sha256sum`, `shasum` ou `openssl`). Para o motor: `bash`, `git`, a biblioteca `libatomic1` (`libatomic` no Fedora/RHEL; já vem na maioria das instalações) e 6 GB livres. No modo servidor: systemd e `nftables` (o instalador instala `git` e `nftables` se faltarem, salvo com `--sem-pacotes`). No modo VPS, o que faltar no servidor (`git`, `nftables`, `curl`, `libatomic1`) é instalado pelo SSH. |
 | macOS | Intel ou Apple Silicon. `curl` e `shasum` já vêm no sistema. Para o motor: `git` (Xcode Command Line Tools) e 6 GB livres. |
 | Windows | Windows 10 ou 11, x64 ou ARM64, com Windows PowerShell 5.1 ou mais novo. 6 GB livres. |
 

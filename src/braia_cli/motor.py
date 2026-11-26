@@ -69,6 +69,19 @@ def instalado(amb: Ambiente) -> bool:
     return caminho_bin(amb) is not None and commit_instalado(amb) == MOTOR["commit"]
 
 
+def falta_biblioteca(nome: str) -> bool:
+    """True so quando o proprio sistema informa que a biblioteca nao esta instalada (`ldconfig -p`).
+    Sem como perguntar, nao acusa: uma falta inventada impediria uma instalacao que funcionaria."""
+    for prog in ("/sbin/ldconfig", "/usr/sbin/ldconfig", "ldconfig"):
+        try:
+            r = subprocess.run([prog, "-p"], capture_output=True, text=True, timeout=20, env=limpar_env_filho(dict(os.environ)))
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if r.returncode == 0 and "=>" in (r.stdout or ""):
+            return nome not in r.stdout
+    return False
+
+
 def requisitos(amb: Ambiente) -> None:
     """Confere o que o instalador do motor precisa. Nao altera nada."""
     faltas = []
@@ -76,6 +89,11 @@ def requisitos(amb: Ambiente) -> None:
         for prog, pacote in (("bash", "bash"), ("curl", "curl"), ("git", "git")):
             if not shutil.which(prog):
                 faltas.append(f"falta o programa '{prog}' (instale o pacote {pacote})")
+    if SISTEMA == "linux" and falta_biblioteca("libatomic.so.1"):
+        # Comum em imagens minimas de servidor. O instalador do motor tentaria `sudo apt-get install`, que
+        # a conta de um servico nao pode usar: o servico cairia na partida com um erro dificil de ler.
+        faltas.append("falta a biblioteca libatomic.so.1, de que o Node do motor precisa "
+                      "(Debian/Ubuntu: sudo apt-get install -y libatomic1 | Fedora/RHEL: sudo dnf install -y libatomic)")
     pasta = amb.base
     while not pasta.exists() and pasta != pasta.parent:
         pasta = pasta.parent

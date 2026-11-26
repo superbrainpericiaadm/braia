@@ -378,6 +378,33 @@ class ExecutavelInstalado(Isolado):
         self.assertEqual(PurePosixPath(vps.EXE_REMOTO).name, nucleo.DADOS["comando"])
 
 
+class BibliotecaDoNode(unittest.TestCase):
+    def _ldconfig(self, saida: str):
+        from braia_cli import motor
+
+        return mock.patch.object(motor.subprocess, "run", return_value=mock.Mock(returncode=0, stdout=saida))
+
+    def test_so_acusa_quando_o_sistema_informa_que_falta(self):
+        from braia_cli import motor
+
+        with self._ldconfig("\tlibc.so.6 (libc6,x86-64) => /lib/x86_64-linux-gnu/libc.so.6\n"):
+            self.assertTrue(motor.falta_biblioteca("libatomic.so.1"))
+        with self._ldconfig("\tlibatomic.so.1 (libc6,x86-64) => /lib/x86_64-linux-gnu/libatomic.so.1\n"):
+            self.assertFalse(motor.falta_biblioteca("libatomic.so.1"))
+
+    def test_sem_como_perguntar_nao_acusa(self):
+        from braia_cli import motor
+
+        with mock.patch.object(motor.subprocess, "run", side_effect=OSError("sem ldconfig")):
+            self.assertFalse(motor.falta_biblioteca("libatomic.so.1"))
+        with self._ldconfig(""):
+            self.assertFalse(motor.falta_biblioteca("libatomic.so.1"))
+
+    def test_a_instalacao_pelo_ssh_instala_a_biblioteca_que_falta(self):
+        self.assertIn("grep -q 'libatomic[.]so[.]1' || faltam=", vps._ROTEIRO_SERVIDOR)
+        self.assertIn("atomic=libatomic1", vps._ROTEIRO_SERVIDOR)
+
+
 class FecharApp(Isolado):
     def test_instalacao_portatil_nunca_fecha_aplicativo(self):
         # Em pasta propria (bancada ou uso portatil) nao ha aplicativo de mesa desta instalacao: nada e encerrado.

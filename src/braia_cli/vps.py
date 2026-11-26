@@ -251,8 +251,12 @@ faltam=""
 for p in git nft curl; do
   command -v "$p" >/dev/null 2>&1 || [ -x "/usr/sbin/$p" ] || [ -x "/sbin/$p" ] || faltam="$faltam $p"
 done
+# O Node que o motor traz precisa da biblioteca libatomic, ausente em imagens minimas de servidor:
+# sem ela o servico nao sobe, e a conta do servico nao tem como instala-la.
+( /sbin/ldconfig -p 2>/dev/null || ldconfig -p 2>/dev/null ) | grep -q 'libatomic[.]so[.]1' || faltam="$faltam libatomic"
 if [ -n "$faltam" ]; then
-  pacotes="$(echo "$faltam" | sed 's/ nft/ nftables/')"
+  atomic=libatomic1; command -v apt-get >/dev/null 2>&1 || command -v zypper >/dev/null 2>&1 || atomic=libatomic
+  pacotes="$(echo "$faltam" | sed "s/ nft/ nftables/; s/ libatomic/ $atomic/")"
   echo "  instalando pacotes do sistema que faltam:$pacotes"
   if command -v apt-get >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get update -qq </dev/null >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $pacotes </dev/null >/dev/null
   elif command -v dnf >/dev/null 2>&1; then dnf install -y -q $pacotes </dev/null >/dev/null

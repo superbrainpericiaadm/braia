@@ -48,6 +48,11 @@ onde ela vai rodar, instala, cria o atalho e abre a interface.
   `braia` passam a se reconhecer como não interativos: a pergunta opcional sobre o provedor de IA é
   dispensada (a etapa fica informada como pendente) e a falta de `-Modo` vira erro claro. Antes, a
   pergunta ficava esperando para sempre.
+- **Servidor Linux mínimo.** Em imagens mínimas (visto no Ubuntu 24.04 mínimo) falta a biblioteca
+  `libatomic1`, de que o Node do motor precisa: o serviço caía na partida com um erro difícil de ler.
+  O modo VPS agora instala a biblioteca junto com os outros pacotes que faltam no servidor; nos
+  outros caminhos a falta aparece antes de qualquer alteração, com o comando para resolver. Achado
+  na prova de reinício em host descartável.
 - **Falha conhecida explicada.** No macOS com processador Intel o motor 0.21.7 não instala
   (a dependência `cryptography` não tem pacote pronto e exigiria compilar com Rust): o erro
   agora diz isso e aponta o modo VPS como alternativa.
