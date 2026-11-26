@@ -128,6 +128,8 @@ def encerrar_sobras(amb: Ambiente, anotar=None, do_supervisor: int | None = None
     dados = ler_execucao(amb)
     if do_supervisor is not None and int(dados.get("pid") or 0) != do_supervisor:
         return 0
+    if not dados.get("filhos"):
+        return 0        # sessao encerrada normalmente (ou nunca iniciada): nao ha o que procurar
     marcas = [str(amb.rt)]
     if motor.motor_alternativo():
         marcas.append(str(motor.motor_alternativo()))
