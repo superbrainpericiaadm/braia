@@ -1,0 +1,113 @@
+# Braia - monta a release em RASCUNHO do aplicativo de mesa com os pacotes de uma execucao ja
+# terminada do fluxo "Braia - aplicativo de mesa", sem compilar de novo.
+#
+# Para quando os pacotes existem mas o rascunho automatico nao saiu (por exemplo: a execucao foi
+# cancelada antes do fim, ou um dos sistemas ficou de fora). A copia e feita dentro do GitHub,
+# porque cada pacote passa de 1 GB. Entra o que a execucao tiver; o que faltar fica de fora, e as
+# notas dizem qual pacote teve a prova de abertura aprovada.
+#
+# Este fluxo NUNCA publica: cria ou atualiza um rascunho, e recusa mexer em release ja publicada.
+name: Braia - release do aplicativo a partir de uma execucao
+
+on:
+  workflow_dispatch:
+    inputs:
+      execucao:
+        description: ID da execucao do fluxo do aplicativo que tem os pacotes (o numero no endereco dela)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  rascunho:
+    name: Release em rascunho
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EXECUCAO: ${{ inputs.execucao }}
+    steps:
+      - name: Baixar os pacotes da execucao
+        run: |
+          set -euo pipefail
+          [[ "$EXECUCAO" =~ ^[0-9]+$ ]] || { echo "::error::ID de execucao invalido: $EXECUCAO"; exit 1; }
+          gh run view "$EXECUCAO" --repo "$GITHUB_REPOSITORY" --json workflowName,headSha,conclusion,url \
+            --jq '"fluxo: \(.workflowName) | commit: \(.headSha) | resultado: \(.conclusion) | \(.url)"'
+          echo "COMMIT=$(gh run view "$EXECUCAO" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)" >> "$GITHUB_ENV"
+          echo "ENDERECO=$(gh run view "$EXECUCAO" --repo "$GITHUB_REPOSITORY" --json url --jq .url)" >> "$GITHUB_ENV"
+          mkdir -p recebido dist
+          gh run download "$EXECUCAO" --repo "$GITHUB_REPOSITORY" --pattern 'app-*' --dir recebido
+          find recebido -type f -printf '%12s  %p\n' | sort -k2
+          df -h . | tail -1
+      - name: Montar a pasta da release (pacotes, SHA256SUMS.txt e notas)
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          # Os pacotes ficam na raiz de cada artefato; as evidencias, em subpastas.
+          while IFS= read -r -d '' f; do mv "$f" dist/; done < <(find recebido -maxdepth 2 -type f -name 'Braia-*' \
+            \( -name '*.exe' -o -name '*.dmg' -o -name '*.zip' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) -print0)
+          pacotes=(dist/Braia-*)
+          [ "${#pacotes[@]}" -gt 0 ] || { echo "::error::a execucao $EXECUCAO nao tem pacotes do aplicativo"; exit 1; }
+          versao="$(basename "${pacotes[0]}" | sed -E 's/^Braia-([0-9]+\.[0-9]+\.[0-9]+)-.*$/\1/')"
+          [[ "$versao" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::nao consegui ler a versao no nome ${pacotes[0]}"; exit 1; }
+          for f in "${pacotes[@]}"; do
+            case "$(basename "$f")" in "Braia-$versao-"*) ;; *) echo "::error::pacote de outra versao: $f"; exit 1 ;; esac
+          done
+          echo "VERSAO=$versao" >> "$GITHUB_ENV"
+          ( cd dist && sha256sum Braia-* > SHA256SUMS.txt && cat SHA256SUMS.txt )
+
+          mapfile -t provas < <(find recebido -type f -name 'prova-*.json' | sort)
+          {
+            echo "Aplicativo de mesa da Braia $versao, **completo**: a janela e o motor juntos. Instala, abre e usa."
+            echo
+            echo "**Para teste em maquina limpa.** Pacotes compilados no GitHub Actions a partir do commit \`${COMMIT:0:12}\` deste repositorio. Execucao: $ENDERECO"
+            echo
+            echo "| Arquivo | Tamanho | Prova de abertura em maquina limpa do GitHub |"
+            echo "|---|---|---|"
+            for f in "${pacotes[@]}"; do
+              nome="$(basename "$f")"
+              resultado=""
+              if [ "${#provas[@]}" -gt 0 ]; then
+                resultado="$(jq -r --arg n "$nome" '.provas[]? | select(.arquivo == $n) | .resultado' "${provas[@]}" | head -1)"
+              fi
+              case "$resultado" in
+                aprovado) dito="aprovada (instalou ou extraiu, abriu e continuou em execucao)" ;;
+                "") dito="nao concluida nesta execucao" ;;
+                *) dito="$resultado" ;;
+              esac
+              echo "| \`$nome\` | $(( $(stat -c %s "$f") / 1048576 )) MB | $dito |"
+            done
+            echo
+            echo "O aplicativo ja traz o motor dentro, por isso o tamanho; a instalacao leva alguns minutos."
+            echo
+            echo "Sem assinatura de codigo: o Windows mostra o aviso do SmartScreen (Mais informacoes > Executar assim mesmo) e o macOS pede para liberar o aplicativo em Ajustes > Privacidade e Seguranca."
+            echo
+            echo "Integridade: \`SHA256SUMS.txt\`."
+          } > "$RUNNER_TEMP/notas.md"
+          cat "$RUNNER_TEMP/notas.md" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Criar ou atualizar a release em RASCUNHO (nunca publica)
+        run: |
+          set -euo pipefail
+          tag="app-$VERSAO"
+          titulo="Braia - aplicativo de mesa $VERSAO"
+          rascunho="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo ausente)"
+          case "$rascunho" in
+            ausente)
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$COMMIT" \
+                --title "$titulo" --notes-file "$RUNNER_TEMP/notas.md" dist/*
+              ;;
+            true)
+              gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber dist/*
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$COMMIT" \
+                --title "$titulo" --notes-file "$RUNNER_TEMP/notas.md"
+              ;;
+            *)
+              echo "::error::a release $tag ja esta publicada e nao e sobrescrita"
+              exit 1
+              ;;
+          esac
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,targetCommitish,assets \
+            --jq '{tag: .tagName, rascunho: .isDraft, prerelease: .isPrerelease, alvo: .targetCommitish, arquivos: [.assets[] | "\(.name) \(.size)"]}'
