@@ -27,7 +27,7 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git ca-certificates curl build-essential python3 pkg-config rpm libx11-dev libxi-dev \
-            binutils xz-utils file jq
+            binutils xz-utils file jq libxkbcommon0 libxkbcommon-x11-0 libxcb1 libxcb-xkb1 libx11-6 libxext6 libxrandr2 libxtst6 libxdamage1 libxfixes3 libwayland-client0 libgl1 libasound2 libdbus-1-3 libfontconfig1 libfreetype6
           git config --global --add safe.directory '*'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { path: braia, persist-credentials: false }
