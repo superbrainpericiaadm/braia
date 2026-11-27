@@ -1,25 +1,38 @@
 # Braia
 
 A **Braia** da Super Brain: o Hermes Agent com a identidade da Super Brain. Tudo o que o Hermes faz
-continua igual; muda a marca. Instala em Windows, Linux e macOS com um comando.
+continua igual; muda a marca. Há duas formas de instalar, as mesmas do Hermes.
 
-## Instalar
+## 1. Aplicativo (janela e motor juntos: instala, abre e usa)
+
+Baixe o instalador na página de versões e abra:
+**https://github.com/superbrainpericiaadm/braia/releases**
+
+| Sistema | Arquivo |
+|---|---|
+| Windows 10/11 (64 bits) | `Braia-<versão>-windows-x64-instalador.exe` |
+| macOS (Apple Silicon, M1 ou mais novo) | `Braia-<versão>-macos-arm64.dmg` |
+| Linux (Ubuntu 24.04 ou mais novo) | `Braia-<versão>-linux-x64.AppImage`, `.deb` ou `.rpm` |
+
+O aplicativo já traz o motor dentro (cerca de 2 GB); a instalação leva alguns minutos. Na primeira
+abertura ele pede o provedor de inteligência artificial. Os instaladores ainda não têm assinatura
+de código: o Windows e o macOS mostram um aviso de segurança antes de instalar.
+**Mac com processador Intel não é suportado.**
+
+## 2. Terminal e servidor (comando de uma linha)
 
 | Sistema | Cole no terminal (sem administrador e sem `sudo`) |
 |---|---|
 | Windows (PowerShell) | `irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.ps1 \| iex` |
-| Linux | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| bash` |
-| macOS (Apple Silicon, M1 ou mais novo) | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| bash` |
+| Linux e macOS | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| bash` |
 
-A primeira instalação baixa o motor e pode levar vários minutos (cerca de 3 GB). O instalador mostra
-o andamento. Depois, a Braia abre sozinha. Para conectar a inteligência artificial, rode `braia configurar`.
+É o instalador **original** do Hermes, sem alteração, apontado para a nossa cópia do motor. Por isso
+o processo, as pastas e os comandos são os do Hermes: o comando instalado é `hermes`
+(`hermes`, `hermes setup`, `hermes gateway`, `hermes update`), e a identidade da Braia já vem como
+padrão. É o caminho para servidores (VPS) e para quem usa o terminal.
 
-Requisitos: Windows 10/11, Linux (glibc 2.35 ou mais novo, por exemplo Ubuntu 22.04+) ou macOS com
-chip Apple Silicon; 8 GB livres em disco; internet. **Mac com processador Intel não é suportado.**
-
-## Comandos do dia a dia
-
-`braia` (abre) · `braia parar` · `braia reiniciar` · `braia estado` · `braia configurar` · `braia desinstalar`
+Numa máquina que já tem o Hermes instalado, este comando usa as mesmas pastas do Hermes
+(`~/.hermes` ou `%LOCALAPPDATA%\hermes`). Não rode nela sem antes guardar o que existe.
 
 ## Conectar a um servidor remoto (VPS, outro computador)
 
@@ -31,15 +44,17 @@ cliente quiser isso, peça ao Claude ou ao Codex, por exemplo:
 
 ## Como funciona (para a equipe)
 
-- O instalador baixa o executável `braia` desta release, confere o SHA-256 e roda.
-- O `braia` instala o **motor**, que é o Hermes Agent **fixado na versão 0.21.7**, a partir da nossa
-  cópia [`braia-motor`](https://github.com/superbrainpericiaadm/braia-motor) (ramo e tag `braia-0.21.7`).
-  Atualizações do Hermes oficial **não chegam sozinhas**: para subir de versão, atualizamos o
-  `braia-motor`, testamos em máquina limpa e só então trocamos a versão aqui (`versao.json`).
-- A identidade visual é aplicada por skin e CSS, sem alterar o código do Hermes.
-- Versão, endereço do repositório e do motor ficam em `versao.json`; depois de editar, rode
-  `python build/sincronizar-versao.py`.
-- Registro de testes: [docs/AUDITORIA-0.4.0.md](docs/AUDITORIA-0.4.0.md). Detalhes de instalação:
-  [docs/INSTALACAO.md](docs/INSTALACAO.md).
+- O **motor** é o Hermes Agent **fixado na versão 0.21.7**, na nossa cópia
+  [`braia-motor`](https://github.com/superbrainpericiaadm/braia-motor) (ramo `braia-0.21.7`). A única
+  alteração sobre o Hermes é a skin da Braia.
+- `install.sh` e `install.ps1` só baixam o instalador original dessa cópia, num commit travado, e o
+  executam com o endereço da cópia. Nada vem do repositório oficial do Hermes: atualização do Hermes
+  **não chega sozinha**. Para subir de versão, atualizamos o `braia-motor`, testamos em máquina limpa
+  e só então trocamos o commit em `versao.json` (depois, `python build/sincronizar-versao.py`).
+- O **aplicativo** é compilado no GitHub Actions (fluxo "Braia - aplicativo de mesa") a partir da
+  fonte do Hermes, com a identidade da Braia aplicada por cima (`app/`).
+- Prova do comando de uma linha em máquinas limpas: fluxo "Braia - prova do instalador original".
+- As pastas `src/`, `build/` e `testes/` e os documentos em `docs/` são do instalador antigo
+  (programa `braia`, até a 0.4.x), que não é mais usado.
 
 Licenças de terceiros (Hermes Agent, MIT): [AVISOS-DE-TERCEIROS.md](AVISOS-DE-TERCEIROS.md).

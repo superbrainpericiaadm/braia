@@ -1,5 +1,10 @@
 # Instalação da Braia
 
+> **Documento do instalador antigo (programa `braia`, até a 0.4.x), que não é mais usado.**
+> Desde 27/11/2026 a instalação é a do [README](../README.md): o aplicativo completo, pela página
+> de versões, ou o instalador original do Hermes pelo comando de uma linha. As opções e os comandos
+> `braia ...` descritos abaixo não existem na instalação atual.
+
 > **Repositório público, release `v0.3.1` publicada como pré-release (decisão da Super Brain em
 > 26/11/2026; a `v0.3.0` continua disponível).** Os comandos usam `superbrainpericiaadm/braia` e o branch `main` e funcionam
 > sem login no GitHub. As variantes da seção sobre repositório privado, mais abaixo, valem para uma

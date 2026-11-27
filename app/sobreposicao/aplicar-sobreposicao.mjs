@@ -86,6 +86,15 @@ function windowsSigning() {
 `
   },
   {
+    arquivo: 'apps/desktop/scripts/write-build-stamp.mjs',
+    motivo: 'a Braia completa (motor embutido) tambem nao usa o atualizador do Hermes: versao nova = instalador novo',
+    de: `    bundled: { win32: 'app-installer', darwin: 'electron-updater' }[platform] || 'external',
+`,
+    para: `    // ${MARCA}: sem atualizador automatico tambem na variante completa (versao nova = instalador novo).
+    bundled: (!env.BRAIA_DESKTOP_BRAND && { win32: 'app-installer', darwin: 'electron-updater' }[platform]) || 'external',
+`
+  },
+  {
     arquivo: 'apps/desktop/scripts/set-exe-identity.mjs',
     motivo: 'empresa no executavel do Windows: SuperBrain (o LegalCopyright com a atribuicao a Nous Research fica)',
     de: `      CompanyName: 'Nous Research',

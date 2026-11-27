@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## 27/11/2026 — instalação igual à do Hermes original
+
+- **Comando de uma linha.** `install.sh` e `install.ps1` passam a chamar só o instalador original
+  do Hermes na nossa cópia do motor (`braia-motor`, commit travado em `versao.json`). Mesmas pastas
+  e mesmos comandos do Hermes (`hermes`), com a identidade da Braia como padrão. Deixa de depender
+  de uma release publicada: o comando do `main` estava quebrado (erro 404) porque apontava para a
+  `v0.4.1`, que ficou em rascunho.
+- **Aplicativo completo.** O aplicativo de mesa passa a trazer o motor dentro (variante `bundled`
+  do Hermes), no lugar do cliente só remoto. Instaladores na página de versões.
+- **Aposentado:** o programa `braia` (pasta, portas, serviço e supervisor próprios) e a release
+  `v0.4.1`. O código continua em `src/`, `build/` e `testes/`, sem uso.
+
 ## 0.4.0 — 26/11/2026 (canal de testes; rascunho, ainda não publicada)
 
 O comando de uma linha passa a entregar a Braia pronta para uso no computador do cliente: pergunta

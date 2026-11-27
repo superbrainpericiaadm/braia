@@ -62,11 +62,17 @@ def main() -> int:
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.]+)?", versao):
         sys.exit(f"versao invalida no versao.json: {versao}")
 
+    # Os instaladores de uma linha so chamam o instalador original do Hermes na nossa copia do
+    # motor (braia-motor), travada num commit. E isso que vai embutido neles.
+    motor = dados["motor"]
+    motor_git = motor["repositorio"] if motor["repositorio"].endswith(".git") else motor["repositorio"] + ".git"
+    if not re.fullmatch(r"[0-9a-f]{40}", motor["commit"]):
+        sys.exit(f"commit do motor invalido no versao.json: {motor['commit']}")
     blocos = {
-        "install.sh": (f'BRAIA_VERSAO_PADRAO="{versao}"\nBRAIA_REPOSITORIO_PADRAO="{repo}"\n'
-                       f'BRAIA_MARCA="{marca}"\nBRAIA_COMANDO="{comando}"\n'),
-        "install.ps1": (f"$BraiaVersaoPadrao = '{versao}'\n$BraiaRepositorioPadrao = '{repo}'\n"
-                        f"$BraiaMarca = '{marca}'\n$BraiaComando = '{comando}'\n"),
+        "install.sh": (f'BRAIA_MOTOR="{motor_git}"\nBRAIA_RAMO="{motor["ramo"]}"\n'
+                       f'BRAIA_COMMIT="{motor["commit"]}"\n'),
+        "install.ps1": (f"$BraiaMotor = '{motor_git}'\n$BraiaRamo = '{motor['ramo']}'\n"
+                        f"$BraiaCommit = '{motor['commit']}'\n"),
     }
     defasados = []
     for nome, novo in ({} if de_teste else blocos).items():

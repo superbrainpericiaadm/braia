@@ -1,5 +1,9 @@
-# Prova: o instalador ORIGINAL do Hermes, apontado para a nossa copia (braia-motor), em maquina limpa.
-# Nao usa nada do `braia`: e exatamente o que o Hermes faz, so que o motor traz a skin da Braia.
+# Prova do COMANDO DE UMA LINHA da Braia em maquina limpa, do jeito que o cliente cola:
+#   Linux e macOS:  curl -fsSL .../install.sh | bash
+#   Windows:        irm .../install.ps1 | iex      (no Windows PowerShell 5.1, o do cliente)
+# O install.sh e o install.ps1 deste repositorio so chamam o instalador ORIGINAL do Hermes na
+# nossa copia do motor (braia-motor), travada num commit. A prova usa os arquivos do commit em
+# que o fluxo foi disparado, entao serve para provar um ramo ANTES de ele virar o main.
 name: Braia - prova do instalador original (Windows, Linux e macOS)
 
 on:
@@ -9,10 +13,7 @@ permissions:
   contents: read
 
 env:
-  MOTOR: https://github.com/superbrainpericiaadm/braia-motor.git
-  RAMO: braia-0.21.7
-  COMMIT: f8d1e95321a8a465ae8e6fe1ff7572490302c3ed
-  RAW: https://raw.githubusercontent.com/superbrainpericiaadm/braia-motor/f8d1e95321a8a465ae8e6fe1ff7572490302c3ed/scripts
+  RAW: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
 
 jobs:
   prova:
@@ -27,38 +28,56 @@ jobs:
           - { nome: "macOS arm64",   executor: macos-15,     so: posix }
           - { nome: "Windows x64",   executor: windows-2025, so: windows }
     steps:
-      - name: Instalar com o instalador original (Linux e macOS)
+      - name: Instalar com o comando de uma linha (Linux e macOS)
         if: matrix.so == 'posix'
         shell: bash
         run: |
           set -euo pipefail
-          export HERMES_REPO_URL="$MOTOR"
-          curl -fsSL "$RAW/install.sh" -o /tmp/install-hermes.sh
-          bash /tmp/install-hermes.sh --branch "$RAMO" --commit "$COMMIT" --skip-setup --non-interactive 2>&1 | tail -40
-      - name: Instalar com o instalador original (Windows)
+          echo "comando: curl -fsSL $RAW/install.sh | bash -s -- --skip-setup --non-interactive"
+          curl -fsSL "$RAW/install.sh" | bash -s -- --skip-setup --non-interactive 2>&1 | tail -60
+      - name: Instalar com o comando de uma linha (Windows PowerShell 5.1)
         if: matrix.so == 'windows'
-        shell: pwsh
+        shell: powershell
         run: |
-          $env:HERMES_REPO_URL = $env:MOTOR
-          Invoke-WebRequest "$env:RAW/install.ps1" -OutFile "$env:RUNNER_TEMP\install-hermes.ps1"
-          & "$env:RUNNER_TEMP\install-hermes.ps1" -Branch $env:RAMO -Commit $env:COMMIT -NonInteractive 2>&1 | Select-Object -Last 40
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "PowerShell $($PSVersionTable.PSVersion) | politica de execucao: $(Get-ExecutionPolicy)"
+          # Igual ao "irm | iex" do cliente, mais a opcao que dispensa as perguntas (aqui nao ha teclado).
+          # Nesse modo o instalador nao encerra a sessao em caso de erro: quem reprova e o passo seguinte.
+          $codigo = Invoke-RestMethod -Uri "$env:RAW/install.ps1" -UseBasicParsing
+          & ([scriptblock]::Create($codigo)) -NonInteractive
+          exit 0
       - name: Conferir o que foi instalado (Linux e macOS)
         if: matrix.so == 'posix'
         shell: bash
         run: |
+          set -euo pipefail
           export PATH="$HOME/.local/bin:$PATH"
           echo "== comando"; command -v hermes; hermes --version
-          echo "== commit instalado"; cat "$HOME/.hermes/hermes-agent/.hermes-bootstrap-complete" 2>/dev/null | head -5 || true
+          echo "== origem do codigo instalado (tem que ser o braia-motor, no commit travado)"
+          git -C "$HOME/.hermes/hermes-agent" remote get-url origin
+          git -C "$HOME/.hermes/hermes-agent" rev-parse HEAD
+          git -C "$HOME/.hermes/hermes-agent" remote get-url origin | grep -q "superbrainpericiaadm/braia-motor"
+          test "$(git -C "$HOME/.hermes/hermes-agent" rev-parse HEAD)" = "$(curl -fsSL "$RAW/versao.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["motor"]["commit"])')"
           echo "== skins disponiveis"; hermes skin list 2>&1 | head -20 || true
           echo "== skin ativa"; grep -n "skin:" "$HOME/.hermes/config.yaml" || true
       - name: Conferir o que foi instalado (Windows)
         if: matrix.so == 'windows'
-        shell: pwsh
+        shell: powershell
         run: |
+          $ErrorActionPreference = 'Stop'
           $h = Join-Path $env:LOCALAPPDATA 'hermes\bin\hermes.exe'
           if (-not (Test-Path $h)) { $h = (Get-Command hermes -ErrorAction SilentlyContinue).Source }
+          if (-not $h) { throw 'o comando hermes nao foi instalado' }
           Write-Host "== comando: $h"; & $h --version
-          Write-Host "== commit instalado"; Get-Content (Join-Path $env:LOCALAPPDATA 'hermes\hermes-agent\.hermes-bootstrap-complete') -ErrorAction SilentlyContinue | Select-Object -First 5
-          Write-Host "== skins disponiveis"; & $h skin list 2>&1 | Select-Object -First 20
-          Write-Host "== skin ativa"; Select-String -Path (Join-Path $env:LOCALAPPDATA 'hermes\config.yaml') -Pattern 'skin:' -ErrorAction SilentlyContinue
+          if ($LASTEXITCODE) { throw "hermes --version terminou com codigo $LASTEXITCODE" }
+          Write-Host '== origem do codigo instalado (tem que ser o braia-motor, no commit travado)'
+          $repo = Join-Path $env:LOCALAPPDATA 'hermes\hermes-agent'
+          $origem = (& git -C $repo remote get-url origin)
+          $commit = (& git -C $repo rev-parse HEAD)
+          $esperado = (Invoke-RestMethod -Uri "$env:RAW/versao.json" -UseBasicParsing).motor.commit
+          Write-Host "origem: $origem"; Write-Host "commit: $commit (esperado: $esperado)"
+          if ($origem -notmatch 'superbrainpericiaadm/braia-motor') { throw 'a origem instalada nao e o braia-motor' }
+          if ($commit -ne $esperado) { throw 'o commit instalado nao e o travado no versao.json' }
+          $ErrorActionPreference = 'Continue'
+          Write-Host '== skins disponiveis'; & $h skin list 2>&1 | Select-Object -First 20
+          Write-Host '== skin ativa'; Select-String -Path (Join-Path $env:LOCALAPPDATA 'hermes\config.yaml') -Pattern 'skin:' -ErrorAction SilentlyContinue
+          exit 0

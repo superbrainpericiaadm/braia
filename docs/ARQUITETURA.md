@@ -1,5 +1,9 @@
 # Arquitetura da distribuição em uma linha
 
+> **Documento do instalador antigo (programa `braia`, até a 0.4.x), que não é mais usado.**
+> Desde 27/11/2026 o comando de uma linha só chama o instalador original do Hermes na cópia
+> `braia-motor`, e o aplicativo de mesa já traz o motor dentro. Ver o [README](../README.md).
+
 ## Visão geral
 
 ```
