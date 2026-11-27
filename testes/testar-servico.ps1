@@ -197,7 +197,7 @@ try {
   Write-Host '-- B. instalacao limpa pelo comando de uma linha'
   Instalar 'B-instalar' "-Modo servidor -Porta $PortaBraia"
   Codigo '& ([scriptblock]::Create((irm ...))) -Modo servidor instala e inicia o servico' 0
-  Tem-Texto 'o resumo informa versao e modo' "Braia de testes $VAtual  |  modo servidor (servico do sistema)"
+  Tem-Texto 'o resumo informa versao e modo' "Braia $VAtual  |  modo servidor (servico do sistema)"
   Tem-Texto 'o resumo informa que iniciou com sucesso' 'iniciou com sucesso ..... SIM'
   Tem-Texto 'o resumo ensina a consultar o servico' 'Como consultar e operar:'
   Tem-Texto 'o resumo avisa que o motor e de teste' 'motor de TESTE'

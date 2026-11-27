@@ -28,19 +28,15 @@
     "arquivos": {
       "windows-x64": {
         "arquivo": "Braia-Testes-0.3.0-windows-x64-instalador.exe",
-        "sha256": "b1a11d85a115ea406c2194e8b217db5f094b58ca01a74c654e9fc51e1fd8295c"
+        "sha256": "543c0037cb59d372cc00e3a08daa63423e5f1ef97d4b214611348225fb6b5784"
       },
       "linux-x64": {
         "arquivo": "Braia-Testes-0.3.0-linux-x64.AppImage",
-        "sha256": "956def0f1fe9b8cb2c3179abdc94a4233a19d7bff875e3ebe45362cf8eb36e06"
-      },
-      "linux-arm64": {
-        "arquivo": "Braia-Testes-0.3.0-linux-arm64.AppImage",
-        "sha256": "91bf04deda7c3044c007ed5d1d41dbb4d9d8651b1a2238da01ccd16233eba184"
+        "sha256": "fb9bdcf2663bf5b277970cb47babe4d457553780bab91f508f444ca74ee0f74b"
       },
       "macos-arm64": {
         "arquivo": "Braia-Testes-0.3.0-macos-arm64.zip",
-        "sha256": "afaafb37f328d9e9e85444efd05fb4c9349f973d22933b5cca50e882fe0ab4a3"
+        "sha256": "de72f2b6c8efe0c6f43bdc7e5dfa7f043dcf027c0a9b9c7ac11019bbd424cc1e"
       }
     }
   },

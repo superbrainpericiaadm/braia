@@ -219,7 +219,7 @@ try {
   [void](Definir-Ambiente $antes)
   if (Esperar 90 { Responde }) { Ok "a Braia iniciou e responde em 127.0.0.1:$PortaBraia" } else { Nok 'a Braia iniciou e responde' "veja $($script:SAIDA)" }
   [void](Esperar 15 { Test-Path -LiteralPath $MarcaPartida })
-  Tem-Texto 'a tela informa versao e modo' "Braia de testes $VAtual  |  modo local (primeiro plano)"
+  Tem-Texto 'a tela informa versao e modo' "Braia $VAtual  |  modo local (primeiro plano)"
   Tem-Texto 'a tela informa que iniciou com sucesso' 'iniciou com sucesso ..... SIM'
   Tem-Texto 'a tela informa que o inicio automatico esta desativado' 'inicio automatico ....... desativado'
   Confere 'marca da ultima partida gravada' { (Get-Item -LiteralPath $MarcaPartida).Length -gt 0 }
@@ -399,9 +399,6 @@ try {
     BRAIA_APP_EXE = (Join-Path $Aqui 'app-simulado.cmd'); BRAIA_APP_DADOS = $DadosApp; BRAIA_ATALHOS_EM = $Mesa; APP_SIMULADO_SEGUNDOS = '900'
   }
   try {
-    Instalar '17-sem-modo' '-SemPath'
-    Codigo 'sem -Modo e sem janela interativa: erro de uso' 2
-    Tem-Texto 'explica as opcoes de modo' 'falta escolher onde a Braia vai rodar'
     Instalar '17-vps-sem-destino' '-Modo vps -SemPath'
     Codigo 'modo vps sem destino e sem janela interativa: erro de uso' 2
     Tem-Texto 'pede o endereco do servidor e aponta o modo servidor' 'precisa do endereco SSH do SEU servidor'

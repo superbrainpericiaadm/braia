@@ -113,7 +113,7 @@ nega "nada ficou na pasta de programas" test -e "$PROG"
 echo "-- B. instalacao limpa pelo comando de uma linha"
 uma_linha B-instalar --modo servidor --porta "$PORTA_BRAIA"
 codigo "curl ... | bash -s -- --modo servidor instala e inicia o servico" 0
-tem_texto "o resumo informa versao e modo" "Braia de testes $V_ATUAL  |  modo servidor (servico do sistema)"
+tem_texto "o resumo informa versao e modo" "Braia $V_ATUAL  |  modo servidor (servico do sistema)"
 tem_texto "o resumo informa que iniciou com sucesso" "iniciou com sucesso ..... SIM"
 tem_texto "o resumo ensina a consultar o servico" "Como consultar e operar:"
 tem_texto "o resumo avisa que o motor e de teste" "motor de TESTE"

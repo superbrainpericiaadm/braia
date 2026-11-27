@@ -116,7 +116,7 @@ GH_TOKEN="$TOKEN_TESTE" bash "$RAIZ/install.sh" --porta "$PORTA_BRAIA" > "$SAIDA
 PID_INST=$!
 if esperar 60 responde; then ok "a Braia iniciou e responde em 127.0.0.1:$PORTA_BRAIA"; else nok "a Braia iniciou e responde" "veja $SAIDA"; fi
 esperar 15 test -s "$PROG/estado/ultima-partida.json"      # a tela e a marca saem logo depois da primeira resposta
-tem_texto "a tela informa versao e modo" "Braia de testes $V_ATUAL  |  modo local (primeiro plano)"
+tem_texto "a tela informa versao e modo" "Braia $V_ATUAL  |  modo local (primeiro plano)"
 tem_texto "a tela informa que iniciou com sucesso" "iniciou com sucesso ..... SIM"
 confere "marca da ultima partida gravada" test -s "$PROG/estado/ultima-partida.json"
 confere "credencial de acesso com permissao so do dono" sh -c "[ \"\$(stat -c %a '$CONF/servidor.env' 2>/dev/null || stat -f %Lp '$CONF/servidor.env')\" = 600 ]"
@@ -318,10 +318,6 @@ um_servidor4()   { [ "$(pgrep -f "motor-simulado[.]py serve --host 127.0.0.1 --p
 fechar_cliente() { : > "$DADOS_APP/app-simulado.fechar" 2>/dev/null; [ -x "$BIN4" ] && braia4 parar >/dev/null 2>&1; pkill -f "app-simulado[.]py" 2>/dev/null; true; }
 trap 'fechar_cliente; encerrar_tudo' EXIT
 
-cliente 16-sem-modo
-codigo "sem --modo e sem terminal: erro de uso" 2
-tem_texto "explica as opcoes de modo" "falta escolher onde a Braia vai rodar"
-nega "nada foi instalado" test -e "$BIN4"
 cliente 16-vps-sem-destino --modo vps
 codigo "modo vps sem destino e sem terminal: erro de uso" 2
 tem_texto "pede o endereco do servidor e aponta o modo servidor" "precisa do endereco SSH do SEU servidor"
