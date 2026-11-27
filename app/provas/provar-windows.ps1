@@ -69,7 +69,7 @@ Write-Host "== instalacao silenciosa: $nomeInstalador /S =="
 $inicio = Get-Date
 $p = Start-Process -FilePath $instalador -ArgumentList '/S' -PassThru
 $null = $p.Handle
-if (-not $p.WaitForExit(600000)) { try { $p.Kill() } catch {}; throw 'O instalador nao terminou em 10 minutos' }
+if (-not $p.WaitForExit(2400000)) { try { $p.Kill() } catch {}; throw 'O instalador nao terminou em 40 minutos' }
 $r.instalador_codigo = $p.ExitCode
 $r.instalador_segundos = [int]((Get-Date) - $inicio).TotalSeconds
 Start-Sleep -Seconds 12

@@ -78,6 +78,9 @@ module.exports = function braiaPackaging(config) {
     description: 'Braia, assistente de IA da Super Brain. Baseado no Hermes Agent (Nous Research, licenca MIT).',
     artifactName: `${base}-linux-\${arch}.\${ext}`
   }
+  // Motor embutido = pacote de varios GB: compressao rapida no .deb e no .rpm (xz levava mais de 40 min).
+  config.deb = { ...config.deb, compression: 'gz' }
+  config.rpm = { ...config.rpm, fpm: [...((config.rpm && config.rpm.fpm) || []), '--rpm-compression', 'gzip'] }
 
   // ---- macOS -----------------------------------------------------------------
   config.mac = {
