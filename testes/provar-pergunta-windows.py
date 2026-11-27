@@ -136,7 +136,16 @@ def main() -> int:
     ap.add_argument("--repositorio", default="superbrainpericiaadm/braia-testes")
     ap.add_argument("--privado", action="store_true")
     ap.add_argument("--completo", action="store_true")
+    ap.add_argument("--opcoes", default="", help="com --completo: opcoes do instalador (ex.: \"-Modo vps -PortaRemota 59262\")")
+    ap.add_argument("--resposta", action="append", default=[], metavar="PERGUNTA=RESPOSTA",
+                    help="com --completo e --opcoes: o que digitar quando cada pergunta aparecer, na ordem")
     a = ap.parse_args()
+    if (a.opcoes or a.resposta) and not a.completo:
+        print("--opcoes e --resposta so valem com --completo")
+        return 2
+    if a.opcoes and not re.fullmatch(r"[A-Za-z0-9 @:._-]+", a.opcoes):
+        print("opcoes invalidas")
+        return 2
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", a.repositorio) or not re.fullmatch(r"[A-Za-z0-9_./-]+", a.ramo):
         print("repositorio ou ramo invalido")
         return 2
@@ -171,7 +180,7 @@ def main() -> int:
         amb.pop("BRAIA_GITHUB_TOKEN", None)
 
     url = f"https://raw.githubusercontent.com/{a.repositorio}/{a.ramo}/install.ps1"
-    opcoes = "" if a.completo else " -NaoIniciar -SemApp -SemAtalho -SemPath"
+    opcoes = (" " + a.opcoes if a.opcoes else "") if a.completo else " -NaoIniciar -SemApp -SemAtalho -SemPath"
     colado = (f"& ([scriptblock]::Create((Invoke-RestMethod '{url}'))){opcoes}; "
               "Write-Host ('FIM-DA-PROVA codigo=' + [string]$global:LASTEXITCODE); [void][Console]::ReadLine()")
 
@@ -219,10 +228,15 @@ def main() -> int:
                 if m:
                     codigo = int(m.group(1)) if m.group(1) not in ("", "-") else 0
                     break
-                if pendentes and pendentes[0][0] in texto[desde:]:
-                    desde = len(texto)
-                    time.sleep(0.5)
-                    digitar(pendentes.pop(0)[1])
+                # Qualquer das perguntas esperadas, nao so a primeira: o instalador so pergunta o que
+                # falta (um endereco de servidor ja guardado, por exemplo, nao e pedido de novo).
+                for i, (pergunta, resposta) in enumerate(pendentes):
+                    if pergunta in texto[desde:]:
+                        desde = len(texto)
+                        time.sleep(0.5)
+                        digitar(resposta)
+                        pendentes.pop(i)
+                        break
                 if p.poll() is not None:
                     break
                 time.sleep(0.4)
@@ -253,6 +267,22 @@ def main() -> int:
             except (OSError, subprocess.SubprocessError, ValueError, IndexError):
                 return {}
 
+        if a.opcoes or a.resposta:
+            # Roteiro livre: quem chama diz as opcoes e o que digitar; aqui so se confere o que vale para qualquer modo.
+            respostas = [tuple(r.partition("=")[::2]) for r in a.resposta]
+            print(f"-- comando colado num console com as opcoes informadas ({len(respostas)} resposta(s) a digitar)")
+            c, t, j = rodar("completo", respostas, limite=2400.0)
+            confere("o console da prova tem janela (e o caso de uma pessoa no PowerShell)", j)
+            confere("nenhuma pergunta ficou esperando: o instalador terminou sozinho (codigo 0)", c == 0, f"codigo {c}")
+            nao_feitas = re.search(r"\[pergunta que NAO apareceu: ([^\]]*)\]", t)
+            if nao_feitas:
+                print(f"        observacao: nao foi perguntado (o instalador ja tinha o valor): {nao_feitas.group(1)}")
+            confere("o instalador conferiu o SHA-256 do executavel", "SHA-256 confere" in t)
+            confere("o resumo informa que iniciou com sucesso", "iniciou com sucesso: SIM" in t)
+            confere("a credencial do GitHub nao aparece na tela", not (segredo and segredo in t))
+            print(f"== resultado: {passou} passaram, {falhou} falharam (Windows, comando colado num console de verdade)")
+            return 0 if falhou == 0 else 1
+
         print("-- comando principal, sem parametros, colado num console: pergunta, instala, inicia e abre a interface")
         c, t, j = rodar("completo", [("Escolha [1/2/3]", "1"), ("Conectar o provedor de IA agora?", "n")], limite=2400.0)
         confere("o console da prova tem janela (e o caso de uma pessoa no PowerShell)", j)
@@ -260,7 +290,8 @@ def main() -> int:
         confere("o instalador terminou sozinho (codigo 0)", c == 0, f"codigo {c}")
         confere("o instalador conferiu o SHA-256 do executavel", "SHA-256 confere" in t)
         confere("com o motor no ar, a conexao do provedor de IA foi oferecida no console (recusada nesta prova)",
-                "Conectar o provedor de IA agora?" in t)
+                "Conectar o provedor de IA agora? (fluxo do proprio motor)" in t)
+        confere("nenhuma pergunta esperada ficou sem aparecer", "pergunta que NAO apareceu" not in t)
         confere("o resumo informa o modo LOCAL e que iniciou com sucesso", "modo LOCAL | iniciou com sucesso: SIM" in t)
         confere("o resumo informa a interface aberta e o provedor de IA pendente",
                 "interface: ABERTA" in t and "provedor de IA: PENDENTE" in t)

@@ -45,6 +45,7 @@ confere() { d="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$d"; else nok "$d" 
 nega()    { d="$1"; shift; if "$@" >/dev/null 2>&1; then nok "$d" "nao deveria: $*"; else ok "$d"; fi; }
 codigo()  { if [ "$RC" = "$2" ]; then ok "$1 (codigo $RC)"; else nok "$1" "codigo $RC, esperado $2; veja $SAIDA"; fi; }
 tem_texto() { if grep -qF -- "$2" "$SAIDA"; then ok "$1"; else nok "$1" "nao achei '$2' em $SAIDA"; fi; }
+sem_texto() { if grep -qF -- "$2" "$SAIDA"; then nok "$1" "achei '$2' em $SAIDA"; else ok "$1"; fi; }
 esperar() { n="$1"; shift; i=0; while [ "$i" -lt "$n" ]; do "$@" >/dev/null 2>&1 && return 0; sleep 1; i=$((i + 1)); done; return 1; }
 obter() {   # o texto do instalador, do ramo pedido
   if [ "$PRIVADO" = 1 ]; then gh api -H "Accept: application/vnd.github.raw" "repos/$REPO/contents/install.sh?ref=$RAMO"
@@ -122,7 +123,10 @@ echo "-- 1. modo LOCAL: o comando principal, sem parametros, colado num terminal
 no_terminal 01-local "" --resposta "Escolha [1/2/3]=1" --resposta "Conectar o provedor de IA agora?=n"
 codigo "o instalador terminou sozinho" 0
 tem_texto "a pergunta LOCAL ou VPS apareceu no terminal e a resposta foi lida dele (o roteiro veio pela entrada padrao)" "onde a Braia vai rodar?"
-tem_texto "com o motor no ar, a conexao do provedor de IA foi oferecida no terminal como etapa a parte (recusada nesta prova)" "Conectar o provedor de IA agora?"
+# O texto conferido e o da pergunta inteira, como o programa a escreve: o aviso que o terminal de prova
+# acrescenta quando uma pergunta NAO aparece repete so o comeco dela, e nao pode passar por pergunta feita.
+tem_texto "com o motor no ar, a conexao do provedor de IA foi oferecida no terminal como etapa a parte (recusada nesta prova)" "Conectar o provedor de IA agora? (fluxo do proprio motor) [S/n]"
+sem_texto "nenhuma pergunta esperada ficou sem aparecer" "pergunta que NAO apareceu"
 tem_texto "o instalador conferiu o SHA-256 do executavel" "SHA-256 confere"
 tem_texto "o resumo informa o modo LOCAL e que iniciou com sucesso" "modo LOCAL | iniciou com sucesso: SIM"
 tem_texto "a tela diz o que acontece com o computador desligado" "com ele desligado ou suspenso, nada roda"
@@ -206,8 +210,9 @@ if [ "$COM_VPS" = 1 ]; then
   no_terminal 04-vps "--modo vps --porta-remota $PORTA_SRV" --resposta "Endereco SSH da sua VPS=$DESTINO" \
     --resposta "Instalar a Braia em=s" --resposta "Conectar o provedor de IA agora?=n"
   codigo "o comando de uma linha do modo VPS terminou" 0
-  tem_texto "o endereco SSH do servidor foi perguntado no terminal (so o que faltava)" "Endereco SSH da sua VPS"
-  tem_texto "pediu confirmacao no terminal antes de alterar o servidor" "Instalar a Braia em"
+  tem_texto "o endereco SSH do servidor foi perguntado no terminal (so o que faltava)" "Endereco SSH da sua VPS (usuario@endereco[:porta]):"
+  tem_texto "pediu confirmacao no terminal antes de alterar o servidor" "? [s/N]"
+  sem_texto "nenhuma pergunta esperada ficou sem aparecer (modo VPS)" "pergunta que NAO apareceu"
   tem_texto "mostrou o servidor e o usuario antes de alterar" "servidor (VPS) .........."
   tem_texto "mostrou o que seria feito no servidor" "O QUE SERA FEITO NO SERVIDOR"
   tem_texto "conferiu o executavel no servidor" "executavel conferido la (mesmo SHA-256)"
