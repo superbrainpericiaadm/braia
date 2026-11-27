@@ -96,12 +96,12 @@ jobs:
           rascunho="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo ausente)"
           case "$rascunho" in
             ausente)
-              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$COMMIT" \
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease \
                 --title "$titulo" --notes-file "$RUNNER_TEMP/notas.md" dist/*
               ;;
             true)
               gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber dist/*
-              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$COMMIT" \
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease \
                 --title "$titulo" --notes-file "$RUNNER_TEMP/notas.md"
               ;;
             *)
@@ -109,5 +109,10 @@ jobs:
               exit 1
               ;;
           esac
+          # O alvo da release e o commit em que os pacotes foram compilados. O token do Actions e
+          # recusado (HTTP 403) quando esse commit nao e o desta execucao; ai o alvo fica como
+          # esta, e quem publica ajusta antes: gh release edit <tag> --target <commit>.
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --target "$COMMIT" \
+            || echo "::warning::o alvo da release nao foi ajustado para $COMMIT; ajuste antes de publicar"
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,targetCommitish,assets \
             --jq '{tag: .tagName, rascunho: .isDraft, prerelease: .isPrerelease, alvo: .targetCommitish, arquivos: [.assets[] | "\(.name) \(.size)"]}'
