@@ -20,6 +20,11 @@ instalacao, o PATH do usuario, a area de trabalho nem o aplicativo de mesa.
 Uso:  python testes/provar-pergunta-windows.py --pasta DIR [--ramo v0.4.0] [--repositorio dono/nome] [--privado]
   --privado   a release e rascunho: a credencial de leitura vem de GH_TOKEN ou do `gh auth token`
               (vai so pelo ambiente do processo; nunca e mostrada nem gravada).
+  --completo  em vez das quatro conferencias acima, cola o comando PRINCIPAL, sem parametros, na
+              instalacao de verdade deste usuario: responde 1 (LOCAL), recusa a conexao do provedor de
+              IA quando ela e oferecida e confere que a Braia iniciou, que a interface abriu e que
+              tudo continua em execucao depois de o console fechar. Instala e inicia de verdade
+              (motor, atalho, interface): e para uma maquina de prova ou para quem quer isso mesmo.
 """
 import argparse
 import ctypes
@@ -130,6 +135,7 @@ def main() -> int:
     ap.add_argument("--ramo", default="main")
     ap.add_argument("--repositorio", default="superbrainpericiaadm/braia-testes")
     ap.add_argument("--privado", action="store_true")
+    ap.add_argument("--completo", action="store_true")
     a = ap.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", a.repositorio) or not re.fullmatch(r"[A-Za-z0-9_./-]+", a.ramo):
         print("repositorio ou ramo invalido")
@@ -141,8 +147,12 @@ def main() -> int:
     exe = base / "bin" / "braia.exe"
     powershell = os.path.expandvars(r"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe")
 
-    amb = {n: v for n, v in os.environ.items() if n.upper() not in ("BRAIA_NAO_INTERATIVO", "BRAIA_MODO", "BRAIA_VPS")}
-    amb["BRAIA_BASE"] = str(base)
+    amb = {n: v for n, v in os.environ.items() if n.upper() not in ("BRAIA_NAO_INTERATIVO", "BRAIA_MODO", "BRAIA_VPS", "BRAIA_BASE")}
+    if a.completo:
+        base = Path(os.environ["LOCALAPPDATA"]) / "braia-testes"       # a instalacao de verdade deste usuario
+        exe = base / "bin" / "braia.exe"
+    else:
+        amb["BRAIA_BASE"] = str(base)
     segredo = ""
     if a.privado:
         segredo = amb.get("GH_TOKEN") or amb.get("BRAIA_GITHUB_TOKEN") or ""
@@ -161,7 +171,8 @@ def main() -> int:
         amb.pop("BRAIA_GITHUB_TOKEN", None)
 
     url = f"https://raw.githubusercontent.com/{a.repositorio}/{a.ramo}/install.ps1"
-    colado = (f"& ([scriptblock]::Create((Invoke-RestMethod '{url}'))) -NaoIniciar -SemApp -SemAtalho -SemPath; "
+    opcoes = "" if a.completo else " -NaoIniciar -SemApp -SemAtalho -SemPath"
+    colado = (f"& ([scriptblock]::Create((Invoke-RestMethod '{url}'))){opcoes}; "
               "Write-Host ('FIM-DA-PROVA codigo=' + [string]$global:LASTEXITCODE); [void][Console]::ReadLine()")
 
     passou = falhou = 0
@@ -230,6 +241,37 @@ def main() -> int:
         return codigo, texto, janela
 
     print(f"== prova da pergunta do instalador | {a.repositorio} ({a.ramo}) | Windows | pasta {str(pasta).replace(os.path.expanduser('~'), '~')}")
+
+    if a.completo:
+        def estado() -> dict:
+            try:
+                r = subprocess.run([str(exe), "estado", "--json"], capture_output=True, text=True, timeout=120, env=amb,
+                                   stdin=subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW)
+                import json
+
+                return json.loads((r.stdout or "").strip().splitlines()[-1])
+            except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+                return {}
+
+        print("-- comando principal, sem parametros, colado num console: pergunta, instala, inicia e abre a interface")
+        c, t, j = rodar("completo", [("Escolha [1/2/3]", "1"), ("Conectar o provedor de IA agora?", "n")], limite=2400.0)
+        confere("o console da prova tem janela (e o caso de uma pessoa no PowerShell)", j)
+        confere("a pergunta LOCAL ou VPS apareceu no console", "onde a Braia vai rodar?" in t)
+        confere("o instalador terminou sozinho (codigo 0)", c == 0, f"codigo {c}")
+        confere("o instalador conferiu o SHA-256 do executavel", "SHA-256 confere" in t)
+        confere("com o motor no ar, a conexao do provedor de IA foi oferecida no console (recusada nesta prova)",
+                "Conectar o provedor de IA agora?" in t)
+        confere("o resumo informa o modo LOCAL e que iniciou com sucesso", "modo LOCAL | iniciou com sucesso: SIM" in t)
+        confere("o resumo informa a interface aberta e o provedor de IA pendente",
+                "interface: ABERTA" in t and "provedor de IA: PENDENTE" in t)
+        time.sleep(5)
+        e = estado()
+        confere("o console fechou e a Braia continua em execucao e responde",
+                e.get("http") == 200 and e.get("modo") == "local", f"estado: http={e.get('http')} modo={e.get('modo')}")
+        confere("o modo gravado e LOCAL", modo() == "local", modo())
+        confere("a credencial do GitHub nao aparece na tela", not (segredo and segredo in t))
+        print(f"== resultado: {passou} passaram, {falhou} falharam (Windows, comando principal num console de verdade)")
+        return 0 if falhou == 0 else 1
 
     print("-- 1. console com janela e sem -Modo: a pergunta aparece e a resposta 1 instala no modo LOCAL")
     c, t, j = rodar("01-resposta-1", [("Escolha [1/2/3]", "1")])
