@@ -28,15 +28,15 @@
     "arquivos": {
       "windows-x64": {
         "arquivo": "Braia-0.3.0-windows-x64-instalador.exe",
-        "sha256": "543c0037cb59d372cc00e3a08daa63423e5f1ef97d4b214611348225fb6b5784"
+        "sha256": "b19dc3c0e6e86a5ce61f1872676ccc403d45cb6fc2710dbaf27f1e4cd21fe50f"
       },
       "linux-x64": {
         "arquivo": "Braia-0.3.0-linux-x64.AppImage",
-        "sha256": "fb9bdcf2663bf5b277970cb47babe4d457553780bab91f508f444ca74ee0f74b"
+        "sha256": "448660d610efa48d1ea93a57d4c24d2cd14d41ec2d4b32c08504e957b3b85509"
       },
       "macos-arm64": {
         "arquivo": "Braia-0.3.0-macos-arm64.zip",
-        "sha256": "de72f2b6c8efe0c6f43bdc7e5dfa7f043dcf027c0a9b9c7ac11019bbd424cc1e"
+        "sha256": "4f22d42c2eba88f7a95879f57eff476190375e33c04e063061a08b3ce9181257"
       }
     }
   },
