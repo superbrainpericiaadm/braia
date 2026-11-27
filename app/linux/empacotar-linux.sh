@@ -51,7 +51,8 @@ for ext in AppImage deb rpm; do
     ls -la release >&2
     exit 4
   fi
-  cp "${achados[0]}" "$SAIDA/Braia-$VERSAO-linux-$ARCH.$ext"
+  # mv, nao cp: com o motor embutido cada pacote passa de 1 GB e o disco do executor e curto.
+  mv "${achados[0]}" "$SAIDA/Braia-$VERSAO-linux-$ARCH.$ext"
   echo "${achados[0]##*/} -> Braia-$VERSAO-linux-$ARCH.$ext" | tee -a "$INFO/nomes.txt"
 done
 

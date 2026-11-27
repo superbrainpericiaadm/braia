@@ -69,7 +69,22 @@ Write-Host "== instalacao silenciosa: $nomeInstalador /S =="
 $inicio = Get-Date
 $p = Start-Process -FilePath $instalador -ArgumentList '/S' -PassThru
 $null = $p.Handle
-if (-not $p.WaitForExit(2400000)) { try { $p.Kill() } catch {}; throw 'O instalador nao terminou em 40 minutos' }
+# O aplicativo completo leva o motor dentro (varios GB, dezenas de milhares de arquivos): a
+# instalacao demora minutos. A cada minuto mostra o que ja foi gravado, para distinguir
+# "demorado" de "travado" e para medir o tempo real que o cliente vai esperar.
+$limiteSegundos = 2400
+while (-not $p.WaitForExit(60000)) {
+  $seg = [int]((Get-Date) - $inicio).TotalSeconds
+  $n = 0; $mb = 0; $cpu = 0
+  try {
+    $itens = @(Get-ChildItem $pastaApp -Recurse -File -Force -ErrorAction SilentlyContinue)
+    $n = $itens.Count
+    if ($n -gt 0) { $mb = [int](($itens | Measure-Object Length -Sum).Sum / 1MB) }
+    $cpu = [int](Get-Process -Id $p.Id -ErrorAction SilentlyContinue).TotalProcessorTime.TotalSeconds
+  } catch {}
+  Write-Host "  instalando ha ${seg}s | $n arquivos | $mb MB em $pastaApp | CPU do instalador: ${cpu}s"
+  if ($seg -ge $limiteSegundos) { try { $p.Kill() } catch {}; throw 'O instalador nao terminou em 40 minutos' }
+}
 $r.instalador_codigo = $p.ExitCode
 $r.instalador_segundos = [int]((Get-Date) - $inicio).TotalSeconds
 Start-Sleep -Seconds 12

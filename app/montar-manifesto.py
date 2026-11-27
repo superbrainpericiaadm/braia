@@ -83,7 +83,8 @@ def main() -> int:
         if prova_exigida and resultado != "aprovado":
             erros.append(f"{nome}: prova de abertura '{resultado}' (exigido: aprovado)")
         destino = saida / nome
-        shutil.copy2(origem, destino)
+        # move, nao copia: com o motor embutido a release soma cerca de 10 GB e nao cabe em dobro.
+        shutil.move(str(origem), str(destino))
         itens.append({
             "arquivo": nome,
             "sistema": sistema,

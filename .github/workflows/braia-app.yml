@@ -2,14 +2,15 @@
 #
 # Em cada sistema, no executor nativo da arquitetura:
 #   fonte publica do Hermes Agent no commit fixado em app/versao.json  ->  npm ci
-#   ->  sobreposicao da Braia  ->  compilacao (variante Light, cliente somente remoto)
-#   ->  melhorias sobre o dist  ->  empacotamento  ->  prova de ABERTURA com imagem da tela.
+#   ->  sobreposicao da Braia  ->  motor embutido (payload)  ->  compilacao (variante bundled:
+#   aplicativo COMPLETO, janela + motor, como o Hermes original)  ->  melhorias sobre o dist
+#   ->  empacotamento  ->  prova de ABERTURA com imagem da tela.
 #
-# Plataformas obrigatorias: Linux x64, macOS x64 (Intel), macOS arm64 (Apple Silicon) e
-# Windows x64. Linux arm64 e Windows arm64 sao opcionais (entradas do fluxo): a falha deles
-# nao barra o rascunho, e o resultado fica registrado no manifesto.
+# Plataformas obrigatorias: Linux x64, macOS arm64 (Apple Silicon) e Windows x64. Linux arm64
+# e Windows arm64 sao opcionais (entradas do fluxo): a falha deles nao barra o rascunho, e o
+# resultado fica registrado no manifesto.
 #
-# Este fluxo NUNCA publica. Com "criar_rascunho", e so com as quatro obrigatorias aprovadas,
+# Este fluxo NUNCA publica. Com "criar_rascunho", e so com as tres obrigatorias aprovadas,
 # ele cria ou atualiza a release app-<versao> como RASCUNHO; uma release ja publicada nao e
 # sobrescrita. Publicar e decisao de uma pessoa.
 #
@@ -113,9 +114,9 @@ jobs:
         include: ${{ fromJSON(needs.versao.outputs.linux) }}
     runs-on: ${{ matrix.executor }}
     continue-on-error: ${{ matrix.opcional }}
-    # Compilar DENTRO do Ubuntu 22.04 (glibc 2.35): direto no executor ubuntu-24.04 os modulos
-    # nativos sairiam exigindo glibc 2.39 e o aplicativo nao abriria no Ubuntu 22.04.
-    timeout-minutes: 75
+    # Direto no executor Ubuntu 24.04 (glibc 2.39): as ferramentas do motor embutido exigem
+    # glibc 2.38 ou mais nova, entao o aplicativo completo pede Ubuntu 24.04 ou mais novo.
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -182,7 +183,7 @@ jobs:
     # Fora do container: Ubuntu 24.04 de verdade, usuario comum, como na maquina de quem instala.
     runs-on: ${{ matrix.executor }}
     continue-on-error: ${{ matrix.opcional }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       VERSAO: ${{ needs.versao.outputs.braia }}
       ARCH: ${{ matrix.arch }}
@@ -205,7 +206,7 @@ jobs:
       - name: Prova de abertura (.deb e AppImage)
         run: |
           mkdir -p saida
-          cp recebido/pacotes/Braia-* saida/
+          mv recebido/pacotes/Braia-* saida/
           bash braia/app/provas/provar-linux.sh saida "$VERSAO" "$ARCH" evidencias
       - name: Juntar evidencias
         if: always()
@@ -318,7 +319,7 @@ jobs:
         include: ${{ fromJSON(needs.versao.outputs.windows) }}
     runs-on: ${{ matrix.executor }}
     continue-on-error: ${{ matrix.opcional }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -411,7 +412,8 @@ jobs:
     needs: [versao, linux, prova-linux, macos, windows]
     if: ${{ needs.versao.outputs.rascunho == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Cerca de 10 GB entre baixar os pacotes das tres plataformas e subir para a release.
+    timeout-minutes: 60
     permissions:
       contents: write
       id-token: write
