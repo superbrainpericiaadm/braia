@@ -49,6 +49,17 @@ jobs:
           # Os pacotes ficam na raiz de cada artefato; as evidencias, em subpastas.
           while IFS= read -r -d '' f; do mv "$f" dist/; done < <(find recebido -maxdepth 2 -type f -name 'Braia-*' \
             \( -name '*.exe' -o -name '*.dmg' -o -name '*.zip' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) -print0)
+          # O GitHub recusa arquivo de release com 2 GiB ou mais (HTTP 422). O que passar disso fica
+          # fora da release (continua nos artefatos da execucao) e as notas dizem qual foi.
+          mkdir -p fora
+          for f in dist/Braia-*; do
+            tamanho="$(stat -c %s "$f")"
+            if [ "$tamanho" -ge 2147483648 ]; then
+              echo "::warning::$(basename "$f") tem $(( tamanho / 1048576 )) MB e passa do limite de 2 GiB por arquivo do GitHub: fica fora da release"
+              mv "$f" fora/
+            fi
+          done
+          foras=(fora/Braia-*)
           pacotes=(dist/Braia-*)
           [ "${#pacotes[@]}" -gt 0 ] || { echo "::error::a execucao $EXECUCAO nao tem pacotes do aplicativo"; exit 1; }
           versao="$(basename "${pacotes[0]}" | sed -E 's/^Braia-([0-9]+\.[0-9]+\.[0-9]+)-.*$/\1/')"
@@ -62,6 +73,8 @@ jobs:
           mapfile -t provas < <(find recebido -type f -name 'prova-*.json' | sort)
           {
             echo "Aplicativo de mesa da Braia $versao, **completo**: a janela e o motor juntos. Instala, abre e usa."
+            echo
+            echo "Ela se apresenta como **Braia** e ja vem com a equipe de fabrica: Juliana, Fernanda, Paulo, Angelica e Davi."
             echo
             echo "**Para teste em maquina limpa.** Pacotes compilados no GitHub Actions a partir do commit \`${COMMIT:0:12}\` deste repositorio. Execucao: $ENDERECO"
             echo
@@ -82,6 +95,12 @@ jobs:
             done
             echo
             echo "O aplicativo ja traz o motor dentro, por isso o tamanho; a instalacao leva alguns minutos."
+            echo
+            if [ "${#foras[@]}" -gt 0 ]; then
+              echo "Ficaram fora desta release, por passarem do limite de 2 GiB por arquivo do GitHub (estao nos artefatos da execucao): $(for f in "${foras[@]}"; do printf '`%s` (%s MB) ' "$(basename "$f")" "$(( $(stat -c %s "$f") / 1048576 ))"; done)"
+              echo
+            fi
+            echo "Linux: exige Ubuntu 24.04 ou mais novo (ou sistema equivalente)."
             echo
             echo "Sem assinatura de codigo: o Windows mostra o aviso do SmartScreen (Mais informacoes > Executar assim mesmo) e o macOS pede para liberar o aplicativo em Ajustes > Privacidade e Seguranca."
             echo

@@ -447,6 +447,17 @@ jobs:
           set -euo pipefail
           tag="app-$VERSAO"
           titulo="Braia - aplicativo de mesa $VERSAO"
+          # O GitHub recusa arquivo de release com 2 GiB ou mais (HTTP 422) e a criacao inteira
+          # falha. O que passar disso fica fora da release (continua nos artefatos da execucao).
+          mkdir -p "$RUNNER_TEMP/fora"
+          for f in dist/Braia-*; do
+            tamanho="$(stat -c %s "$f")"
+            if [ "$tamanho" -ge 2147483648 ]; then
+              echo "::warning::$(basename "$f") tem $(( tamanho / 1048576 )) MB e passa do limite de 2 GiB por arquivo do GitHub: fica fora da release"
+              printf '\nFicou fora desta release, por passar do limite de 2 GiB por arquivo do GitHub (esta nos artefatos da execucao): `%s`\n' "$(basename "$f")" >> "$RUNNER_TEMP/notas.md"
+              mv "$f" "$RUNNER_TEMP/fora/"
+            fi
+          done
           rascunho="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo ausente)"
           case "$rascunho" in
             ausente)

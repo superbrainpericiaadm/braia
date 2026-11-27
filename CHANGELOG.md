@@ -4,7 +4,7 @@
 
 No aplicativo 0.3.1, quem perguntava "quem é você" ouvia "sou o Hermes", e ela dizia não ter
 nenhum agente. Corrigido no motor que vai dentro do aplicativo (`braia-motor`, ramo
-`braia-app-0.21.4`, um commit sobre o Hermes de 28/09/2026).
+`braia-app-0.21.4`, dois commits sobre o Hermes de 28/09/2026).
 
 - **Identidade.** O `SOUL.md` criado na primeira abertura é o da Braia ("Sou a Braia..."), em
   português. O perfil da primeira execução, a voz e a identidade usada quando não há `SOUL.md`
