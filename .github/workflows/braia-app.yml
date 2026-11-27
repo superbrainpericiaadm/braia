@@ -125,14 +125,12 @@ jobs:
       HERMES_BUNDLE_ENV_JSON: ${{ needs.versao.outputs.ambiente }}
       GLIBC_ALVO: "2.39"
     steps:
-      # No container nao ha git nem compilador: instalar antes do checkout (senao ele baixa sem .git).
       - name: Ferramentas do sistema (git, compilador, rpmbuild, cabecalhos X11, binutils para a trava de glibc)
         run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git ca-certificates curl build-essential python3 pkg-config rpm libx11-dev libxi-dev \
-            binutils xz-utils file jq
-          git config --global --add safe.directory '*'
+            binutils xz-utils file jq libxkbcommon0 libxkbcommon-x11-0 libxcb1 libxcb-xkb1 libx11-6 libxext6 libxrandr2 libxtst6 libxdamage1 libxfixes3 libwayland-client0 libgl1 libasound2t64 libdbus-1-3 libfontconfig1 libfreetype6
       - name: Fonte da Braia
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
