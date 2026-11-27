@@ -51,9 +51,11 @@ jobs:
           ref: ${{ steps.v.outputs.commit }}
           path: motor
           persist-credentials: false
+      # O motor fixa as dependencias para o Python 3.14 (marcadores no pyproject.toml); em outra
+      # versao o pip instala o pacote sem nenhuma dependencia.
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
+          python-version: "3.14"
       - name: Instalar o motor num ambiente limpo
         run: |
           set -euo pipefail
