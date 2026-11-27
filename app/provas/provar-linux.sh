@@ -71,6 +71,8 @@ abrir() {
   SEM_SANDBOX=false
   grep -q -- '--no-sandbox' "$SAIDA/$nome-processos.txt" 2> /dev/null && SEM_SANDBOX=true
   { echo "== $casa/config"; ls -la "$casa/config"; for d in "$casa/config"/*/; do echo "== $d"; ls -la "$d"; done; } > "$SAIDA/$nome-pasta-de-dados.txt" 2>&1
+  # Nucleo da Braia (registro, nao reprova): o SOUL.md de fabrica e os agentes em skills/braia-base.
+  { echo "== $HOME/.hermes-braia"; ls -1 "$HOME/.hermes-braia"; echo "== SOUL.md (inicio)"; head -n 3 "$HOME/.hermes-braia/SOUL.md"; echo "== skills/braia-base"; ls -1 "$HOME/.hermes-braia/skills/braia-base"; } > "$SAIDA/$nome-nucleo-braia.txt" 2>&1 || true
   kill -TERM -- "-$pid" 2> /dev/null || kill -TERM "$pid" 2> /dev/null || true
   sleep 3
   kill -KILL -- "-$pid" 2> /dev/null || true

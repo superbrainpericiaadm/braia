@@ -1,0 +1,78 @@
+# Braia - prova do NUCLEO no motor do aplicativo, em minutos e sem compilar o aplicativo.
+#
+# Instala o motor (Hermes Agent, do repositorio e commit fixados em app/versao.json) num Python
+# limpo e roda as mesmas rotinas da primeira abertura do aplicativo, numa pasta vazia. Confere
+# que a instalacao nova se apresenta como Braia e ja vem com os cinco agentes de fabrica
+# (Juliana, Isaura, Paulo, Angelica e Davi), e que uma instalacao antiga passa para a Braia.
+#
+# Serve de aviso rapido: o fluxo "Braia - aplicativo de mesa" leva mais de uma hora e confere a
+# mesma coisa no aplicativo instalado.
+name: Braia - prova do nucleo (identidade e agentes de fabrica)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/versao.json"
+      - "app/provas/provar-nucleo.py"
+      - ".github/workflows/braia-nucleo.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: braia-nucleo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nucleo:
+    name: Motor - primeira partida numa pasta vazia
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: braia
+          persist-credentials: false
+      - name: Ler o motor fixado em app/versao.json
+        id: v
+        run: |
+          set -euo pipefail
+          commit="$(jq -er .hermes.commit braia/app/versao.json)"
+          repo="$(jq -er .hermes.repositorio braia/app/versao.json | sed -E 's#^https://github.com/##; s#\.git$##')"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::commit do motor invalido: $commit"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"
+          echo "motor: $repo @ $commit"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ${{ steps.v.outputs.repo }}
+          ref: ${{ steps.v.outputs.commit }}
+          path: motor
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Instalar o motor num ambiente limpo
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --upgrade pip
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet -e ./motor
+          "$RUNNER_TEMP/venv/bin/python" -m pip list 2>/dev/null | grep -i -E '^hermes' || true
+      - name: Primeira partida numa pasta vazia
+        env:
+          HERMES_HOME: ${{ runner.temp }}/casa-da-braia
+        run: |
+          set -euo pipefail
+          cd motor
+          "$RUNNER_TEMP/venv/bin/python" ../braia/app/provas/provar-nucleo.py --saida ../evidencias
+      - name: Guardar as evidencias
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prova-nucleo
+          retention-days: 30
+          if-no-files-found: warn
+          path: evidencias/

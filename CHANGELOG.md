@@ -1,5 +1,28 @@
 # Histórico de mudanças
 
+## 27/11/2026 — aplicativo 0.3.2: a Braia se apresenta como Braia e já vem com a equipe
+
+No aplicativo 0.3.1, quem perguntava "quem é você" ouvia "sou o Hermes", e ela dizia não ter
+nenhum agente. Corrigido no motor que vai dentro do aplicativo (`braia-motor`, ramo
+`braia-app-0.21.4`, um commit sobre o Hermes de 28/09/2026).
+
+- **Identidade.** O `SOUL.md` criado na primeira abertura é o da Braia ("Sou a Braia..."), em
+  português. O perfil da primeira execução, a voz e a identidade usada quando não há `SOUL.md`
+  também. Ela continua dizendo a verdade sobre onde roda (Hermes Agent).
+- **Equipe de fábrica.** Juliana (operação), Isaura (secretaria), Paulo (desenvolvimento),
+  Angélica (contratação e treino de agentes) e Davi (comercial e SDRs) chegam instalados, como
+  skills em `skills/braia-base`, junto com `equipe-braia-base`, `braia-orquestradora` e
+  `criar-agente-hermes`.
+- **Quem já instalou a 0.3.1** não precisa apagar nada: ao abrir a versão nova, o `SOUL.md` que
+  ainda estiver no texto de fábrica do Hermes passa para o da Braia, e as skills novas são
+  copiadas. Um `SOUL.md` que a pessoa editou não é tocado.
+- **Origem dos textos:** `superbrainpericiaadm/Braia-Base-Hermes` v1.0.12, adaptados ao motor do
+  aplicativo. Ficaram de fora, porque dependem de peças feitas para o Hermes 0.21.0 que este
+  motor não tem: a escolha de modelo por tarefa (remendo de runtime), o registro de módulos e os
+  fluxos de login do Google e do Claude. Nenhuma credencial entrou no motor nem no aplicativo.
+- **Provas.** `Braia - prova do nucleo` (minutos, só o motor) e a prova de abertura do Windows,
+  que agora reprova se o `SOUL.md` não for o da Braia ou se faltar algum dos cinco agentes.
+
 ## 27/11/2026 — instalação igual à do Hermes original
 
 - **Comando de uma linha.** `install.sh` e `install.ps1` passam a chamar só o instalador original

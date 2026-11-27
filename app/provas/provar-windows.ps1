@@ -8,8 +8,13 @@
 # confere que o processo continua vivo, guarda a imagem da tela e a pasta de dados criada, e
 # por fim desinstala em modo silencioso.
 #
-# E prova de ABERTURA, nao de uso: nao ha servidor da Braia nesta maquina.
-# Resultado em SAIDA\prova-windows-<arquitetura>.json. Termina com 1 se o aplicativo nao abrir.
+# Confere tambem o NUCLEO da Braia: depois de aberto, a pasta do motor (%LOCALAPPDATA%\hermes-braia)
+# precisa ter o SOUL.md que se apresenta como Braia e os cinco agentes de fabrica (Juliana,
+# Isaura, Paulo, Angelica e Davi) em skills\braia-base.
+#
+# E prova de ABERTURA, nao de uso: nenhum provedor de IA e configurado, entao nao ha conversa.
+# Resultado em SAIDA\prova-windows-<arquitetura>.json. Termina com 1 se o aplicativo nao abrir
+# ou se o nucleo da Braia nao estiver la.
 # Escrito so com ASCII para rodar igual no Windows PowerShell 5.1 e no PowerShell 7.
 param(
   [Parameter(Mandatory = $true)][string]$Pacotes,
@@ -111,6 +116,11 @@ Write-Host "atalho na area de trabalho: $($null -ne $r.atalho_area_de_trabalho) 
 # ---- abertura ------------------------------------------------------------------------
 $vivo = $false
 $titulos = @()
+$casaMotor = Join-Path $env:LOCALAPPDATA 'hermes-braia'
+$agentes = @('agente-juliana-ops', 'agente-isaura', 'agente-paulo-dev', 'agente-angelica', 'agente-davi-sdr')
+$faltam = $agentes
+$identidade = $false
+$r.pasta_do_motor_ja_existia = (Test-Path $casaMotor)
 if ($r.executavel_existe) {
   Write-Host "== abertura: $exe =="
   Start-Process -FilePath $exe
@@ -126,7 +136,33 @@ if ($r.executavel_existe) {
   $r.motor_em_execucao = (@($daPasta | Where-Object { $_.Path -like '*agent-payload*' }).Count -gt 0)
   Write-Host "processos da instalacao: $($r.processos_da_instalacao) | motor em execucao: $($r.motor_em_execucao)"
   $r.tela = Save-Tela (Join-Path $Saida 'tela.png')
+
+  # Nucleo da Braia: na primeira abertura o motor cria a pasta dele com o SOUL.md (quem ela e)
+  # e copia as skills de fabrica (a equipe). A primeira partida do motor e lenta, por isso
+  # espera ate 5 minutos; registra o que achou e guarda uma copia do SOUL.md.
+  $arquivoSoul = Join-Path $casaMotor 'SOUL.md'
+  $soul = ''
+  for ($i = 0; $i -lt 60; $i++) {
+    if (Test-Path $arquivoSoul) { try { $soul = [System.IO.File]::ReadAllText($arquivoSoul, [System.Text.Encoding]::UTF8) } catch { $soul = '' } }
+    $faltam = @($agentes | Where-Object { -not (Test-Path (Join-Path $casaMotor "skills\braia-base\$_\SKILL.md")) })
+    if (($soul -match 'Sou a Braia') -and ($faltam.Count -eq 0)) { break }
+    Start-Sleep -Seconds 5
+  }
+  $r.pasta_do_motor = $casaMotor
+  $r.soul_primeira_linha = ([string](($soul -split "`n")[0])).Trim()
+  $identidade = (($soul -match 'Sou a Braia') -and ($soul -notmatch 'You are Hermes'))
+  $r.agentes_de_fabrica = (@($agentes | Where-Object { $faltam -notcontains $_ }) -join '; ')
+  $r.agentes_faltando = ($faltam -join '; ')
+  if (Test-Path $arquivoSoul) { Copy-Item $arquivoSoul (Join-Path $Saida 'nucleo-SOUL.md') -Force }
+  $nucleo = @("== $casaMotor")
+  $nucleo += @(Get-ChildItem $casaMotor -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+  $nucleo += "== $casaMotor\skills\braia-base"
+  $nucleo += @(Get-ChildItem (Join-Path $casaMotor 'skills\braia-base') -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+  $nucleo | Out-String | Set-Content -Encoding ASCII (Join-Path $Saida 'nucleo-braia.txt')
+  Write-Host "nucleo: SOUL.md comeca com '$($r.soul_primeira_linha)' | identidade Braia: $identidade | agentes de fabrica: $($r.agentes_de_fabrica) | faltando: $($r.agentes_faltando)"
 }
+$r.identidade_braia = $identidade
+$nucleoOk = ($identidade -and ($faltam.Count -eq 0))
 $r.processo_vivo = $vivo
 $r.janelas = ($titulos -join '; ')
 $dadosDepois = @(Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
@@ -159,10 +195,10 @@ if ($r.desinstalador_existe) {
 }
 
 # ---- resultado -----------------------------------------------------------------------
-$ok = ($r.instalador_codigo -eq 0) -and $r.executavel_existe -and ($null -ne $r.atalho_area_de_trabalho) -and $vivo
+$ok = ($r.instalador_codigo -eq 0) -and $r.executavel_existe -and ($null -ne $r.atalho_area_de_trabalho) -and $vivo -and $nucleoOk
 $resultado = 'falhou'
 if ($ok) { $resultado = 'aprovado' }
-$texto = "instalado com /S no $sistema (codigo $($r.instalador_codigo)); nao abriu sozinho apos a instalacao silenciosa: $(-not $r.abriu_sozinho_apos_S); executavel e atalho da area de trabalho presentes: $($r.executavel_existe -and ($null -ne $r.atalho_area_de_trabalho)); aberto pelo executavel; processo vivo apos ${Espera}s: $vivo; janelas: $($r.janelas)"
+$texto = "instalado com /S no $sistema (codigo $($r.instalador_codigo)); nao abriu sozinho apos a instalacao silenciosa: $(-not $r.abriu_sozinho_apos_S); executavel e atalho da area de trabalho presentes: $($r.executavel_existe -and ($null -ne $r.atalho_area_de_trabalho)); aberto pelo executavel; processo vivo apos ${Espera}s: $vivo; janelas: $($r.janelas); SOUL.md de fabrica se apresenta como Braia: $identidade; agentes de fabrica instalados: $($r.agentes_de_fabrica); faltando: $($r.agentes_faltando)"
 $prova = [ordered]@{
   sistema = 'windows'
   arquitetura = $Arquitetura
@@ -173,5 +209,5 @@ $json = $prova | ConvertTo-Json -Depth 8
 [System.IO.File]::WriteAllText((Join-Path $Saida "prova-windows-$Arquitetura.json"), $json, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host $json
 
-if (-not $ok) { Write-Host 'REPROVADO: o aplicativo nao passou na prova de abertura'; exit 1 }
-Write-Host 'APROVADO (abertura): instalador'
+if (-not $ok) { Write-Host 'REPROVADO: o aplicativo nao passou na prova de abertura (ou veio sem o nucleo da Braia)'; exit 1 }
+Write-Host 'APROVADO (abertura e nucleo da Braia): instalador'

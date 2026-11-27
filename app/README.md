@@ -22,6 +22,7 @@ cada sistema e arquitetura.
 | `macos/empacotar-macos.sh` | `Braia.app` com assinatura local (ad-hoc), `.zip` e `.dmg` |
 | `windows/empacotar-windows-fonte.mjs` | Instalador NSIS (`.exe`), por usuário, sem pedir administrador |
 | `provas/` | Prova de abertura em cada sistema, com imagem da tela e resultado em JSON |
+| `provas/provar-nucleo.py` | Prova rápida, só no motor: a instalação nova se apresenta como Braia e traz os cinco agentes de fábrica |
 | `montar-manifesto.py` | `SHA256SUMS.txt`, `manifesto-app.json` e notas da release em rascunho |
 
 ## Nomes dos arquivos entregues
@@ -55,6 +56,22 @@ Resultado da execução 45889763871 (commit `6630ed9`), que montou o rascunho `a
   módulo nativo `get-windows` não tem binário pronto para arm64 e não compilou no executor).
 
 A prova é de abertura, sem servidor da Braia na máquina: a tela registrada é a de conexão.
+
+## Identidade e equipe de fábrica
+
+Quem a Braia é e quais agentes ela traz não ficam nesta pasta: ficam no motor, que é o que vai
+dentro do aplicativo. O commit fixado em `versao.json` (`braia-motor`, ramo `braia-app-0.21.4`) é o
+Hermes de 28/09/2026 mais um commit da Super Brain com:
+
+- o `SOUL.md` de fábrica da Braia (`hermes_cli/default_soul.py`), criado na primeira abertura;
+- a equipe em `skills/braia-base`: `agente-juliana-ops`, `agente-isaura`, `agente-paulo-dev`,
+  `agente-angelica`, `agente-davi-sdr`, mais `equipe-braia-base`, `braia-orquestradora` e
+  `criar-agente-hermes`.
+
+Os textos vêm de `superbrainpericiaadm/Braia-Base-Hermes` (v1.0.12), adaptados ao que este motor
+tem. Para mudar um texto ou acrescentar um agente de fábrica: novo commit nesse ramo do
+`braia-motor`, trocar o commit em `versao.json`, rodar `Braia - prova do nucleo` e compilar.
+Nenhuma credencial entra no motor nem no aplicativo.
 
 ## Assinatura
 

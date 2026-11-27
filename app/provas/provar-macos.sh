@@ -97,6 +97,8 @@ dados="$(comm -13 "$TRABALHO/suporte-antes.txt" "$TRABALHO/suporte-depois.txt" |
     echo "== $d"; ls -la "$SUPORTE/$d"
   done
 } > "$SAIDA/pasta-de-dados.txt" 2>&1
+# Nucleo da Braia (registro, nao reprova): o SOUL.md de fabrica e os agentes em skills/braia-base.
+{ echo "== $HOME/.hermes-braia"; ls -1 "$HOME/.hermes-braia"; echo "== SOUL.md (inicio)"; head -n 3 "$HOME/.hermes-braia/SOUL.md"; echo "== skills/braia-base"; ls -1 "$HOME/.hermes-braia/skills/braia-base"; } > "$SAIDA/nucleo-braia.txt" 2>&1 || true
 pkill -f "$APP/Contents/MacOS/" > /dev/null 2>&1 || true
 sleep 3
 pkill -9 -f "$APP/Contents/" > /dev/null 2>&1 || true
