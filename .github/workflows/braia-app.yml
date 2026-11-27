@@ -48,7 +48,7 @@ concurrency:
 
 env:
   HERMES_REPO: superbrainpericiaadm/braia-motor
-  HERMES_DESKTOP_VARIANT: light
+  HERMES_DESKTOP_VARIANT: bundled
   CI: "1"
 
 jobs:
@@ -115,7 +115,6 @@ jobs:
     continue-on-error: ${{ matrix.opcional }}
     # Compilar DENTRO do Ubuntu 22.04 (glibc 2.35): direto no executor ubuntu-24.04 os modulos
     # nativos sairiam exigindo glibc 2.39 e o aplicativo nao abriria no Ubuntu 22.04.
-    container: ubuntu:22.04
     timeout-minutes: 75
     defaults:
       run:
@@ -124,6 +123,7 @@ jobs:
       BRAIA_DESKTOP_BRAND: ${{ needs.versao.outputs.marca }}
       BRAIA_REMOTE_URL: ${{ needs.versao.outputs.servidor }}
       HERMES_BUNDLE_ENV_JSON: ${{ needs.versao.outputs.ambiente }}
+      GLIBC_ALVO: "2.39"
     steps:
       # No container nao ha git nem compilador: instalar antes do checkout (senao ele baixa sem .git).
       - name: Ferramentas do sistema (git, compilador, rpmbuild, cabecalhos X11, binutils para a trava de glibc)
@@ -151,7 +151,16 @@ jobs:
           node-version: ${{ needs.versao.outputs.node }}
           cache: npm
           cache-dependency-path: hermes-agent/package-lock.json
-      - name: Compilar
+      - name: Python e uv do motor embutido (pm/lock.json do proprio motor)
+        id: pm
+        uses: ./hermes-agent/.github/actions/setup-pm
+        with:
+          toolchain: python
+          cache: false
+          cache-python: false
+      - name: Compilar (aplicativo completo, com o motor dentro)
+        env:
+          HERMES_PYTHON: ${{ steps.pm.outputs.python-path }}
         run: bash braia/app/compilar.sh hermes-agent info
       - name: Empacotar (AppImage, deb, rpm) e trava de glibc
         run: bash braia/app/linux/empacotar-linux.sh hermes-agent "${{ matrix.arch }}" pacotes info
@@ -260,7 +269,16 @@ jobs:
           node-version: ${{ needs.versao.outputs.node }}
           cache: npm
           cache-dependency-path: hermes-agent/package-lock.json
-      - name: Compilar
+      - name: Python e uv do motor embutido (pm/lock.json do proprio motor)
+        id: pm
+        uses: ./hermes-agent/.github/actions/setup-pm
+        with:
+          toolchain: python
+          cache: false
+          cache-python: false
+      - name: Compilar (aplicativo completo, com o motor dentro)
+        env:
+          HERMES_PYTHON: ${{ steps.pm.outputs.python-path }}
         run: bash braia/app/compilar.sh hermes-agent info
       # Sem certificado Developer ID nem credencial de notarizacao: Braia.app com assinatura
       # local (ad-hoc), .zip e .dmg. Nada no sistema e desligado ou contornado.
@@ -337,7 +355,16 @@ jobs:
           node-version: ${{ needs.versao.outputs.node }}
           cache: npm
           cache-dependency-path: hermes-agent/package-lock.json
-      - name: Compilar
+      - name: Python e uv do motor embutido (pm/lock.json do proprio motor)
+        id: pm
+        uses: ./hermes-agent/.github/actions/setup-pm
+        with:
+          toolchain: python
+          cache: false
+          cache-python: false
+      - name: Compilar (aplicativo completo, com o motor dentro)
+        env:
+          HERMES_PYTHON: ${{ steps.pm.outputs.python-path }}
         run: bash braia/app/compilar.sh hermes-agent info
       # O "npm run builder" do Hermes so admite MSIX no Windows (Windows 11 22H2 e assinatura).
       # O instalador NSIS, que roda em Windows 10 e 11, e fechado por um roteiro proprio que usa

@@ -20,7 +20,7 @@ ARCH="$2"
 mkdir -p "$3" "$4"
 SAIDA="$(cd "$3" && pwd)"
 INFO="$(cd "$4" && pwd)"
-GLIBC_ALVO="${GLIBC_ALVO:-2.35}"
+GLIBC_ALVO="${GLIBC_ALVO:-2.39}"
 
 case "$(uname -m)" in
   x86_64) maquina=x64 ;;
