@@ -13,12 +13,10 @@
 const path = require('node:path')
 const identity = require('../product-identity.cjs')
 
-const AMBIENTE = 'Testes'
-
 /** @param {Record<string, any>} config configuracao original, alterada no lugar */
 module.exports = function braiaPackaging(config) {
   const nome = identity.displayName
-  const base = `${nome}-${AMBIENTE}-\${version}`
+  const base = `${nome}-\${version}`
 
   // Link proprio: a Braia nao disputa hermes:// com uma instalacao do Hermes.
   config.protocols = [{ name: `${nome} Protocol`, schemes: [identity.protocolScheme] }]
@@ -58,7 +56,7 @@ module.exports = function braiaPackaging(config) {
     createDesktopShortcut: 'always',
     createStartMenuShortcut: true,
     shortcutName: nome,
-    uninstallDisplayName: `${nome} (ambiente de testes)`,
+    uninstallDisplayName: nome,
     runAfterFinish: true,
     // A desinstalacao comum preserva os dados do usuario (conexao e preferencias).
     deleteAppDataOnUninstall: false,
@@ -76,8 +74,8 @@ module.exports = function braiaPackaging(config) {
     category: 'Office',
     maintainer: 'Super Brain',
     vendor: 'Super Brain',
-    synopsis: 'Braia - cliente desktop (ambiente de testes)',
-    description: 'Braia, cliente desktop conectado ao servidor de testes da Super Brain. Baseado no Hermes Agent (Nous Research, licenca MIT).',
+    synopsis: 'Braia - assistente de IA da Super Brain',
+    description: 'Braia, assistente de IA da Super Brain. Baseado no Hermes Agent (Nous Research, licenca MIT).',
     artifactName: `${base}-linux-\${arch}.\${ext}`
   }
 
