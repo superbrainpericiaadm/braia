@@ -3,7 +3,7 @@
 # Instala o motor (Hermes Agent, do repositorio e commit fixados em app/versao.json) num Python
 # limpo e roda as mesmas rotinas da primeira abertura do aplicativo, numa pasta vazia. Confere
 # que a instalacao nova se apresenta como Braia e ja vem com os cinco agentes de fabrica
-# (Juliana, Isaura, Paulo, Angelica e Davi), e que uma instalacao antiga passa para a Braia.
+# (Juliana, Fernanda, Paulo, Angelica e Davi), e que uma instalacao antiga passa para a Braia.
 #
 # Serve de aviso rapido: o fluxo "Braia - aplicativo de mesa" leva mais de uma hora e confere a
 # mesma coisa no aplicativo instalado.

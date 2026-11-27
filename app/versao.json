@@ -5,11 +5,11 @@
   "marca": "braia",
   "hermes": {
     "repositorio": "https://github.com/superbrainpericiaadm/braia-motor.git",
-    "commit": "5488a7cc6af5027a1a2abcaa9db313fe6d98967e",
+    "commit": "ecda8d6f113371b8cc7f7fa2895a3ff06bec5ca0",
     "ramo": "braia-app-0.21.4",
     "base": "6d42313deee63b13dbf2f262d9a31cf603d3f1bc",
     "data": "2026-11-27",
-    "observacao": "Hermes de 28/09/2026 (commit base, o mesmo do aplicativo 0.3.1) mais UM commit da Super Brain no braia-motor: a Braia se apresenta como Braia (SOUL de fabrica) e ja vem com a equipe da Braia Base (Juliana, Isaura, Paulo, Angelica e Davi) em skills/braia-base. Textos de superbrainpericiaadm/Braia-Base-Hermes v1.0.12."
+    "observacao": "Hermes de 28/09/2026 (commit base, o mesmo do aplicativo 0.3.1) mais DOIS commits da Super Brain no braia-motor: a Braia se apresenta como Braia (SOUL de fabrica) e ja vem com a equipe da Braia Base (Juliana, Fernanda, Paulo, Angelica e Davi) em skills/braia-base. Textos de superbrainpericiaadm/Braia-Base-Hermes v1.0.12; a secretaria, que no kit se chama Isaura, aqui se chama Fernanda (decisao do Guilherme em 27/11/2026)."
   },
   "node": "26.7.0",
   "electron": "40.10.2",

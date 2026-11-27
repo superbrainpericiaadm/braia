@@ -10,7 +10,7 @@
 #
 # Confere tambem o NUCLEO da Braia: depois de aberto, a pasta do motor (%LOCALAPPDATA%\hermes-braia)
 # precisa ter o SOUL.md que se apresenta como Braia e os cinco agentes de fabrica (Juliana,
-# Isaura, Paulo, Angelica e Davi) em skills\braia-base.
+# Fernanda, Paulo, Angelica e Davi) em skills\braia-base.
 #
 # E prova de ABERTURA, nao de uso: nenhum provedor de IA e configurado, entao nao ha conversa.
 # Resultado em SAIDA\prova-windows-<arquitetura>.json. Termina com 1 se o aplicativo nao abrir
@@ -117,7 +117,7 @@ Write-Host "atalho na area de trabalho: $($null -ne $r.atalho_area_de_trabalho) 
 $vivo = $false
 $titulos = @()
 $casaMotor = Join-Path $env:LOCALAPPDATA 'hermes-braia'
-$agentes = @('agente-juliana-ops', 'agente-isaura', 'agente-paulo-dev', 'agente-angelica', 'agente-davi-sdr')
+$agentes = @('agente-juliana-ops', 'agente-fernanda', 'agente-paulo-dev', 'agente-angelica', 'agente-davi-sdr')
 $faltam = $agentes
 $identidade = $false
 $r.pasta_do_motor_ja_existia = (Test-Path $casaMotor)

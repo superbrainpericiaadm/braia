@@ -9,7 +9,7 @@ nenhum agente. Corrigido no motor que vai dentro do aplicativo (`braia-motor`, r
 - **Identidade.** O `SOUL.md` criado na primeira abertura é o da Braia ("Sou a Braia..."), em
   português. O perfil da primeira execução, a voz e a identidade usada quando não há `SOUL.md`
   também. Ela continua dizendo a verdade sobre onde roda (Hermes Agent).
-- **Equipe de fábrica.** Juliana (operação), Isaura (secretaria), Paulo (desenvolvimento),
+- **Equipe de fábrica.** Juliana (operação), Fernanda (secretaria), Paulo (desenvolvimento),
   Angélica (contratação e treino de agentes) e Davi (comercial e SDRs) chegam instalados, como
   skills em `skills/braia-base`, junto com `equipe-braia-base`, `braia-orquestradora` e
   `criar-agente-hermes`.
@@ -17,7 +17,8 @@ nenhum agente. Corrigido no motor que vai dentro do aplicativo (`braia-motor`, r
   ainda estiver no texto de fábrica do Hermes passa para o da Braia, e as skills novas são
   copiadas. Um `SOUL.md` que a pessoa editou não é tocado.
 - **Origem dos textos:** `superbrainpericiaadm/Braia-Base-Hermes` v1.0.12, adaptados ao motor do
-  aplicativo. Ficaram de fora, porque dependem de peças feitas para o Hermes 0.21.0 que este
+  aplicativo. A secretária, que no kit se chama Isaura, no aplicativo se chama **Fernanda**
+  (decisão do Guilherme em 27/11/2026); muda só o nome. Ficaram de fora, porque dependem de peças feitas para o Hermes 0.21.0 que este
   motor não tem: a escolha de modelo por tarefa (remendo de runtime), o registro de módulos e os
   fluxos de login do Google e do Claude. Nenhuma credencial entrou no motor nem no aplicativo.
 - **Provas.** `Braia - prova do nucleo` (minutos, só o motor) e a prova de abertura do Windows,

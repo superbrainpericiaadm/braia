@@ -6,7 +6,7 @@ Roda com o motor (Hermes Agent, commit de app/versao.json) instalado no Python e
 mesmas rotinas que o aplicativo chama na primeira abertura e confere, numa pasta vazia:
 
   1. o SOUL.md criado na primeira partida se apresenta como Braia;
-  2. as skills de fabrica chegam, com os cinco agentes (Juliana, Isaura, Paulo, Angelica, Davi);
+  2. as skills de fabrica chegam, com os cinco agentes (Juliana, Fernanda, Paulo, Angelica, Davi);
   3. o texto que o motor entrega ao modelo como identidade e o da Braia;
   4. uma instalacao antiga (SOUL de fabrica do Hermes, sem edicao) passa sozinha para a Braia,
      e um SOUL editado pelo usuario fica como esta;
@@ -21,7 +21,7 @@ import sys
 import traceback
 from pathlib import Path
 
-AGENTES = ["agente-juliana-ops", "agente-isaura", "agente-paulo-dev", "agente-angelica", "agente-davi-sdr"]
+AGENTES = ["agente-juliana-ops", "agente-fernanda", "agente-paulo-dev", "agente-angelica", "agente-davi-sdr"]
 APOIO = ["equipe-braia-base", "braia-orquestradora", "criar-agente-hermes"]
 
 
@@ -58,7 +58,7 @@ def main() -> int:
     soul = (casa / "SOUL.md").read_text(encoding="utf-8")
     r["soul_primeira_linha"] = soul.splitlines()[0] if soul else ""
     conferir("soul_de_fabrica_e_braia", e_braia(soul))
-    conferir("soul_cita_os_cinco", all(n in soul for n in ("Juliana", "Isaura", "Paulo", "Angélica", "Davi")))
+    conferir("soul_cita_os_cinco", all(n in soul for n in ("Juliana", "Fernanda", "Paulo", "Angélica", "Davi")))
     (saida / "nucleo-SOUL.md").write_text(soul, encoding="utf-8")
 
     # 2. skills de fabrica

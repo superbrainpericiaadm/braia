@@ -61,10 +61,10 @@ A prova é de abertura, sem servidor da Braia na máquina: a tela registrada é 
 
 Quem a Braia é e quais agentes ela traz não ficam nesta pasta: ficam no motor, que é o que vai
 dentro do aplicativo. O commit fixado em `versao.json` (`braia-motor`, ramo `braia-app-0.21.4`) é o
-Hermes de 28/09/2026 mais um commit da Super Brain com:
+Hermes de 28/09/2026 mais os commits da Super Brain com:
 
 - o `SOUL.md` de fábrica da Braia (`hermes_cli/default_soul.py`), criado na primeira abertura;
-- a equipe em `skills/braia-base`: `agente-juliana-ops`, `agente-isaura`, `agente-paulo-dev`,
+- a equipe em `skills/braia-base`: `agente-juliana-ops`, `agente-fernanda`, `agente-paulo-dev`,
   `agente-angelica`, `agente-davi-sdr`, mais `equipe-braia-base`, `braia-orquestradora` e
   `criar-agente-hermes`.
 
