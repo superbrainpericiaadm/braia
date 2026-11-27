@@ -1,0 +1,54 @@
+# Braia - prova de ABERTURA do instalador do Windows que ja esta numa release (rascunho ou
+# publicada), em maquina limpa e SEM compilar de novo: baixa o instalador da release, instala,
+# abre, guarda a imagem da tela e mede o tempo de instalacao.
+#
+# Responde "o instalador que esta la para baixar instala e abre?" em minutos, sem esperar o
+# ciclo inteiro do fluxo "Braia - aplicativo de mesa".
+name: Braia - prova do aplicativo publicado (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag da release do aplicativo (exemplo, app-0.3.1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prova:
+    name: Windows x64 - instalar e abrir
+    runs-on: windows-2025
+    timeout-minutes: 75
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Baixar o instalador da release
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^app-(\d+\.\d+\.\d+)$') { throw "tag invalida: $env:TAG" }
+          $versao = $Matches[1]
+          "VERSAO=$versao" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          New-Item -ItemType Directory -Force pacotes | Out-Null
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern "Braia-$versao-windows-x64-instalador.exe" --dir pacotes
+          if ($LASTEXITCODE) { throw "nao consegui baixar o instalador da release $env:TAG" }
+          Get-ChildItem pacotes | ForEach-Object { "$($_.Name) | $($_.Length) bytes | sha256 $((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())" }
+      - name: Instalar, abrir e guardar a imagem da tela
+        shell: powershell
+        run: |
+          & app\provas\provar-windows.ps1 -Pacotes pacotes -Versao $env:VERSAO -Arquitetura x64 -Saida evidencias -Espera 90
+          exit $LASTEXITCODE
+      - name: Guardar as evidencias
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: prova-windows-${{ inputs.tag }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: evidencias/

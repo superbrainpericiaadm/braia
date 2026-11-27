@@ -119,6 +119,12 @@ if ($r.executavel_existe) {
   $vivo = ($procs.Count -gt 0)
   $titulos = @($procs | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle })
   $r.processos = $procs.Count
+  # Aplicativo completo: o motor (Python) roda de dentro da pasta de instalacao. Registra o que
+  # esta vivo ali, para saber se o motor subiu junto com a janela.
+  $daPasta = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like "$pastaApp\*" })
+  $r.processos_da_instalacao = (@($daPasta | Group-Object Name | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join '; ')
+  $r.motor_em_execucao = (@($daPasta | Where-Object { $_.Path -like '*agent-payload*' }).Count -gt 0)
+  Write-Host "processos da instalacao: $($r.processos_da_instalacao) | motor em execucao: $($r.motor_em_execucao)"
   $r.tela = Save-Tela (Join-Path $Saida 'tela.png')
 }
 $r.processo_vivo = $vivo
