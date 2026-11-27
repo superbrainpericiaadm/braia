@@ -259,11 +259,11 @@ CASA2="$T/casa2"; mkdir -p "$CASA2" "$T/outro"; printf '#!/bin/sh\necho outro-br
 SAIDA="$T/saidas/13-colisao.txt"
 HOME="$CASA2" PATH="$T/outro:$PATH" bash "$RAIZ/install.sh" --nao-iniciar > "$SAIDA" 2>&1 </dev/null; RC=$?
 codigo "instala mesmo havendo outro 'braia' na maquina" 0
-tem_texto "avisa que o outro foi mantido" "ele foi mantido. O comando desta instalacao e: braia"
+tem_texto "avisa que o outro foi mantido" "ele foi mantido. Use o caminho completo:"
 nega "nao criou um segundo 'braia' em ~/.local/bin" test -e "$CASA2/.local/bin/braia"
 confere "o outro 'braia' continua sendo o que responde" sh -c "[ \"\$(PATH='$T/outro:$PATH' braia)\" = outro-braia ]"
 if [ "$SIS" = macos ]; then B2="$CASA2/Library/Application Support/braia"; else B2="$CASA2/.local/share/braia"; fi
-confere "o comando braia funciona e se apresenta com esse nome" sh -c "'$CASA2/.local/bin/braia' --help | grep -q '  braia iniciar'"
+confere "o comando desta instalacao funciona pelo caminho completo" sh -c "'$B2/bin/braia' --help | grep -q 'braia iniciar'"
 HOME="$CASA2" bash "$RAIZ/install.sh" --desinstalar --apagar-dados > "$T/saidas/13-remover.txt" 2>&1 </dev/null
 
 echo "-- 14. credenciais fora das telas e dos registros; so os enderecos esperados"

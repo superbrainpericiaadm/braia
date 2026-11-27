@@ -340,6 +340,16 @@ requisitos() {
 publicar_comandos() {
   local curto="$ATALHOS/$BRAIA_COMANDO" longo="$ATALHOS/$BRAIA_MARCA" outro rc linha
   CMD="$BRAIA_COMANDO"; CMD_ABS="$BIN"; NO_PATH=0
+  if [ "$BRAIA_MARCA" = "$BRAIA_COMANDO" ]; then
+    # Marca e comando iguais ("braia"): nao ha nome alternativo para publicar. Se ja existe outro 'braia'
+    # na maquina, ele e mantido e esta instalacao e chamada pelo caminho completo.
+    outro="$(command -v "$BRAIA_COMANDO" 2>/dev/null || true)"
+    if { { [ -e "$curto" ] || [ -L "$curto" ]; } && [ "$(readlink "$curto" 2>/dev/null)" != "$BIN" ]; }        || { [ -n "$outro" ] && [ "$outro" != "$curto" ]; }; then
+      aviso "ja existe outro '$BRAIA_COMANDO' nesta maquina (${outro:-$curto}); ele foi mantido. Use o caminho completo: $BIN"
+      CMD="$BIN"
+      return 0
+    fi
+  fi
   if ! mkdir -p "$ATALHOS" 2>/dev/null || ! ln -sfn "$BIN" "$longo" 2>/dev/null; then
     aviso "nao foi possivel publicar o comando em $ATALHOS; use o caminho completo: $BIN"
     return 0
