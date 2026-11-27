@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Braia de testes (Super Brain) - prova da PERGUNTA do instalador num console de verdade (Windows).
+"""Braia (Super Brain) - prova da PERGUNTA do instalador num console de verdade (Windows).
 
 O instalador do Windows pergunta "LOCAL, VPS ou servidor" com Read-Host, e o `braia` pergunta o
 endereco do servidor, quando ha uma pessoa numa janela de console. Esta prova abre um PowerShell num
@@ -133,7 +133,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(add_help=True)
     ap.add_argument("--pasta", required=True)
     ap.add_argument("--ramo", default="main")
-    ap.add_argument("--repositorio", default="superbrainpericiaadm/braia-testes")
+    ap.add_argument("--repositorio", default="superbrainpericiaadm/braia")
     ap.add_argument("--privado", action="store_true")
     ap.add_argument("--completo", action="store_true")
     ap.add_argument("--opcoes", default="", help="com --completo: opcoes do instalador (ex.: \"-Modo vps -PortaRemota 59262\")")
@@ -158,7 +158,7 @@ def main() -> int:
 
     amb = {n: v for n, v in os.environ.items() if n.upper() not in ("BRAIA_NAO_INTERATIVO", "BRAIA_MODO", "BRAIA_VPS", "BRAIA_BASE")}
     if a.completo:
-        base = Path(os.environ["LOCALAPPDATA"]) / "braia-testes"       # a instalacao de verdade deste usuario
+        base = Path(os.environ["LOCALAPPDATA"]) / "braia"       # a instalacao de verdade deste usuario
         exe = base / "bin" / "braia.exe"
     else:
         amb["BRAIA_BASE"] = str(base)

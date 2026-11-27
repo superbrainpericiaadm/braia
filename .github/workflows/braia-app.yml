@@ -1,4 +1,4 @@
-# Braia de testes - aplicativo de mesa (Electron) para Linux, macOS e Windows.
+# Braia - aplicativo de mesa (Electron) para Linux, macOS e Windows.
 #
 # Em cada sistema, no executor nativo da arquitetura:
 #   fonte publica do Hermes Agent no commit fixado em app/versao.json  ->  npm ci
@@ -198,7 +198,7 @@ jobs:
       - name: Prova de abertura (.deb e AppImage)
         run: |
           mkdir -p saida
-          cp recebido/pacotes/Braia-Testes-* saida/
+          cp recebido/pacotes/Braia-* saida/
           bash braia/app/provas/provar-linux.sh saida "$VERSAO" "$ARCH" evidencias
       - name: Juntar evidencias
         if: always()
@@ -346,9 +346,9 @@ jobs:
         run: |
           node braia/app/windows/empacotar-windows-fonte.mjs --fonte hermes-agent --arch "$ARCH"
           mkdir -p saida
-          cp "hermes-agent/apps/desktop/release/Braia-Testes-$VERSAO-windows-$ARCH-instalador.exe" saida/
+          cp "hermes-agent/apps/desktop/release/Braia-$VERSAO-windows-$ARCH-instalador.exe" saida/
           ls -la hermes-agent/apps/desktop/release
-          ( cd saida && sha256sum Braia-Testes-* | tee ../info/sha256.txt )
+          ( cd saida && sha256sum Braia-* | tee ../info/sha256.txt )
       - name: Prova de abertura (instalador em modo silencioso)
         shell: powershell
         run: |
@@ -412,14 +412,14 @@ jobs:
         continue-on-error: true
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
-          subject-path: dist/Braia-Testes-*
+          subject-path: dist/Braia-*
       - name: Criar ou atualizar a release em RASCUNHO (nunca publica)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="app-$VERSAO"
-          titulo="Braia - aplicativo de mesa $VERSAO (testes)"
+          titulo="Braia - aplicativo de mesa $VERSAO"
           rascunho="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo ausente)"
           case "$rascunho" in
             ausente)

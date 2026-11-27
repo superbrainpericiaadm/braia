@@ -1,4 +1,4 @@
-// BRAIA de testes (Super Brain) - identidade do aplicativo desktop.
+// BRAIA (Super Brain) - identidade do aplicativo desktop.
 //
 // Entra somente quando BRAIA_DESKTOP_BRAND esta definida (ver product-identity.cjs).
 // Parte da variante Light do Hermes Desktop (cliente somente remoto, sem Python
@@ -22,11 +22,11 @@
 /** @param {Record<string, any>} base identidade Light calculada pelo arquivo original */
 module.exports = function braiaIdentity(base) {
   const brand = process.env.BRAIA_DESKTOP_BRAND
-  if (brand !== 'braia-testes') {
-    throw new Error(`BRAIA_DESKTOP_BRAND desconhecida: ${brand} (esperado: braia-testes)`)
+  if (brand !== 'braia') {
+    throw new Error(`BRAIA_DESKTOP_BRAND desconhecida: ${brand} (esperado: braia)`)
   }
   if (!base.light) {
-    throw new Error('A BRAIA de testes exige HERMES_DESKTOP_VARIANT=light (cliente somente remoto)')
+    throw new Error('A BRAIA exige HERMES_DESKTOP_VARIANT=light (cliente somente remoto)')
   }
   const remoteUrl = (process.env.BRAIA_REMOTE_URL || '').trim()
   if (remoteUrl && !/^https?:\/\/[^\s/@]+(\/[^\s@]*)?$/.test(remoteUrl)) {
@@ -38,14 +38,14 @@ module.exports = function braiaIdentity(base) {
     store: false,
     light: true,
     displayName: 'Braia',
-    appId: 'br.com.superbrain.braia.testes',
+    appId: 'br.com.superbrain.braia',
     channel: null,
-    appNamePascal: 'BraiaTestes',
+    appNamePascal: 'Braia',
     artifactNamePascal: 'Braia',
     windowsExecutableName: 'Braia',
-    cliName: 'braia-testes',
-    msixAppIdWithOrg: 'SuperBrain.BraiaTestes',
-    protocolScheme: 'braia-testes',
+    cliName: 'braia',
+    msixAppIdWithOrg: 'SuperBrain.Braia',
+    protocolScheme: 'braia',
     defaultRemoteUrl: remoteUrl || null,
     defaultRemoteLabel: 'Braia'
   })

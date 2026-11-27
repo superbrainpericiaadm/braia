@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Braia de testes - compila o `braia` (Linux x64 ou ARM64 NATIVO) com o PyInstaller oficial.
+# Braia - compila o `braia` (Linux x64 ou ARM64 NATIVO) com o PyInstaller oficial.
 #
 # O executavel do PyInstaller leva junto a libpython do interpretador usado na compilacao. Para
 # rodar em distribuicoes antigas (e nao repetir o defeito B-01), o interpretador e o

@@ -105,12 +105,12 @@ VSVersionInfo(
   kids=[
     StringFileInfo([StringTable('041604B0', [
       StringStruct('CompanyName', 'Super Brain'),
-      StringStruct('FileDescription', 'Braia de testes - terminal e servico'),
+      StringStruct('FileDescription', 'Braia - terminal e servico'),
       StringStruct('FileVersion', '{versao}'),
       StringStruct('InternalName', '{comando}'),
       StringStruct('LegalCopyright', 'Super Brain'),
       StringStruct('OriginalFilename', '{comando}.exe'),
-      StringStruct('ProductName', 'Braia de testes'),
+      StringStruct('ProductName', 'Braia'),
       StringStruct('ProductVersion', '{versao}')])]),
     VarFileInfo([VarStruct('Translation', [1046, 1200])])
   ]

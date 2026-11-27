@@ -1,4 +1,4 @@
-# Braia de testes (Super Brain) - prova do comando de uma linha no computador do cliente, em Linux e
+# Braia (Super Brain) - prova do comando de uma linha no computador do cliente, em Linux e
 # macOS, com o MOTOR DE VERDADE e o aplicativo de mesa de verdade (a interface com a identidade Braia).
 #
 # Roda sob demanda, em executores limpos e descartaveis. Roteiro: testes/provar-release.sh.
@@ -19,7 +19,7 @@
 # rascunho (ler rascunho exige permissao de escrita; nada e escrito). E a prova a fazer ANTES de
 # publicar uma versao. As telas e os registros ficam como artefato (o roteiro apaga do artefato
 # qualquer arquivo em que ache credencial).
-name: Braia de testes - prova no computador do cliente (Linux e macOS)
+name: Braia - prova no computador do cliente (Linux e macOS)
 
 on:
   push:

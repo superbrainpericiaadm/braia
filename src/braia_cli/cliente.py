@@ -27,7 +27,7 @@ from .nucleo import (APLICATIVO, ARQ, COMANDO, COMANDOS_PUBLICADOS, CONGELADO, M
 
 NOME_ATALHO = "Braia"
 ROTULO_LOCAL = "Braia LOCAL (este computador)"
-PASTA_DADOS_APP = "BraiaTestes-braia-testes"       # pasta de dados do aplicativo de mesa (marca de testes)
+PASTA_DADOS_APP = "Braia-braia"       # pasta de dados do aplicativo de mesa (marca de testes)
 
 
 # ------------------------------------------------------------------------------ modo gravado
@@ -290,7 +290,7 @@ def app_executavel(amb: Ambiente) -> Path | None:
     if portatil():
         return None
     if SISTEMA == "windows":
-        candidatos = [Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Programs" / "BraiaTestes" / "Braia.exe"]
+        candidatos = [Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Programs" / "Braia" / "Braia.exe"]
     elif SISTEMA == "macos":
         candidatos = [pasta_do_app(amb) / "Braia.app"]
     else:
@@ -415,7 +415,7 @@ def app_remover(amb: Ambiente) -> None:
     """Tira o aplicativo de mesa instalado pela Braia (os dados do aplicativo nao sao tocados aqui)."""
     app_fechar(amb)
     if SISTEMA == "windows" and not portatil():
-        desinstalador = Path(os.environ.get("LOCALAPPDATA") or "") / "Programs" / "BraiaTestes" / "Uninstall Braia.exe"
+        desinstalador = Path(os.environ.get("LOCALAPPDATA") or "") / "Programs" / "Braia" / "Uninstall Braia.exe"
         if desinstalador.is_file():
             try:
                 subprocess.run([str(desinstalador), "/S"], stdin=subprocess.DEVNULL, timeout=300)
@@ -748,7 +748,7 @@ def atalho_criar(amb: Ambiente) -> list[Path]:
 
 def atalho_remover(amb: Ambiente) -> list[Path]:
     exe = executavel_instalado(amb)
-    nossos = tuple(str(amb.bin_dir / nome) for nome in COMANDOS_PUBLICADOS)      # braia e braia-testes desta instalacao
+    nossos = tuple(str(amb.bin_dir / nome) for nome in COMANDOS_PUBLICADOS)      # braia e braia desta instalacao
     removidos: list[Path] = []
     try:
         if SISTEMA == "windows":

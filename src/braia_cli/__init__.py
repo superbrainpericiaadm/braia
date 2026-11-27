@@ -1,4 +1,4 @@
-"""Braia de testes (Super Brain) - executavel `braia`.
+"""Braia (Super Brain) - executavel `braia`.
 
 Um unico executavel, dois modos:
   local  roda em primeiro plano no terminal de quem o iniciou; encerra junto com o processo;

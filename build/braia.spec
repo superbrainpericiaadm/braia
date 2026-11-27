@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Braia de testes (Super Brain) - executavel `braia`. Arquivo SPEC versionado (PyInstaller 6.x).
+# Braia (Super Brain) - executavel `braia`. Arquivo SPEC versionado (PyInstaller 6.x).
 #
 #   pyinstaller --clean --noconfirm --distpath <saida> --workpath <trabalho> build/braia.spec
 #   (antes: python build/sincronizar-versao.py, que gera src/braia_cli/_build.py e build/versao-windows.txt)

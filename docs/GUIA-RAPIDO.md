@@ -1,4 +1,4 @@
-# Guia rápido da Braia de testes
+# Guia rápido da Braia
 
 Para quem vai instalar e usar. O detalhe de cada opção está em [INSTALACAO.md](INSTALACAO.md).
 
@@ -103,7 +103,7 @@ não rodam.
 - **Remover do servidor (modo VPS):** `braia vps remover-servidor --confirmo`, com
   `--apagar-dados` para apagar também os dados. Desinstalar do computador não mexe no servidor.
 
-Só o que é da Braia de testes sai: outras instalações do Hermes ou da Braia no mesmo computador
+Só o que é da Braia sai: outras instalações do Hermes ou da Braia no mesmo computador
 não são tocadas.
 
 ## Sistemas e limites

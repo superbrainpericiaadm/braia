@@ -52,7 +52,7 @@ def release_json(base, repo, tag):
                        "browser_download_url": f"{base}/releases/download/{tag}/{nome}"})
     return {"url": f"{base}/api/repos/{repo}/releases/{zlib.crc32(tag.encode())}", "assets_url": f"{base}/api/x/assets",
             "html_url": f"{base}/{repo}/releases/tag/{tag}", "id": zlib.crc32(tag.encode()),
-            "author": {"login": "teste", "url": f"{base}/api/users/teste"}, "tag_name": tag, "name": f"Braia de testes {tag}",
+            "author": {"login": "teste", "url": f"{base}/api/users/teste"}, "tag_name": tag, "name": f"Braia {tag}",
             "draft": os.path.exists(os.path.join(pasta, ".rascunho")), "prerelease": True, "assets": ativos}
 
 

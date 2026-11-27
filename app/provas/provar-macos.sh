@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Braia de testes - prova de ABERTURA do aplicativo de mesa no macOS.
+# Braia - prova de ABERTURA do aplicativo de mesa no macOS.
 #
 #   bash app/provas/provar-macos.sh PACOTES VERSAO ARQUITETURA SAIDA
 #
@@ -22,7 +22,7 @@ ARCH="$3"
 mkdir -p "$4"
 SAIDA="$(cd "$4" && pwd)"
 ESPERA="${ESPERA:-25}"
-BASE="Braia-Testes-$VERSAO-macos-$ARCH"
+BASE="Braia-$VERSAO-macos-$ARCH"
 ZIP="$PACOTES/$BASE.zip"
 DMG="$PACOTES/$BASE.dmg"
 TRABALHO="$(mktemp -d)"

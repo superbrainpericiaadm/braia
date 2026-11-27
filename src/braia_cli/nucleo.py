@@ -38,7 +38,7 @@ DADOS = _dados_de_versao()
 VERSAO: str = DADOS["braia"]
 CANAL: str = DADOS["canal"]
 MARCA: str = DADOS["marca"]            # nome de pastas, usuario de servico e unidades
-# O instalador publica sempre o comando com o nome da marca (braia-testes) e, se o nome estiver
+# O instalador publica sempre o comando com o nome da marca (braia) e, se o nome estiver
 # livre na maquina, tambem o curto (braia). As mensagens mostram o nome pelo qual fomos chamados.
 COMANDOS_PUBLICADOS: tuple = (DADOS["comando"], MARCA)
 
@@ -61,7 +61,7 @@ PORTA_LOCAL = int(DADOS["portas"]["local"])
 PORTA_VPS = int(DADOS["portas"]["vps"])
 PORTA_TUNEL = int(DADOS["portas"].get("tunel", 59250))     # modo VPS: ponta local do tunel SSH
 APLICATIVO: dict = DADOS.get("aplicativo") or {}            # aplicativo de mesa (interface com a identidade Braia)
-TITULO = "Braia de testes" if CANAL == "testes" else "Braia"
+TITULO = "Braia" if CANAL == "testes" else "Braia"
 
 if sys.platform.startswith("win"):
     SISTEMA = "windows"
@@ -93,7 +93,7 @@ SERVICO_USUARIO = MARCA                               # Linux: usuario de sistem
 SERVICO_UNIDADE = f"{MARCA}.service"                  # Linux: systemd
 SERVICO_ISOLAMENTO = f"{MARCA}-isolamento.service"    # Linux: regra nftables da porta
 SERVICO_ROTULO = f"br.com.superbrain.{MARCA}"         # macOS: LaunchDaemon
-SERVICO_WINDOWS = "".join(p.capitalize() for p in MARCA.split("-"))   # Windows: BraiaTestes
+SERVICO_WINDOWS = "".join(p.capitalize() for p in MARCA.split("-"))   # Windows: Braia
 
 
 class ErroBraia(Exception):

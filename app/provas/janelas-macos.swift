@@ -1,4 +1,4 @@
-// Braia de testes - lista as janelas visiveis na tela do macOS (dono, titulo, camada, tamanho).
+// Braia - lista as janelas visiveis na tela do macOS (dono, titulo, camada, tamanho).
 // Usado pela prova de abertura (provar-macos.sh). O titulo so vem quando o sistema concede
 // gravacao de tela ao processo; o nome do dono e o tamanho vem sempre.
 import CoreGraphics

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Braia de testes (Super Brain) - instalador de uma linha para Linux e macOS.
+# Braia (Super Brain) - instalador de uma linha para Linux e macOS.
 #
 #   Comando principal (pergunta LOCAL ou VPS; terminal comum, SEM sudo):
 #     curl -fsSL https://raw.githubusercontent.com/<organizacao>/<repositorio>/main/install.sh | bash
@@ -53,7 +53,7 @@ set -u
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
 BRAIA_VERSAO_PADRAO="0.4.0"
 BRAIA_REPOSITORIO_PADRAO="superbrainpericiaadm/braia"
-BRAIA_MARCA="braia-testes"
+BRAIA_MARCA="braia"
 BRAIA_COMANDO="braia"
 # --- END GERADO
 
@@ -88,7 +88,7 @@ falhar() {  # falhar <codigo> <mensagem...>
 
 ajuda() {
   cat <<'AJUDA'
-Braia de testes (Super Brain) - instalador para Linux e macOS
+Braia (Super Brain) - instalador para Linux e macOS
 
   Comando principal (pergunta LOCAL ou VPS; terminal comum, sem sudo):
     curl -fsSL <endereco do install.sh> | bash
@@ -158,7 +158,7 @@ escolher_modo() {
   Exemplo:  curl -fsSL <endereco do install.sh> | bash -s -- --modo local"
   fi
   {
-    printf '\nBraia de testes - onde a Braia vai rodar?\n\n'
+    printf '\nBraia - onde a Braia vai rodar?\n\n'
     printf '  1) LOCAL  - neste computador. Motor, agendador, dados e interface ficam aqui.\n'
     printf '              Com o computador desligado ou suspenso, nada roda.\n'
     printf '  2) VPS    - no SEU servidor (Linux). Ele roda tudo, mesmo com este computador desligado;\n'
@@ -364,8 +364,8 @@ publicar_comandos() {
     if [ "$MODO" != servidor ] && [ "$SEM_PATH" = 0 ] && [ "$ATALHOS" = "$HOME/.local/bin" ]; then
       case "$(basename "${SHELL:-}")" in zsh) rc="$HOME/.zshrc" ;; bash) rc="$HOME/.bashrc" ;; *) rc="$HOME/.profile" ;; esac
       # shellcheck disable=SC2016
-      linha='export PATH="$HOME/.local/bin:$PATH"  # braia-testes (instalador)'
-      if ! grep -qF '# braia-testes (instalador)' "$rc" 2>/dev/null; then
+      linha='export PATH="$HOME/.local/bin:$PATH"  # braia (instalador)'
+      if ! grep -qF '# braia (instalador)' "$rc" 2>/dev/null; then
         printf '\n%s\n' "$linha" >> "$rc" && RC_ALTERADO="$rc"
       else
         RC_ALTERADO="$rc"
@@ -381,8 +381,8 @@ remover_comandos() {
   done
   if [ "$MODO" != servidor ]; then
     for rc in "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.profile"; do
-      if grep -qF '# braia-testes (instalador)' "$rc" 2>/dev/null; then
-        grep -vF '# braia-testes (instalador)' "$rc" > "$rc.braia-tmp" && cat "$rc.braia-tmp" > "$rc"; rm -f "$rc.braia-tmp"
+      if grep -qF '# braia (instalador)' "$rc" 2>/dev/null; then
+        grep -vF '# braia (instalador)' "$rc" > "$rc.braia-tmp" && cat "$rc.braia-tmp" > "$rc"; rm -f "$rc.braia-tmp"
       fi
     done
   fi
@@ -496,7 +496,7 @@ main() {
 
   if [ "$DESINSTALAR" = 1 ]; then desinstalar; exit $?; fi
 
-  diz "Braia de testes - instalador (Super Brain)"
+  diz "Braia - instalador (Super Brain)"
   diz "  sistema ................. $SIS $ARQ"
   case "$MODO" in
     local) if [ "$PRIMEIRO_PLANO" = 1 ]; then diz "  modo .................... local (primeiro plano neste terminal; sem inicio automatico)"
@@ -624,7 +624,7 @@ main() {
 
   if [ "$MODO" = servidor ]; then
     if [ "$NAO_INICIAR" = 1 ]; then
-      diz ""; diz "Braia de testes $VERSAO instalada | modo servidor | servico NAO registrado (pedido: --nao-iniciar)"
+      diz ""; diz "Braia $VERSAO instalada | modo servidor | servico NAO registrado (pedido: --nao-iniciar)"
       diz "Para registrar e iniciar o servico:  sudo $chamar servico instalar"
       exit 0
     fi
@@ -641,7 +641,7 @@ main() {
         restaurar_anterior
         "$BIN" servico iniciar </dev/null >/dev/null 2>&1 || aviso "a versao anterior foi restaurada, mas o servico nao voltou a iniciar; veja: sudo $chamar servico registros"
       fi
-      falhar "$rc" "Braia de testes $VERSAO | modo servidor | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
+      falhar "$rc" "Braia $VERSAO | modo servidor | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
     fi
     rm -f "$BIN.anterior"
     exit 0
@@ -670,15 +670,15 @@ main() {
          fi
          exit 0 ;;
       2|10|11|22|23|30|31|32) ETAPA="pronta"
-         falhar "$rc" "Braia de testes $VERSAO instalada | modo $MODO | a configuracao do modo NAO terminou (codigo $rc; detalhes acima).
+         falhar "$rc" "Braia $VERSAO instalada | modo $MODO | a configuracao do modo NAO terminou (codigo $rc; detalhes acima).
   O executavel esta instalado em $BIN. Depois de corrigir a causa, repita o comando de instalacao." ;;
     esac
     if [ "$TINHA_ANTERIOR" = 1 ] && [ "$ETAPA" = trocada ]; then
       restaurar_anterior
-      falhar "$rc" "Braia de testes $VERSAO | modo $MODO | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
+      falhar "$rc" "Braia $VERSAO | modo $MODO | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
     fi
     [ "$ETAPA" = trocada ] && ETAPA="pronta"
-    falhar "$rc" "Braia de testes $VERSAO | modo $MODO | iniciou com sucesso: NAO (codigo $rc; detalhes acima).
+    falhar "$rc" "Braia $VERSAO | modo $MODO | iniciou com sucesso: NAO (codigo $rc; detalhes acima).
   O executavel esta instalado em $BIN; depois de corrigir a causa, abra com:  $chamar abrir"
   fi
 
@@ -687,10 +687,10 @@ main() {
   if [ "$NAO_INICIAR" = 1 ] || [ "$JA_RODANDO" = 1 ]; then
     diz ""
     if [ "$JA_RODANDO" = 1 ]; then
-      diz "Braia de testes $VERSAO instalada | modo local | a Braia JA ESTA em execucao nesta maquina (nao foi aberta outra)."
+      diz "Braia $VERSAO instalada | modo local | a Braia JA ESTA em execucao nesta maquina (nao foi aberta outra)."
       diz "Para passar a usar a versao instalada agora:  $chamar parar   e depois   $chamar"
     else
-      diz "Braia de testes $VERSAO instalada | modo local | NAO iniciada (pedido: --nao-iniciar)"
+      diz "Braia $VERSAO instalada | modo local | NAO iniciada (pedido: --nao-iniciar)"
       diz "Para iniciar (tambem depois de religar a maquina):  $chamar"
     fi
     exit 0
@@ -709,23 +709,23 @@ main() {
   diz ""
   if [ -f "$ESTADO_DIR/ultima-partida.json" ]; then
     rm -f "$BIN.anterior"
-    diz "Braia de testes $VERSAO | modo local | iniciou com sucesso: SIM | sessao encerrada (codigo $rc)."
+    diz "Braia $VERSAO | modo local | iniciou com sucesso: SIM | sessao encerrada (codigo $rc)."
     diz "Inicio automatico desativado. Para iniciar de novo (tambem depois de religar a maquina):  $chamar"
     case "$rc" in 0|130) exit 0 ;; *) exit "$rc" ;; esac
   fi
   case "$rc" in
     0|129|130|143) ETAPA="pronta"
-       diz "Braia de testes $VERSAO instalada | modo local | iniciou com sucesso: NAO (interrompida antes de iniciar)."
+       diz "Braia $VERSAO instalada | modo local | iniciou com sucesso: NAO (interrompida antes de iniciar)."
        diz "Para iniciar:  $chamar"; exit 0 ;;
     22|23) ETAPA="pronta"
-       falhar "$rc" "Braia de testes $VERSAO instalada | modo local | iniciou com sucesso: NAO (codigo $rc: porta ocupada ou Braia ja em execucao; detalhes acima). A instalacao esta pronta; para iniciar:  $chamar" ;;
+       falhar "$rc" "Braia $VERSAO instalada | modo local | iniciou com sucesso: NAO (codigo $rc: porta ocupada ou Braia ja em execucao; detalhes acima). A instalacao esta pronta; para iniciar:  $chamar" ;;
   esac
   if [ "$TINHA_ANTERIOR" = 1 ] && [ "$ETAPA" = trocada ]; then
     restaurar_anterior
-    falhar "$rc" "Braia de testes $VERSAO | modo local | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
+    falhar "$rc" "Braia $VERSAO | modo local | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
   fi
   [ "$ETAPA" = trocada ] && ETAPA="pronta"
-  falhar "$rc" "Braia de testes $VERSAO | modo local | iniciou com sucesso: NAO (codigo $rc; detalhes acima).
+  falhar "$rc" "Braia $VERSAO | modo local | iniciou com sucesso: NAO (codigo $rc; detalhes acima).
   O executavel esta instalado em $BIN; depois de corrigir a causa, inicie com:  $chamar"
 }
 

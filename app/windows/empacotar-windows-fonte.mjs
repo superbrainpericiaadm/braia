@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Braia de testes - aplicativo de mesa: fecha o instalador do Windows (NSIS) a partir de um
+// Braia - aplicativo de mesa: fecha o instalador do Windows (NSIS) a partir de um
 // checkout COMPLETO do Hermes Agent ja com "npm ci", sobreposicao da Braia e "npm run build"
 // feitos (app/compilar.sh). E o caminho do GitHub Actions.
 //

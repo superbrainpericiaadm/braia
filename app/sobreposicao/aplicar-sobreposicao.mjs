@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// BRAIA de testes - aplica a sobreposicao da marca sobre uma copia LIMPA da fonte
+// BRAIA - aplica a sobreposicao da marca sobre uma copia LIMPA da fonte
 // do Hermes Agent (commit fixado em versao.json).
 //
 //   node aplicar-sobreposicao.mjs --fonte CAMINHO_DO_REPOSITORIO [--conferir]

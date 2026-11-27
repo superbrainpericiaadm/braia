@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Braia de testes - aplicativo de mesa: fecha o Braia.app e a distribuicao do macOS (.zip e .dmg).
+# Braia - aplicativo de mesa: fecha o Braia.app e a distribuicao do macOS (.zip e .dmg).
 #
 #   bash app/macos/empacotar-macos.sh FONTE ARQUITETURA SAIDA INFO
 #
@@ -83,8 +83,8 @@ grep -E '^(Identifier|Format|CodeDirectory|Signature|TeamIdentifier)' "$INFO/ass
 grep -q '^Signature=adhoc' "$INFO/assinatura.txt" || { echo "A assinatura esperada era ad-hoc" >&2; exit 4; }
 
 echo "== distribuicao (.zip e .dmg) =="
-ZIP="$SAIDA/Braia-Testes-$VERSAO-macos-$ARCH.zip"
-DMG="$SAIDA/Braia-Testes-$VERSAO-macos-$ARCH.dmg"
+ZIP="$SAIDA/Braia-$VERSAO-macos-$ARCH.zip"
+DMG="$SAIDA/Braia-$VERSAO-macos-$ARCH.dmg"
 rm -f "$ZIP" "$DMG"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
 
@@ -104,4 +104,4 @@ rm -rf "$palco"
 [ "$feito" -eq 1 ] || { echo "Nao foi possivel criar o .dmg" >&2; exit 4; }
 hdiutil verify "$DMG"
 
-( cd "$SAIDA" && shasum -a 256 Braia-Testes-"$VERSAO"-macos-"$ARCH".* | tee "$INFO/sha256.txt" )
+( cd "$SAIDA" && shasum -a 256 Braia-"$VERSAO"-macos-"$ARCH".* | tee "$INFO/sha256.txt" )

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Braia de testes - aplicativo de mesa: compila o "dist" a partir da fonte do Hermes Agent.
+# Braia - aplicativo de mesa: compila o "dist" a partir da fonte do Hermes Agent.
 #
 #   bash app/compilar.sh FONTE INFO
 #

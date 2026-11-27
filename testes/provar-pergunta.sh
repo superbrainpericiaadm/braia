@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Braia de testes (Super Brain) - prova da PERGUNTA do instalador num terminal de verdade (Linux e macOS).
+# Braia (Super Brain) - prova da PERGUNTA do instalador num terminal de verdade (Linux e macOS).
 #
 # O comando de uma linha chega por `curl ... | bash`: a entrada padrao do bash e o proprio roteiro. A
 # pergunta "LOCAL, VPS ou servidor" e o endereco do servidor tem de ser lidos do TERMINAL, nunca dessa
@@ -21,7 +21,7 @@
 #   --privado   le o install.sh pela API (gh) e a release em rascunho com GH_TOKEN, como provar-release.sh
 set -u
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
-REPO="superbrainpericiaadm/braia-testes"; RAMO="main"; PRIVADO=0; T=""
+REPO="superbrainpericiaadm/braia"; RAMO="main"; PRIVADO=0; T=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --repositorio) REPO="${2:-}"; shift 2 ;;

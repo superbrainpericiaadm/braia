@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Braia de testes - aplicativo de mesa: fecha os pacotes Linux (AppImage, .deb, .rpm).
+# Braia - aplicativo de mesa: fecha os pacotes Linux (AppImage, .deb, .rpm).
 #
 #   bash app/linux/empacotar-linux.sh FONTE ARQUITETURA SAIDA INFO
 #
@@ -10,7 +10,7 @@
 #
 # O Electron Builder nomeia a arquitetura de um jeito em cada formato (amd64 no .deb, x86_64
 # no .rpm e no AppImage). Os arquivos entregues tem sempre o mesmo nome:
-#   Braia-Testes-<versao>-linux-<x64|arm64>.<AppImage|deb|rpm>
+#   Braia-<versao>-linux-<x64|arm64>.<AppImage|deb|rpm>
 set -euo pipefail
 
 [ "$#" -eq 4 ] || { echo "uso: bash empacotar-linux.sh FONTE ARQUITETURA SAIDA INFO" >&2; exit 2; }
@@ -43,7 +43,7 @@ echo "== nomes finais =="
 : > "$INFO/nomes.txt"
 for ext in AppImage deb rpm; do
   achados=()
-  for f in release/Braia-Testes-"$VERSAO"-linux-*."$ext"; do
+  for f in release/Braia-"$VERSAO"-linux-*."$ext"; do
     [ -f "$f" ] && achados+=("$f")
   done
   if [ "${#achados[@]}" -ne 1 ]; then
@@ -51,13 +51,13 @@ for ext in AppImage deb rpm; do
     ls -la release >&2
     exit 4
   fi
-  cp "${achados[0]}" "$SAIDA/Braia-Testes-$VERSAO-linux-$ARCH.$ext"
-  echo "${achados[0]##*/} -> Braia-Testes-$VERSAO-linux-$ARCH.$ext" | tee -a "$INFO/nomes.txt"
+  cp "${achados[0]}" "$SAIDA/Braia-$VERSAO-linux-$ARCH.$ext"
+  echo "${achados[0]##*/} -> Braia-$VERSAO-linux-$ARCH.$ext" | tee -a "$INFO/nomes.txt"
 done
 
 echo "== conteudo dos pacotes =="
-deb="$SAIDA/Braia-Testes-$VERSAO-linux-$ARCH.deb"
-rpm="$SAIDA/Braia-Testes-$VERSAO-linux-$ARCH.rpm"
+deb="$SAIDA/Braia-$VERSAO-linux-$ARCH.deb"
+rpm="$SAIDA/Braia-$VERSAO-linux-$ARCH.rpm"
 dpkg-deb --info "$deb" > "$INFO/deb-controle.txt"
 dpkg-deb --contents "$deb" > "$INFO/deb-conteudo.txt"
 rpm -qip "$rpm" > "$INFO/rpm-info.txt" 2>&1
@@ -73,4 +73,4 @@ echo "-- rpm"
 sed -n '1,20p' "$INFO/rpm-info.txt"
 grep -E '\.desktop$|/icons/' "$INFO/rpm-conteudo.txt" || true
 
-( cd "$SAIDA" && sha256sum Braia-Testes-"$VERSAO"-linux-"$ARCH".* | tee "$INFO/sha256.txt" )
+( cd "$SAIDA" && sha256sum Braia-"$VERSAO"-linux-"$ARCH".* | tee "$INFO/sha256.txt" )

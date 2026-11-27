@@ -72,14 +72,14 @@ Regras que valem para os dois modos:
 
 ### Serviço em cada sistema
 
-- **Linux** — unidade `braia-testes.service`, usuário e grupo `braia-testes`, `Restart=always` com
+- **Linux** — unidade `braia.service`, usuário e grupo `braia`, `Restart=always` com
   5 s, `KillMode=mixed` e endurecimento do systemd. Uma segunda unidade,
-  `braia-testes-isolamento.service`, aplica uma regra `nftables` (tabela própria
-  `inet braia_testes`) que recusa conexões locais à porta da Braia vindas de outros usuários. A
+  `braia-isolamento.service`, aplica uma regra `nftables` (tabela própria
+  `inet braia`) que recusa conexões locais à porta da Braia vindas de outros usuários. A
   regra cita só a porta desta instalação.
-- **macOS** — LaunchDaemon `br.com.superbrain.braia-testes`, com `RunAtLoad` e `KeepAlive`, rodando
+- **macOS** — LaunchDaemon `br.com.superbrain.braia`, com `RunAtLoad` e `KeepAlive`, rodando
   na conta indicada (nunca root).
-- **Windows** — serviço `BraiaTestes` na conta virtual `NT SERVICE\BraiaTestes`, início automático
+- **Windows** — serviço `Braia` na conta virtual `NT SERVICE\Braia`, início automático
   atrasado e ações de falha (reiniciar em 5 s, 5 s e 60 s). A conta só escreve na pasta de dados e
   só lê a configuração.
 
@@ -106,7 +106,7 @@ máquina que hospeda. O instalador grava o executável e chama `braia concluir`,
   Iniciar, com "Braia - Parar" e "Braia - Estado"; `.desktop` XDG no menu e na área de trabalho, com
   as ações Parar e Estado; `Braia.app` mínimo em `~/Applications` e alias na Mesa. O ícone é o da
   identidade existente (`build/recursos`).
-- **Isolamento.** Tudo fica nas pastas próprias da Braia de testes; o `~/.hermes` da pessoa e
+- **Isolamento.** Tudo fica nas pastas próprias da Braia; o `~/.hermes` da pessoa e
   outras instalações não são lidos nem alterados. Com `BRAIA_BASE` (instalação em pasta própria,
   usada pelas bancadas), o `braia` não enxerga o aplicativo, os dados do aplicativo nem a área de
   trabalho de verdade, salvo indicação explícita (`BRAIA_APP_EXE`, `BRAIA_APP_DADOS`,
@@ -130,7 +130,7 @@ máquina que hospeda. O instalador grava o executável e chama `braia concluir`,
 5. Conferem o SHA-256 (falha: código 31).
 6. Executam o arquivo baixado com `versao --json` e conferem versão, sistema e arquitetura (falha: código 32).
 7. Trocam o executável de uma vez, guardando o anterior.
-8. Publicam os comandos (`braia-testes` sempre; `braia` só se estiver livre ou já for desta instalação).
+8. Publicam os comandos (`braia` sempre; `braia` só se estiver livre ou já for desta instalação).
 9. Iniciam no modo pedido. Se a versão nova não iniciar, restauram o executável anterior.
 
 A versão padrão e o repositório ficam num bloco `GERADO` no topo de cada instalador, escrito por
@@ -215,7 +215,7 @@ release antes de enviar ao `main` a mudança do `versao.json` (tag criada a part
 As bancadas usam um servidor HTTPS local que imita as releases e a API do GitHub
 (`testes/servidor-https-local.py`) e um motor simulado (`testes/motor-simulado.py`). Elas executam
 o comando de uma linha de verdade (`curl ... | bash`, `irm ... | iex`) contra esse servidor. As de
-serviço alteram a máquina e se recusam a rodar onde já exista uma Braia de testes em modo servidor.
+serviço alteram a máquina e se recusam a rodar onde já exista uma Braia em modo servidor.
 
 ## Limites conhecidos
 

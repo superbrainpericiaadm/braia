@@ -1,4 +1,4 @@
-# Braia de testes (Super Brain) - prova do comando de uma linha com o MOTOR DE VERDADE.
+# Braia (Super Brain) - prova do comando de uma linha com o MOTOR DE VERDADE.
 #
 # O fluxo de build e release testa a instalacao com um motor simulado. Este aqui roda, sob demanda,
 # num Windows limpo e descartavel, o comando documentado do modo LOCAL contra a release: baixa o
@@ -14,7 +14,7 @@
 #
 # As telas e os registros ficam como artefato da execucao (o roteiro apaga do artefato qualquer
 # arquivo em que ache credencial).
-name: Braia de testes - prova com o motor real
+name: Braia - prova com o motor real
 
 on:
   workflow_dispatch:

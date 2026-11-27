@@ -1,4 +1,4 @@
-// BRAIA de testes (Super Brain) - ajustes de empacotamento sobre a configuracao
+// BRAIA (Super Brain) - ajustes de empacotamento sobre a configuracao
 // original do Electron Builder (electron-builder.config.cjs).
 //
 // So muda o que e proprio da marca e dos formatos pedidos:
@@ -53,7 +53,7 @@ module.exports = function braiaPackaging(config) {
     allowElevation: false,
     // Sem instalacao para todos os usuarios, o auxiliar de elevacao nao e necessario.
     packElevateHelper: false,
-    // Pasta de instalacao: %LOCALAPPDATA%\Programs\BraiaTestes (nome interno do
+    // Pasta de instalacao: %LOCALAPPDATA%\Programs\Braia (nome interno do
     // pacote), separada de qualquer Hermes e de uma futura Braia de producao.
     createDesktopShortcut: 'always',
     createStartMenuShortcut: true,
@@ -72,7 +72,7 @@ module.exports = function braiaPackaging(config) {
   config.linux = {
     ...config.linux,
     target: ['AppImage', 'deb', 'rpm'],
-    executableName: 'braia-testes',
+    executableName: 'braia',
     category: 'Office',
     maintainer: 'Super Brain',
     vendor: 'Super Brain',

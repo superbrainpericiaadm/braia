@@ -202,7 +202,7 @@ class Apagar(unittest.TestCase):
 
     def test_arquivo_somente_leitura_tambem_sai(self):
         with tempfile.TemporaryDirectory() as tmp:
-            pasta = Path(tmp) / "braia-testes"
+            pasta = Path(tmp) / "braia"
             pacote = pasta / "hermes" / "hermes-agent" / ".git" / "objects" / "pack" / "pack-1.pack"
             pacote.parent.mkdir(parents=True)
             pacote.write_bytes(b"x" * 10)
@@ -216,7 +216,7 @@ class Apagar(unittest.TestCase):
 
     def test_avisa_quando_sobra(self):
         with tempfile.TemporaryDirectory() as tmp:
-            pasta = Path(tmp) / "braia-testes"
+            pasta = Path(tmp) / "braia"
             pasta.mkdir()
             with mock.patch.object(nucleo.shutil, "rmtree", lambda *_a, **_k: None):
                 self.assertFalse(nucleo.apagar_arvore(pasta))

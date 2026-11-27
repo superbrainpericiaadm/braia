@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BRAIA de testes - gera os icones do aplicativo a partir da logo oficial da Super Brain.
+"""BRAIA - gera os icones do aplicativo a partir da logo oficial da Super Brain.
 
 Nao cria arte nova: reutiliza o gerador ja aprovado (gerar_icone_braia.py, o mesmo que
 produziu desktop/braia.ico usado hoje na barra de tarefas) e apenas grava os formatos

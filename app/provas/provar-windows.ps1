@@ -1,4 +1,4 @@
-# Braia de testes - prova de ABERTURA do aplicativo de mesa no Windows.
+# Braia - prova de ABERTURA do aplicativo de mesa no Windows.
 #
 #   powershell -File app\provas\provar-windows.ps1 -Pacotes PASTA -Versao 0.3.0 -Arquitetura x64 -Saida PASTA
 #
@@ -22,11 +22,11 @@ $ErrorActionPreference = 'Stop'
 
 New-Item -ItemType Directory -Force -Path $Saida | Out-Null
 $Saida = (Resolve-Path $Saida).Path
-$nomeInstalador = "Braia-Testes-$Versao-windows-$Arquitetura-instalador.exe"
+$nomeInstalador = "Braia-$Versao-windows-$Arquitetura-instalador.exe"
 $instalador = Join-Path (Resolve-Path $Pacotes).Path $nomeInstalador
 if (-not (Test-Path $instalador)) { throw "Falta o instalador $instalador" }
 
-$pastaApp = Join-Path $env:LOCALAPPDATA 'Programs\BraiaTestes'
+$pastaApp = Join-Path $env:LOCALAPPDATA 'Programs\Braia'
 $exe = Join-Path $pastaApp 'Braia.exe'
 $so = (Get-CimInstance Win32_OperatingSystem)
 $sistema = "$($so.Caption) $($so.Version) ($env:PROCESSOR_ARCHITECTURE)"

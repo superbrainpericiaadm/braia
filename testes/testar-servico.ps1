@@ -2,16 +2,16 @@
 # verdade e um servidor HTTPS local no lugar do GitHub.
 #
 # ATENCAO: precisa de PowerShell COMO ADMINISTRADOR e MEXE NA MAQUINA de verdade (cria e remove o
-# servico BraiaTestes, a pasta em Arquivos de Programas, a pasta em ProgramData e a entrada no PATH
+# servico Braia, a pasta em Arquivos de Programas, a pasta em ProgramData e a entrada no PATH
 # do sistema). Feita para maquinas descartaveis (GitHub Actions) ou de testes. Recusa rodar se ja
-# houver uma Braia de testes instalada em modo servidor.
+# houver uma Braia instalada em modo servidor.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File testes\testar-servico.ps1 `
 #       -Atual saida\windows-x64\braia-0.3.0-windows-x64.exe `
 #       -Anterior saida\teste-0.0.1-windows-x64\braia-0.0.1-windows-x64.exe [-Pasta DIR]
 #
 # O Python usado pelo motor simulado precisa estar instalado para todos os usuarios: o servico roda
-# numa conta propria (NT SERVICE\BraiaTestes), que nao le a pasta de perfil de quem roda a bancada.
+# numa conta propria (NT SERVICE\Braia), que nao le a pasta de perfil de quem roda a bancada.
 # Saida: uma linha por verificacao (PASSOU/FALHOU) e o total. Codigo 0 so se todas passarem.
 [CmdletBinding()]
 param(
@@ -27,7 +27,7 @@ $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 $Aqui = $PSScriptRoot
 $Raiz = Split-Path -Parent $Aqui
-$Servico = 'BraiaTestes'
+$Servico = 'Braia'
 $EAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $EAdmin) { Write-Host 'esta bancada precisa de PowerShell aberto como Administrador'; exit 2 }
 $Atual = (Resolve-Path -LiteralPath $Atual).Path
@@ -99,12 +99,12 @@ foreach ($c in @((Get-Command openssl.exe -ErrorAction SilentlyContinue | Select
 if (-not $OpenSsl) { Write-Host 'nao achei o openssl (vem com o Git para Windows) para gerar o certificado de teste'; exit 2 }
 
 $Programas = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
-$Prog = Join-Path $Programas 'braia-testes'; $Bin = Join-Path $Prog 'bin\braia.exe'
-$Base = Join-Path $env:ProgramData 'braia-testes'; $Conf = Join-Path $Base 'config'; $Registros = Join-Path $Base 'registros'
+$Prog = Join-Path $Programas 'braia'; $Bin = Join-Path $Prog 'bin\braia.exe'
+$Base = Join-Path $env:ProgramData 'braia'; $Conf = Join-Path $Base 'config'; $Registros = Join-Path $Base 'registros'
 $MotorDir = Join-Path $env:ProgramData 'braia-motor-simulado'
 function Servico-Existe { return (Executar $Sc "query $Servico" 30).Codigo -ne 1060 }
 if ((Servico-Existe) -or (Test-Path -LiteralPath $Prog) -or (Test-Path -LiteralPath $Base)) {
-  Write-Host "ja existe uma Braia de testes em modo servidor nesta maquina (servico $Servico, $Prog ou $Base); a bancada nao roda por cima dela"; exit 2
+  Write-Host "ja existe uma Braia em modo servidor nesta maquina (servico $Servico, $Prog ou $Base); a bancada nao roda por cima dela"; exit 2
 }
 
 # ------------------------------------------------------------------ releases, certificado e servidor de teste
@@ -172,7 +172,7 @@ function Um-Servidor { return @(Servidores).Count -eq 1 }
 function Sem-Servidor { return @(Servidores).Count -eq 0 }
 function Porta-Na-Config { try { return [int]((Get-Content -LiteralPath (Join-Path $Conf 'braia.json') -Raw | ConvertFrom-Json).porta) } catch { return 0 } }
 function Marca-Da-Credencial { return Sha (Join-Path $Conf 'servidor.env') }
-function Sem-Descarte { return @(Get-ChildItem -LiteralPath $Programas -Force -Filter 'braia-testes.removendo-*' -ErrorAction SilentlyContinue).Count -eq 0 }
+function Sem-Descarte { return @(Get-ChildItem -LiteralPath $Programas -Force -Filter 'braia.removendo-*' -ErrorAction SilentlyContinue).Count -eq 0 }
 
 $PathAntes = Path-Do-Sistema
 $Ocupante = $null
@@ -205,7 +205,7 @@ try {
   Confere 'a porta pedida ficou na configuracao' { (Porta-Na-Config) -eq $PortaBraia }
   $qc = (Executar $Sc "qc $Servico" 30).Saida
   Confere 'o servico inicia com a maquina (AUTO_START)' { $qc -match 'AUTO_START' }
-  Confere 'o servico roda na conta propria, sem privilegio de administrador' { $qc -match 'NT SERVICE\\BraiaTestes' }
+  Confere 'o servico roda na conta propria, sem privilegio de administrador' { $qc -match 'NT SERVICE\\Braia' }
   Confere 'ha um unico servidor em execucao' { Um-Servidor }
   Confere 'a pasta do programa entrou no PATH do sistema' { (Path-Do-Sistema) -like "*$Prog\bin*" }
   $HEnv = Marca-Da-Credencial

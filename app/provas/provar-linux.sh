@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Braia de testes - prova de ABERTURA do aplicativo de mesa no Linux.
+# Braia - prova de ABERTURA do aplicativo de mesa no Linux.
 #
 #   bash app/provas/provar-linux.sh PACOTES VERSAO ARQUITETURA SAIDA
 #
@@ -25,7 +25,7 @@ ARCH="$3"
 mkdir -p "$4"
 SAIDA="$(cd "$4" && pwd)"
 ESPERA="${ESPERA:-25}"
-BASE="Braia-Testes-$VERSAO-linux-$ARCH"
+BASE="Braia-$VERSAO-linux-$ARCH"
 DEB="$PACOTES/$BASE.deb"
 APPIMAGE="$PACOTES/$BASE.AppImage"
 RPM="$PACOTES/$BASE.rpm"
@@ -129,7 +129,7 @@ if [ -n "$atalho" ] && [ -f "$atalho" ]; then
   esac
   icone_arquivos="$(grep -E "/icons/.*/$icone\.(png|svg)$" "$SAIDA/deb-arquivos-instalados.txt" | tr '\n' ';')"
 fi
-no_path="$(command -v braia-testes 2> /dev/null || true)"
+no_path="$(command -v braia 2> /dev/null || true)"
 sandbox_modo=""
 if [ -n "$binario" ] && [ -f "$(dirname "$binario")/chrome-sandbox" ]; then
   sandbox_modo="$(stat -c '%a %U' "$(dirname "$binario")/chrome-sandbox")"

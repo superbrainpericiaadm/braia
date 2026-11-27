@@ -1,4 +1,4 @@
-# Braia de testes (Super Brain) - compila o `braia` nas seis plataformas, testa a instalacao em uma
+# Braia (Super Brain) - compila o `braia` nas seis plataformas, testa a instalacao em uma
 # linha em cada uma e, quando pedido, cria a release RASCUNHO com os executaveis.
 #
 #   - pull request ................. compila e testa; nao cria release
@@ -12,7 +12,7 @@
 # instalacao usam o motor simulado (testes/motor-simulado.py) e um servidor HTTPS local no lugar do
 # GitHub: nenhuma credencial entra neles. A unica credencial do fluxo e o token do proprio GitHub
 # Actions, usado so pelo ultimo trabalho, pelo ambiente, para criar o rascunho.
-name: Braia de testes - build e release
+name: Braia - build e release
 
 on:
   workflow_dispatch:
@@ -293,11 +293,11 @@ jobs:
           case "$rascunho" in
             ausente)
               gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
-                --title "Braia de testes $VERSAO" --notes-file "$RUNNER_TEMP/notas.md" dist/* ;;
+                --title "Braia $VERSAO" --notes-file "$RUNNER_TEMP/notas.md" dist/* ;;
             true)
               gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber dist/*
               gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft --prerelease \
-                --title "Braia de testes $VERSAO" --notes-file "$RUNNER_TEMP/notas.md"
+                --title "Braia $VERSAO" --notes-file "$RUNNER_TEMP/notas.md"
               # O rascunho deve apontar para o commit que gerou ESTES arquivos (e nele que a tag nasce ao
               # publicar). O token do Actions nem sempre pode mudar o alvo de uma release (commits que
               # alteram fluxos exigem a permissao "workflows"); nesse caso o fluxo avisa e quem publica

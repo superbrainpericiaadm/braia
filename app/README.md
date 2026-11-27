@@ -1,4 +1,4 @@
-# Aplicativo de mesa da Braia de testes
+# Aplicativo de mesa da Braia
 
 Esta pasta contém o que transforma a fonte pública do Hermes Agent no aplicativo de mesa da
 Braia (Electron, variante Light: cliente somente remoto, sem agente local) para Linux, macOS e
@@ -27,12 +27,12 @@ cada sistema e arquitetura.
 ## Nomes dos arquivos entregues
 
 ```
-Braia-Testes-<versão>-windows-<x64|arm64>-instalador.exe
-Braia-Testes-<versão>-linux-<x64|arm64>.AppImage
-Braia-Testes-<versão>-linux-<x64|arm64>.deb
-Braia-Testes-<versão>-linux-<x64|arm64>.rpm
-Braia-Testes-<versão>-macos-<x64|arm64>.zip      (contém Braia.app)
-Braia-Testes-<versão>-macos-<x64|arm64>.dmg
+Braia-<versão>-windows-<x64|arm64>-instalador.exe
+Braia-<versão>-linux-<x64|arm64>.AppImage
+Braia-<versão>-linux-<x64|arm64>.deb
+Braia-<versão>-linux-<x64|arm64>.rpm
+Braia-<versão>-macos-<x64|arm64>.zip      (contém Braia.app)
+Braia-<versão>-macos-<x64|arm64>.dmg
 ```
 
 Linux x64, macOS x64, macOS arm64 e Windows x64 são obrigatórios. Linux arm64 e Windows arm64

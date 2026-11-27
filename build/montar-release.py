@@ -128,7 +128,7 @@ def main() -> int:
     app = versao_json.get("aplicativo") or {}
     com_app = ", ".join(f"`{alvo}`" for alvo in sorted(app.get("arquivos") or {})) or "nenhuma"
     ps = f"& ([scriptblock]::Create((irm {bruto}/install.ps1)))"
-    linhas = [f"# Braia de testes {versao}", "",
+    linhas = [f"# Braia {versao}", "",
               "Release de **testes** da Super Brain. Nao e a versao de producao.", "",
               "## Instalar em uma linha", "",
               "O comando principal pergunta onde a Braia vai rodar. **LOCAL**: motor, agendador, dados e interface no "

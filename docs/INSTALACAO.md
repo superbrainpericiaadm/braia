@@ -1,7 +1,7 @@
-# Instalação da Braia de testes
+# Instalação da Braia
 
 > **Repositório público, release `v0.3.1` publicada como pré-release (decisão da Super Brain em
-> 26/11/2026; a `v0.3.0` continua disponível).** Os comandos usam `superbrainpericiaadm/braia-testes` e o branch `main` e funcionam
+> 26/11/2026; a `v0.3.0` continua disponível).** Os comandos usam `superbrainpericiaadm/braia` e o branch `main` e funcionam
 > sem login no GitHub. As variantes da seção sobre repositório privado, mais abaixo, valem para uma
 > versão nova ainda em rascunho ou se o repositório voltar a ser privado.
 > Para trocar o endereço, edite `versao.json` e rode `python build/sincronizar-versao.py`.
@@ -93,7 +93,7 @@ no repositório enxerga uma release em rascunho.
 ```
 # Windows (PowerShell comum), com o gh autenticado
 $env:GH_TOKEN = (gh auth token)
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/v0.4.0/install.ps1))) -Modo local
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/v0.4.0/install.ps1))) -Modo local
 Remove-Item Env:GH_TOKEN
 
 # Linux e macOS, com o gh autenticado
@@ -161,13 +161,13 @@ As mesmas escolhas podem vir por variável de ambiente, o que serve à forma `ir
 Modo LOCAL:
 
 ```
-Braia de testes 0.4.0  |  modo LOCAL (tudo neste computador)  |  motor Hermes Agent 0.21.7
+Braia 0.4.0  |  modo LOCAL (tudo neste computador)  |  motor Hermes Agent 0.21.7
   aplicativo de mesa ...... instalado (...)
   atalho .................. C:\Users\...\Desktop\Braia.lnk
   motor ................... em execucao em segundo plano (http://127.0.0.1:59240, somente este computador)
   provedor de IA .......... NAO conectado (sem ele a Braia abre, mas nao responde)
 
-Braia de testes 0.4.0 instalada | modo LOCAL | iniciou com sucesso: SIM | interface: ABERTA | provedor de IA: PENDENTE
+Braia 0.4.0 instalada | modo LOCAL | iniciou com sucesso: SIM | interface: ABERTA | provedor de IA: PENDENTE
   onde roda ............... tudo neste computador; com ele desligado ou suspenso, nada roda, e ao abrir de novo continua do que ficou gravado
   abrir ................... atalho "Braia", ou:  braia abrir
   parar ................... braia parar     (fechar a janela NAO para o motor: as tarefas continuam ate voce parar ou desligar)
@@ -176,11 +176,11 @@ Braia de testes 0.4.0 instalada | modo LOCAL | iniciou com sucesso: SIM | interf
 Modo VPS (no computador do cliente):
 
 ```
-Braia de testes 0.4.0  |  modo VPS (este computador e o ponto de acesso)  |  motor Hermes Agent 0.21.7
+Braia 0.4.0  |  modo VPS (este computador e o ponto de acesso)  |  motor Hermes Agent 0.21.7
   servidor ................ usuario@endereco (porta SSH 22)
   o que ha la ............. <nome do servidor>: linux x64, glibc 2.39, systemd sim, ...
   ...
-Braia de testes 0.4.0 instalada | modo VPS | iniciou com sucesso: SIM | interface: ABERTA | provedor de IA: PENDENTE
+Braia 0.4.0 instalada | modo VPS | iniciou com sucesso: SIM | interface: ABERTA | provedor de IA: PENDENTE
   onde roda ............... motor, agendador, filas e dados no servidor usuario@endereco; neste computador, so a interface e o tunel SSH
   parar ................... braia parar     (fecha so o tunel; no servidor nada para)
   servidor ................ braia vps estado | registros | reiniciar
@@ -195,11 +195,11 @@ de uma conversa de verdade.
 Modo servidor:
 
 ```
-Braia de testes 0.3.0  |  modo servidor (servico do sistema)  |  motor Hermes Agent 0.21.7
-  servico ................. braia-testes.service: active
+Braia 0.3.0  |  modo servidor (servico do sistema)  |  motor Hermes Agent 0.21.7
+  servico ................. braia.service: active
   inicia com a maquina .... sim (enabled, multi-user.target)
   reinicio em falha ....... Restart=always, a cada 5 s
-  independe de login ...... sim (unidade do sistema, usuario braia-testes sem sessao de login)
+  independe de login ...... sim (unidade do sistema, usuario braia sem sessao de login)
   endereco ................ http://127.0.0.1:59230 (somente esta maquina)
   iniciou com sucesso ..... SIM (respondeu 200 em 4 ms)
   etapa pendente .......... conectar um provedor de IA:  sudo braia servico configurar
@@ -227,7 +227,7 @@ O instalador mostra essa etapa pendente e não pede, não recebe e não exibe ne
 ### Se já existir outro `braia` na máquina
 
 O instalador nunca substitui um comando `braia` que não seja o dele. Nesse caso ele avisa e o
-comando desta instalação passa a ser `braia-testes`, que está sempre disponível.
+comando desta instalação passa a ser `braia`, que está sempre disponível.
 
 ## Modo LOCAL no dia a dia
 
@@ -257,9 +257,9 @@ Pastas do modo local:
 
 | Sistema | Programa e dados | Configuração |
 |---|---|---|
-| Linux | `~/.local/share/braia-testes` | `~/.config/braia-testes` |
-| macOS | `~/Library/Application Support/braia-testes` | dentro da mesma pasta, em `config` |
-| Windows | `%LOCALAPPDATA%\braia-testes` | dentro da mesma pasta, em `config` |
+| Linux | `~/.local/share/braia` | `~/.config/braia` |
+| macOS | `~/Library/Application Support/braia` | dentro da mesma pasta, em `config` |
+| Windows | `%LOCALAPPDATA%\braia` | dentro da mesma pasta, em `config` |
 
 No Linux e no macOS os comandos ficam em `~/.local/bin`; se essa pasta não estiver no PATH, o
 instalador acrescenta uma linha marcada ao arquivo do seu terminal (`.bashrc`, `.zshrc` ou
@@ -291,8 +291,8 @@ Como funciona a conexão:
   `~/.ssh/config` e a sua confirmação de servidor conhecido. Nada do servidor vem embutido.
 - Antes de qualquer mudança o instalador mostra servidor, usuário, porta e o que será feito, e
   pede confirmação. O executável enviado é o da mesma release, conferido por SHA-256 no servidor.
-- No servidor, o comando publicado por esta instalação é `braia-testes` (por exemplo
-  `sudo braia-testes servico estado`). O nome curto `braia` não é ligado lá, para não passar na
+- No servidor, o comando publicado por esta instalação é `braia` (por exemplo
+  `sudo braia servico estado`). O nome curto `braia` não é ligado lá, para não passar na
   frente de um comando de mesmo nome de outro usuário do servidor.
 - A elevação no servidor é a do seu usuário (root, `sudo` sem senha ou `sudo` com senha digitada no
   terminal). Só a etapa de instalar o serviço usa elevação.
@@ -316,13 +316,13 @@ fechar o terminal, cair o SSH ou desligar o computador do cliente não o afeta.
 
 | | Linux | macOS | Windows |
 |---|---|---|---|
-| Serviço | `braia-testes.service` (systemd) | LaunchDaemon `br.com.superbrain.braia-testes` | Windows Service `BraiaTestes` |
-| Conta | usuário próprio `braia-testes`, sem login | a conta que chamou o `sudo` (ou `--usuario`) | conta virtual `NT SERVICE\BraiaTestes` |
+| Serviço | `braia.service` (systemd) | LaunchDaemon `br.com.superbrain.braia` | Windows Service `Braia` |
+| Conta | usuário próprio `braia`, sem login | a conta que chamou o `sudo` (ou `--usuario`) | conta virtual `NT SERVICE\Braia` |
 | Início no boot | sim | sim | sim (automático, atrasado) |
 | Reinício em falha | sim, após 5 s | sim | sim (5 s, 5 s e 60 s) |
-| Programa | `/opt/braia-testes` | `/usr/local/braia-testes` | `C:\Program Files\braia-testes` |
-| Dados | `/var/lib/braia-testes` | `/usr/local/var/braia-testes` | `C:\ProgramData\braia-testes` |
-| Configuração | `/etc/braia-testes` | `/usr/local/etc/braia-testes` | `C:\ProgramData\braia-testes\config` |
+| Programa | `/opt/braia` | `/usr/local/braia` | `C:\Program Files\braia` |
+| Dados | `/var/lib/braia` | `/usr/local/var/braia` | `C:\ProgramData\braia` |
+| Configuração | `/etc/braia` | `/usr/local/etc/braia` | `C:\ProgramData\braia\config` |
 
 ### Consultar, ver registros, reiniciar e desinstalar
 
@@ -338,9 +338,9 @@ No Linux e no macOS use `sudo`; no Windows, PowerShell como Administrador, sem `
 | desinstalar, preservando dados | `sudo braia servico desinstalar --confirmo` |
 | desinstalar, apagando tudo | `sudo braia servico desinstalar --apagar-dados --confirmo` |
 
-Comandos nativos equivalentes: `systemctl status braia-testes` e `journalctl -u braia-testes -f`
-(Linux); `sudo launchctl print system/br.com.superbrain.braia-testes` (macOS);
-`sc.exe query BraiaTestes` ou `Get-Service BraiaTestes` (Windows).
+Comandos nativos equivalentes: `systemctl status braia` e `journalctl -u braia -f`
+(Linux); `sudo launchctl print system/br.com.superbrain.braia` (macOS);
+`sc.exe query Braia` ou `Get-Service Braia` (Windows).
 
 ### Confirmar que o serviço independe da sessão
 
@@ -348,7 +348,7 @@ Comandos nativos equivalentes: `systemctl status braia-testes` e `journalctl -u 
 2. Conecte de novo e rode `sudo braia servico estado`: o serviço continua ativo e respondendo.
 3. Para conferir o início no boot: reinicie o host, conecte e rode o mesmo comando.
 
-No Linux, `systemctl show -p ControlGroup braia-testes` mostra o serviço em `/system.slice`, fora de
+No Linux, `systemctl show -p ControlGroup braia` mostra o serviço em `/system.slice`, fora de
 qualquer sessão de usuário.
 
 ### Porta

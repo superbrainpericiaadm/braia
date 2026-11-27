@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Braia de testes - aplicativo de mesa: monta a pasta da release em rascunho.
+"""Braia - aplicativo de mesa: monta a pasta da release em rascunho.
 
     python3 app/montar-manifesto.py --recebido PASTA --saida PASTA --notas ARQUIVO
 
@@ -72,7 +72,7 @@ def main() -> int:
     erros = []
     itens = []
     for sistema, arquitetura, sufixo, formato, obrigatorio, prova_exigida in ARQUIVOS:
-        nome = f"Braia-Testes-{versao}-{sufixo}"
+        nome = f"Braia-{versao}-{sufixo}"
         origem = recebido / nome
         if not origem.is_file():
             if obrigatorio:
@@ -145,7 +145,7 @@ def main() -> int:
 
     rotulo = {"aprovado": "aprovado", "falhou": "FALHOU", "nao_executado": "nao executado"}
     linhas = [
-        f"Aplicativo de mesa da Braia de testes, versao {versao}. **Rascunho: nao publicado.**",
+        f"Aplicativo de mesa da Braia, versao {versao}. **Rascunho: nao publicado.**",
         "",
         f"Compilado no GitHub Actions a partir do commit `{manifesto['commit'][:12]}` deste repositorio "
         f"e do Hermes Agent `{versao_json['hermes']['commit'][:12]}` (variante Light, cliente somente remoto). "

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Braia de testes - trava de compatibilidade com a glibc (mesma trava do aplicativo de mesa).
+# Braia - trava de compatibilidade com a glibc (mesma trava do aplicativo de mesa).
 #
 # Percorre todos os binarios (ELF) de uma pasta de aplicativo montada e informa a maior versao
 # da glibc que cada um exige. Falha (codigo 6) se algum exigir mais que o alvo.

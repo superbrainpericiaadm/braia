@@ -230,8 +230,8 @@ class Conexao(Isolado):
 
 class Atalho(unittest.TestCase):
     def test_desktop_do_linux(self):
-        texto = cliente.texto_desktop(PurePosixPath("/home/ana maria/.local/share/braia-testes/bin/braia"), PurePosixPath("/x/braia.png"))
-        self.assertIn('Exec="/home/ana maria/.local/share/braia-testes/bin/braia" abrir --aviso\n', texto)
+        texto = cliente.texto_desktop(PurePosixPath("/home/ana maria/.local/share/braia/bin/braia"), PurePosixPath("/x/braia.png"))
+        self.assertIn('Exec="/home/ana maria/.local/share/braia/bin/braia" abrir --aviso\n', texto)
         self.assertIn("Icon=/x/braia.png\n", texto)
         self.assertIn("Name=Braia\n", texto)
         self.assertIn("Terminal=false\n", texto)
@@ -349,7 +349,8 @@ class NomeDoComando(unittest.TestCase):
     def test_a_instalacao_pelo_ssh_mostra_o_nome_que_ela_publica(self):
         # o roteiro so publica o nome da marca no PATH do servidor: as dicas de operacao tem de usar esse nome
         self.assertIn("BRAIA_NOME_DO_COMANDO=" + nucleo.MARCA + ' "$ORIGEM"', vps._ROTEIRO_SERVIDOR)
-        self.assertNotIn('"$d/' + nucleo.DADOS["comando"] + '"', vps._ROTEIRO_SERVIDOR)
+        if nucleo.DADOS["comando"] != nucleo.MARCA:      # com marca e comando iguais ("braia") nao ha nome curto separado
+            self.assertNotIn('"$d/' + nucleo.DADOS["comando"] + '"', vps._ROTEIRO_SERVIDOR)
 
 
 @unittest.skipUnless(os.name == "nt", "console sem janela e coisa do Windows")
@@ -370,7 +371,7 @@ class ExecutavelInstalado(Isolado):
     def test_o_arquivo_instalado_nao_muda_com_o_nome_chamado_ou_mostrado(self):
         esperado = nucleo.DADOS["comando"] + (".exe" if os.name == "nt" else "")
         self.assertEqual(self.amb.executavel.name, esperado)
-        with mock.patch.object(nucleo, "COMANDO", nucleo.MARCA):       # chamado ou mostrado como braia-testes
+        with mock.patch.object(nucleo, "COMANDO", nucleo.MARCA):       # chamado ou mostrado como braia
             self.assertEqual(self.amb.executavel.name, esperado)
             self.assertEqual(nucleo.Ambiente("vps").executavel.name, esperado)
 

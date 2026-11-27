@@ -1,7 +1,7 @@
 <#
 Prova do comando de uma linha do Windows, MODO LOCAL, com o MOTOR DE VERDADE, a partir da release
 publicada no GitHub. E para uma maquina LIMPA e descartavel (um executor do GitHub Actions): instala
-de verdade em %LOCALAPPDATA%\braia-testes e recusa rodar onde a Braia de testes ja exista.
+de verdade em %LOCALAPPDATA%\braia e recusa rodar onde a Braia ja exista.
 
   powershell -NoProfile -ExecutionPolicy Bypass -File testes\provar-release.ps1
              [-Repositorio org/repo] [-Ramo main] [-Porta 59240] [-EsperaMotor 2400] [-Pasta DIR] [-Privado] [-ComApp]
@@ -24,7 +24,7 @@ Saida: 0 se tudo passou | 1 se algo falhou | 2 se nao pode comecar.
 #>
 [CmdletBinding()]
 param(
-  [string]$Repositorio = 'superbrainpericiaadm/braia-testes',
+  [string]$Repositorio = 'superbrainpericiaadm/braia',
   [string]$Ramo = 'main',
   [int]$Porta = 59240,
   [int]$EsperaMotor = 2400,
@@ -44,11 +44,11 @@ $Telas = Join-Path $T 'telas'; $Filhos = Join-Path $T 'filhos'
 foreach ($d in $Telas, $Filhos) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 $PsExe = (Get-Command powershell.exe).Source
 
-$Base = Join-Path $env:LOCALAPPDATA 'braia-testes'
+$Base = Join-Path $env:LOCALAPPDATA 'braia'
 $Bin = Join-Path $Base 'bin\braia.exe'
 $Conf = Join-Path $Base 'config'; $Registros = Join-Path $Base 'registros'
 $MarcaPartida = Join-Path $Base 'estado\ultima-partida.json'
-if (Test-Path -LiteralPath $Base) { Write-Host "esta maquina ja tem a Braia de testes em $Base; esta prova e so para maquina limpa"; exit 2 }
+if (Test-Path -LiteralPath $Base) { Write-Host "esta maquina ja tem a Braia em $Base; esta prova e so para maquina limpa"; exit 2 }
 if ($Porta -ne 59240) { $env:BRAIA_PORTA = "$Porta" }
 # O instalador tambem instala e abre o aplicativo de mesa. Sem -ComApp a prova e do motor e do atalho.
 if (-not $ComApp) { $env:BRAIA_SEM_APP = '1' }
@@ -333,7 +333,7 @@ try {
       Write-Host ("          {0,5} MB  {1}{2}" -f [int]($f.Length / 1MB), $f.FullName.Substring($Base.Length + 1), $(if ($f.IsReadOnly) { '  [somente leitura]' } else { '' }))
     }
   }
-  if (Esperar 30 { @(Get-ChildItem -LiteralPath (Split-Path -Parent $Base) -Force -Filter 'braia-testes.removendo-*' -ErrorAction SilentlyContinue).Count -eq 0 }) { Ok 'a pasta de descarte do executavel em uso sumiu' } else { Nok 'a pasta de descarte do executavel em uso sumiu' }
+  if (Esperar 30 { @(Get-ChildItem -LiteralPath (Split-Path -Parent $Base) -Force -Filter 'braia.removendo-*' -ErrorAction SilentlyContinue).Count -eq 0 }) { Ok 'a pasta de descarte do executavel em uso sumiu' } else { Nok 'a pasta de descarte do executavel em uso sumiu' }
   $AmbFim = Ambiente-Do-Usuario
   Confere 'o PATH do usuario voltou exatamente ao que era' { ([string]$AmbFim['Path']) -ceq $PathAntes }
   Confere 'o ambiente do usuario voltou ao que era' { @($AmbFim.Keys | Where-Object { -not $AmbAntes.ContainsKey($_) }).Count -eq 0 -and @($AmbAntes.Keys | Where-Object { $AmbFim[$_] -cne $AmbAntes[$_] }).Count -eq 0 }

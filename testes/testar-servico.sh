@@ -2,9 +2,9 @@
 # Bancada do modo servidor (servico do sistema) no Linux (systemd) e no macOS (LaunchDaemon), com o motor
 # simulado no lugar do motor de verdade e um servidor HTTPS local no lugar do GitHub.
 #
-# ATENCAO: precisa de root e MEXE NA MAQUINA de verdade (cria e remove o servico braia-testes, o
+# ATENCAO: precisa de root e MEXE NA MAQUINA de verdade (cria e remove o servico braia, o
 # usuario do servico, a regra de porta). Feita para maquinas descartaveis (GitHub Actions) ou de
-# testes. Recusa rodar se ja houver uma Braia de testes instalada em modo servidor.
+# testes. Recusa rodar se ja houver uma Braia instalada em modo servidor.
 #
 #   sudo bash testes/testar-servico.sh <executavel da versao atual> <executavel da versao anterior> [pasta]
 #
@@ -26,11 +26,11 @@ SIS="$("$ATUAL" versao --json | campo sistema)"; ARQ="$("$ATUAL" versao --json |
 [ -n "$V_ATUAL" ] && [ -n "$V_ANT" ] && [ "$V_ATUAL" != "$V_ANT" ] || { echo "os dois executaveis precisam ter versoes diferentes"; exit 2; }
 sha() { if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 
-if [ "$SIS" = macos ]; then BASE=/usr/local/var/braia-testes; CONF=/usr/local/etc/braia-testes; PROG=/usr/local/braia-testes
-else BASE=/var/lib/braia-testes; CONF=/etc/braia-testes; PROG=/opt/braia-testes; fi
+if [ "$SIS" = macos ]; then BASE=/usr/local/var/braia; CONF=/usr/local/etc/braia; PROG=/usr/local/braia
+else BASE=/var/lib/braia; CONF=/etc/braia; PROG=/opt/braia; fi
 BIN="$PROG/bin/braia"
 for existente in "$BASE" "$CONF" "$PROG"; do
-  [ -e "$existente" ] && { echo "ja existe uma Braia de testes em modo servidor nesta maquina ($existente); a bancada nao roda por cima dela"; exit 2; }
+  [ -e "$existente" ] && { echo "ja existe uma Braia em modo servidor nesta maquina ($existente); a bancada nao roda por cima dela"; exit 2; }
 done
 
 ok()  { PASSOU=$((PASSOU + 1)); printf 'PASSOU  %s\n' "$1"; }
@@ -90,10 +90,10 @@ credencial_igual() { [ "$(marca_da_credencial)" = "$H_ENV" ]; }
 mesmo_pid() { [ "$(pid_principal)" = "$1" ]; }
 marca_da_credencial() { sha "$CONF/servidor.env"; }
 if [ "$SIS" = macos ]; then
-  registrado() { [ -f /Library/LaunchDaemons/br.com.superbrain.braia-testes.plist ] && launchctl print system/br.com.superbrain.braia-testes >/dev/null 2>&1; }
+  registrado() { [ -f /Library/LaunchDaemons/br.com.superbrain.braia.plist ] && launchctl print system/br.com.superbrain.braia >/dev/null 2>&1; }
   outro_usuario() { sudo -u nobody "$@"; }
 else
-  registrado() { [ "$(systemctl is-enabled braia-testes.service 2>/dev/null)" = enabled ]; }
+  registrado() { [ "$(systemctl is-enabled braia.service 2>/dev/null)" = enabled ]; }
   outro_usuario() { runuser -u nobody -- "$@"; }
 fi
 
@@ -128,15 +128,15 @@ P1="$(pid_principal)"
 confere "o processo do servico nao tem terminal" sh -c "[ \"\$(ps -o tty= -p $P1 | tr -d ' ')\" = '?' ] || [ \"\$(ps -o tty= -p $P1 | tr -d ' ')\" = '??' ]"
 confere "o pai do processo e o gerente de servicos (PID 1)" sh -c "[ \"\$(ps -o ppid= -p $P1 | tr -d ' ')\" = 1 ]"
 if [ "$SIS" = linux ]; then
-  confere "o servico roda numa unidade do sistema (system.slice)" sh -c "systemctl show -p ControlGroup --value braia-testes.service | grep -q '^/system.slice/'"
-  confere "o usuario do servico nao tem sessao de login" sh -c "[ \"\$(loginctl list-sessions --no-legend 2>/dev/null | grep -c braia-testes)\" = 0 ]"
-  confere "reinicio em falha configurado (Restart=always)" sh -c "[ \"\$(systemctl show -p Restart --value braia-testes.service)\" = always ]"
+  confere "o servico roda numa unidade do sistema (system.slice)" sh -c "systemctl show -p ControlGroup --value braia.service | grep -q '^/system.slice/'"
+  confere "o usuario do servico nao tem sessao de login" sh -c "[ \"\$(loginctl list-sessions --no-legend 2>/dev/null | grep -c braia)\" = 0 ]"
+  confere "reinicio em falha configurado (Restart=always)" sh -c "[ \"\$(systemctl show -p Restart --value braia.service)\" = always ]"
   echo "-- D. porta restrita ao servico"
   confere "root alcanca o servidor" curl -fsS -o /dev/null --max-time 8 "http://127.0.0.1:$PORTA_BRAIA/api/status"
   nega "outro usuario da maquina nao alcanca a porta" outro_usuario curl -fsS -o /dev/null --max-time 8 "http://127.0.0.1:$PORTA_BRAIA/api/status"
-  confere "a regra so cita a porta da Braia" sh -c "[ \"\$(nft list table inet braia_testes | grep -c dport)\" = 1 ] && nft list table inet braia_testes | grep -q 'dport $PORTA_BRAIA '"
+  confere "a regra so cita a porta da Braia" sh -c "[ \"\$(nft list table inet braia | grep -c dport)\" = 1 ] && nft list table inet braia | grep -q 'dport $PORTA_BRAIA '"
 else
-  confere "reinicio em falha configurado (KeepAlive)" grep -q KeepAlive /Library/LaunchDaemons/br.com.superbrain.braia-testes.plist
+  confere "reinicio em falha configurado (KeepAlive)" grep -q KeepAlive /Library/LaunchDaemons/br.com.superbrain.braia.plist
 fi
 
 echo "-- E. reinicio em falha"
@@ -191,9 +191,9 @@ confere "achei a credencial de acesso para a varredura" test -s "$T/token-servid
 nega "credencial ausente das telas" grep -rF -f "$T/token-servidor.txt" "$T/saidas"
 nega "credencial ausente dos registros do servidor" grep -rF -f "$T/token-servidor.txt" "$BASE/registros"
 if [ "$SIS" = linux ]; then
-  journalctl -u braia-testes --no-pager > "$T/journal.txt" 2>/dev/null
+  journalctl -u braia --no-pager > "$T/journal.txt" 2>/dev/null
   nega "credencial ausente do journal do servico" grep -F -f "$T/token-servidor.txt" "$T/journal.txt"
-  confere "arquivo da credencial: root e o usuario do servico, mais ninguem" sh -c "[ \"\$(stat -c '%a %U %G' '$CONF/servidor.env')\" = '640 root braia-testes' ]"
+  confere "arquivo da credencial: root e o usuario do servico, mais ninguem" sh -c "[ \"\$(stat -c '%a %U %G' '$CONF/servidor.env')\" = '640 root braia' ]"
 fi
 nega "segredo impresso pelo motor nao chega ao registro" grep -rF "SEGREDO-DE-TESTE" "$BASE/registros"
 rm -f "$T/token-servidor.txt"
@@ -217,9 +217,9 @@ nega "pasta de configuracao removida" test -e "$CONF"
 nega "programa removido" test -e "$PROG"
 nega "servico removido" registrado
 if [ "$SIS" = linux ]; then
-  nega "usuario do servico removido" getent passwd braia-testes
-  nega "regra de porta removida" nft list table inet braia_testes
-  nega "comandos removidos" sh -c "test -e /usr/local/bin/braia-testes || test -e /usr/bin/braia-testes"
+  nega "usuario do servico removido" getent passwd braia
+  nega "regra de porta removida" nft list table inet braia
+  nega "comandos removidos" sh -c "test -e /usr/local/bin/braia || test -e /usr/bin/braia"
 fi
 
 echo

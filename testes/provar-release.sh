@@ -17,7 +17,7 @@
 set -u
 
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
-REPO="superbrainpericiaadm/braia-testes"; RAMO="main"; T=""; PRIVADO=0; COM_APP=1; COM_VPS=0
+REPO="superbrainpericiaadm/braia"; RAMO="main"; T=""; PRIVADO=0; COM_APP=1; COM_VPS=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --repositorio) REPO="$2"; shift 2 ;; --ramo) RAMO="$2"; shift 2 ;; --pasta) T="$2"; shift 2 ;;
@@ -29,11 +29,11 @@ printf '%s' "$REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || { echo "re
 printf '%s' "$RAMO" | grep -Eq '^[A-Za-z0-9_./-]+$' || { echo "ramo invalido"; exit 2; }
 [ -n "$T" ] || T="$(mktemp -d)"; mkdir -p "$T/telas"; T="$(cd "$T" && pwd)"; TELAS="$T/telas"
 SIS="$(uname -s)"
-if [ "$SIS" = Darwin ]; then BASE="$HOME/Library/Application Support/braia-testes"; CONF="$BASE/config"; DADOS_APP="$HOME/Library/Application Support/BraiaTestes-braia-testes"
-else BASE="$HOME/.local/share/braia-testes"; CONF="$HOME/.config/braia-testes"; DADOS_APP="${XDG_CONFIG_HOME:-$HOME/.config}/BraiaTestes-braia-testes"; fi
+if [ "$SIS" = Darwin ]; then BASE="$HOME/Library/Application Support/braia"; CONF="$BASE/config"; DADOS_APP="$HOME/Library/Application Support/Braia-braia"
+else BASE="$HOME/.local/share/braia"; CONF="$HOME/.config/braia"; DADOS_APP="${XDG_CONFIG_HOME:-$HOME/.config}/Braia-braia"; fi
 BIN="$BASE/bin/braia"; PORTA=59240; PORTA_SRV=59262
-[ ! -e "$BASE" ] || { echo "esta maquina ja tem a Braia de testes em $BASE; esta prova e so para maquina limpa"; exit 2; }
-[ "$COM_VPS" = 0 ] || [ ! -e /opt/braia-testes ] || { echo "ja existe /opt/braia-testes; esta prova e so para maquina limpa"; exit 2; }
+[ ! -e "$BASE" ] || { echo "esta maquina ja tem a Braia em $BASE; esta prova e so para maquina limpa"; exit 2; }
+[ "$COM_VPS" = 0 ] || [ ! -e /opt/braia ] || { echo "ja existe /opt/braia; esta prova e so para maquina limpa"; exit 2; }
 [ "$COM_APP" = 1 ] || export BRAIA_SEM_APP=1
 export BRAIA_NAO_INTERATIVO=1
 
@@ -106,9 +106,9 @@ encerrar_tudo() {
   fechar_app
   for p in $(processos_da_braia); do kill -KILL "$p" 2>/dev/null; done
   [ -d "$BASE/registros" ] && [ ! -d "$TELAS/registros" ] && cp -R "$BASE/registros" "$TELAS/registros" 2>/dev/null
-  if [ "$COM_VPS" = 1 ] && [ -x /opt/braia-testes/bin/braia ]; then
-    sudo journalctl -u braia-testes --no-pager -n 300 > "$TELAS/servidor-journal.txt" 2>/dev/null
-    sudo /opt/braia-testes/bin/braia servico desinstalar --confirmo --apagar-dados >/dev/null 2>&1
+  if [ "$COM_VPS" = 1 ] && [ -x /opt/braia/bin/braia ]; then
+    sudo journalctl -u braia --no-pager -n 300 > "$TELAS/servidor-journal.txt" 2>/dev/null
+    sudo /opt/braia/bin/braia servico desinstalar --confirmo --apagar-dados >/dev/null 2>&1
   fi
   true
 }
@@ -139,7 +139,7 @@ if [ "$SIS" = Darwin ]; then
   confere "atalho: Braia.app em ~/Applications e alias na Mesa" sh -c "test -x '$HOME/Applications/Braia.app/Contents/MacOS/abrir' && test -L '$HOME/Desktop/Braia'"
   abrir_pelo_atalho() { "$HOME/Applications/Braia.app/Contents/MacOS/abrir"; }
 else
-  ATALHO="$HOME/.local/share/applications/braia-testes.desktop"
+  ATALHO="$HOME/.local/share/applications/braia.desktop"
   confere "atalho: .desktop no menu de aplicativos, com o icone da Braia" sh -c "test -s '$ATALHO' && test -s \"\$(sed -n 's/^Icon=//p' '$ATALHO' | head -1)\""
   if command -v desktop-file-validate >/dev/null 2>&1; then confere "atalho: valido pelo desktop-file-validate" desktop-file-validate "$ATALHO"; fi
   abrir_pelo_atalho() { sh -c "$(sed -n 's/^Exec=//p' "$ATALHO" | head -1)"; }
@@ -218,15 +218,15 @@ if [ "$COM_VPS" = 1 ]; then
   tem_texto "conferiu o executavel no servidor" "executavel conferido la (mesmo SHA-256)"
   tem_texto "o resumo informa o modo VPS e que iniciou com sucesso" "modo VPS | iniciou com sucesso: SIM"
   [ "$COM_APP" = 0 ] || tem_texto "a interface abriu pelo tunel e carregou a conexao" "interface: ABERTA"
-  confere "o servico do sistema esta ativo e habilitado no servidor" sh -c "systemctl is-active -q braia-testes && systemctl is-enabled -q braia-testes"
+  confere "o servico do sistema esta ativo e habilitado no servidor" sh -c "systemctl is-active -q braia && systemctl is-enabled -q braia"
   confere "o servico escuta so em 127.0.0.1" sh -c "ss -ltnH | awk '{print \$4}' | grep -E ':$PORTA_SRV\$' | grep -qv '^127\\.0\\.0\\.1:' && exit 1; ss -ltnH | grep -q '127.0.0.1:$PORTA_SRV'"
   confere "o modo gravado no computador e VPS" sh -c "[ \"\$('$BIN' modo)\" = vps ]"
   braia estado > "$TELAS/04-estado.txt" 2>&1
   confere "'braia estado' mostra o modo, o destino e o tunel" sh -c "grep -q 'VPS' '$TELAS/04-estado.txt' && grep -q '127.0.0.1' '$TELAS/04-estado.txt'"
   nega "nenhum motor local em execucao no modo VPS" estado_tem '"motorLocalEmExecucao": true'
-  SRV="sudo /opt/braia-testes/bin/braia servico configurar --"
-  MARCAS_SRV="/var/lib/braia-testes/marcas-prova.txt"
-  criar_tarefa "$SRV" /var/lib/braia-testes/hermes "$MARCAS_SRV" braia-testes > "$TELAS/04-tarefa-criar.txt" 2>&1; RC=$?; SAIDA="$TELAS/04-tarefa-criar.txt"
+  SRV="sudo /opt/braia/bin/braia servico configurar --"
+  MARCAS_SRV="/var/lib/braia/marcas-prova.txt"
+  criar_tarefa "$SRV" /var/lib/braia/hermes "$MARCAS_SRV" braia > "$TELAS/04-tarefa-criar.txt" 2>&1; RC=$?; SAIDA="$TELAS/04-tarefa-criar.txt"
   codigo "tarefa agendada criada no motor do servidor" 0
   $SRV cron list > "$TELAS/04-tarefa-lista.txt" 2>&1
   braia motor -- cron list > "$TELAS/04-tarefa-lista-pelo-cliente.txt" 2>&1
@@ -236,11 +236,11 @@ if [ "$COM_VPS" = 1 ]; then
   codigo "'braia parar' no computador fecha o tunel" 0
   fechar_app
   if esperar 30 sem_processos; then ok "no computador do cliente nao ficou processo da Braia (tunel e interface fechados)"; else nok "no computador do cliente nao ficou processo da Braia" "$(processos_da_braia | tr '\n' ' ')"; fi
-  ANTES="$(marcas "$MARCAS_SRV")"; PID_SRV="$(systemctl show braia-testes -p MainPID --value)"
+  ANTES="$(marcas "$MARCAS_SRV")"; PID_SRV="$(systemctl show braia -p MainPID --value)"
   if esperar 330 sh -c "[ \"\$(ssh -o BatchMode=yes '$DESTINO' sudo cat '$MARCAS_SRV' | wc -l)\" -ge $((ANTES + 2)) ]"; then ok "com o cliente desconectado, a tarefa continuou no servidor (conferido por outra conexao SSH: de $ANTES para $(marcas "$MARCAS_SRV") execucoes)"; else nok "com o cliente desconectado, a tarefa continuou no servidor"; fi
-  confere "o servico seguiu com o mesmo processo enquanto o cliente esteve fora" sh -c "[ \"\$(systemctl show braia-testes -p MainPID --value)\" = '$PID_SRV' ]"
+  confere "o servico seguiu com o mesmo processo enquanto o cliente esteve fora" sh -c "[ \"\$(systemctl show braia -p MainPID --value)\" = '$PID_SRV' ]"
   sudo kill -KILL "$PID_SRV"
-  if esperar 120 sh -c "systemctl is-active -q braia-testes && [ \"\$(systemctl show braia-testes -p MainPID --value)\" != '$PID_SRV' ] && sudo /opt/braia-testes/bin/braia servico estado --json | grep -q '\"http\": 200'"; then ok "o servico se recuperou sozinho depois de uma queda forcada (reinicios: $(systemctl show braia-testes -p NRestarts --value))"; else nok "o servico se recuperou sozinho depois de uma queda forcada"; fi
+  if esperar 120 sh -c "systemctl is-active -q braia && [ \"\$(systemctl show braia -p MainPID --value)\" != '$PID_SRV' ] && sudo /opt/braia/bin/braia servico estado --json | grep -q '\"http\": 200'"; then ok "o servico se recuperou sozinho depois de uma queda forcada (reinicios: $(systemctl show braia -p NRestarts --value))"; else nok "o servico se recuperou sozinho depois de uma queda forcada"; fi
   ANTES="$(marcas "$MARCAS_SRV")"
   if esperar 330 sh -c "[ \"\$(sudo cat '$MARCAS_SRV' | wc -l)\" -gt '$ANTES' ]"; then ok "depois da recuperacao, a tarefa agendada voltou a rodar no servidor"; else nok "depois da recuperacao, a tarefa agendada voltou a rodar no servidor"; fi
   SAIDA="$TELAS/04-abrir.txt"; braia abrir > "$SAIDA" 2>&1; RC=$?
@@ -249,7 +249,7 @@ if [ "$COM_VPS" = 1 ]; then
   TOKEN_SRV="$(sed -n 's/^HERMES_DASHBOARD_SESSION_TOKEN=//p' "$CONF/vps.env" 2>/dev/null | tr -d '"' | head -1)"
   SAIDA="$TELAS/04-remover-servidor.txt"; braia vps remover-servidor --confirmo --apagar-dados > "$SAIDA" 2>&1; RC=$?
   codigo "'braia vps remover-servidor' desinstala o servico pelo SSH" 0
-  nega "o servico e os dados sairam do servidor" sh -c "systemctl is-active -q braia-testes || test -e /opt/braia-testes || test -e /var/lib/braia-testes"
+  nega "o servico e os dados sairam do servidor" sh -c "systemctl is-active -q braia || test -e /opt/braia || test -e /var/lib/braia"
 fi
 
 echo "-- 5. desinstalar apagando os dados, com a Braia aberta"
@@ -261,7 +261,7 @@ fi
 instalar 05-desinstalar --desinstalar --apagar-dados
 codigo "a desinstalacao terminou" 0
 nega "a pasta da Braia foi removida" test -e "$BASE"
-nega "os atalhos sairam" sh -c "test -e '$HOME/.local/share/applications/braia-testes.desktop' || test -e '$HOME/Desktop/braia-testes.desktop' || test -e '$HOME/Applications/Braia.app' || test -L '$HOME/Desktop/Braia'"
+nega "os atalhos sairam" sh -c "test -e '$HOME/.local/share/applications/braia.desktop' || test -e '$HOME/Desktop/braia.desktop' || test -e '$HOME/Applications/Braia.app' || test -L '$HOME/Desktop/Braia'"
 if esperar 20 sem_processos; then ok "nao ficou processo depois de desinstalar"; else nok "nao ficou processo depois de desinstalar" "$(processos_da_braia | tr '\n' ' ')"; fi
 
 echo "-- 6. credenciais fora das telas e dos registros"

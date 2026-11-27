@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Braia de testes - compila o `braia` no macOS (Intel ou Apple Silicon NATIVO) com o PyInstaller oficial.
+# Braia - compila o `braia` no macOS (Intel ou Apple Silicon NATIVO) com o PyInstaller oficial.
 # A Super Brain nao tem Mac em 26/11/2026: este roteiro e para os executores macOS do GitHub Actions.
 # Compilar no executor NAO equivale a homologar no Mac de um cliente.
 #

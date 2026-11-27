@@ -1,4 +1,4 @@
-# Braia de testes (Super Brain) - instalador de uma linha para Windows (x64 e ARM64).
+# Braia (Super Brain) - instalador de uma linha para Windows (x64 e ARM64).
 #
 #   Comando principal (PowerShell comum, SEM administrador; pergunta LOCAL ou VPS):
 #     irm https://raw.githubusercontent.com/<organizacao>/<repositorio>/main/install.ps1 | iex
@@ -48,7 +48,7 @@ param(
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
 $BraiaVersaoPadrao = '0.4.0'
 $BraiaRepositorioPadrao = 'superbrainpericiaadm/braia'
-$BraiaMarca = 'braia-testes'
+$BraiaMarca = 'braia'
 $BraiaComando = 'braia'
 # --- END GERADO
 
@@ -96,7 +96,7 @@ $BraiaOpcoes = @{
     return $null
   }
   function Mostrar-Ajuda {
-    Diz 'Braia de testes (Super Brain) - instalador para Windows'
+    Diz 'Braia (Super Brain) - instalador para Windows'
     Diz ''
     Diz '  Comando principal (PowerShell comum; pergunta LOCAL ou VPS):'
     Diz '    irm <endereco do install.ps1> | iex'
@@ -158,7 +158,7 @@ $BraiaOpcoes = @{
       Falhar $S.Uso $semTerminal
     }
     Diz ''
-    Diz 'Braia de testes - onde a Braia vai rodar?'
+    Diz 'Braia - onde a Braia vai rodar?'
     Diz ''
     Diz '  1) LOCAL  - neste computador. Motor, agendador, dados e interface ficam aqui.'
     Diz '              Com o computador desligado ou suspenso, nada roda.'
@@ -384,7 +384,7 @@ $BraiaOpcoes = @{
       $global:LASTEXITCODE = $rc; return
     }
 
-    Diz 'Braia de testes - instalador (Super Brain)'
+    Diz 'Braia - instalador (Super Brain)'
     Diz "  sistema ................. windows $Arq"
     if ($Modo -eq 'local' -and $PrimeiroPlano) { Diz '  modo .................... local (primeiro plano nesta janela; sem inicio automatico)' }
     elseif ($Modo -eq 'local') { Diz '  modo .................... LOCAL (motor, agendador, dados e interface neste computador)' }
@@ -554,7 +554,7 @@ $BraiaOpcoes = @{
     # ---- modo servidor: Windows Service
     if ($Modo -eq 'servidor') {
       if ($Op.NaoIniciar) {
-        Diz ''; Diz "Braia de testes $Versao instalada | modo servidor | servico NAO registrado (pedido: -NaoIniciar)"
+        Diz ''; Diz "Braia $Versao instalada | modo servidor | servico NAO registrado (pedido: -NaoIniciar)"
         Diz "Para registrar e iniciar o servico (PowerShell como Administrador):  $Chamar servico instalar"
         $global:LASTEXITCODE = 0; return
       }
@@ -570,7 +570,7 @@ $BraiaOpcoes = @{
         if ($E.TinhaAnterior -and (Restaurar-Anterior)) {
           if ((Rodar-Nativo $Exe @('servico', 'iniciar')).Codigo -ne 0) { Aviso "a versao anterior foi restaurada, mas o servico nao voltou a iniciar; veja: $Chamar servico registros" }
         }
-        Falhar $rc "Braia de testes $Versao | modo servidor | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
+        Falhar $rc "Braia $Versao | modo servidor | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
       }
       $global:LASTEXITCODE = 0; return
     }
@@ -612,14 +612,14 @@ $BraiaOpcoes = @{
       }
       if ($rc -in 2, 10, 11, 22, 23, 30, 31, 32) {
         $E.Etapa = 'pronta'
-        Falhar $rc ("Braia de testes $Versao instalada | modo $Modo | a configuracao do modo NAO terminou (codigo $rc; detalhes acima).`n" +
+        Falhar $rc ("Braia $Versao instalada | modo $Modo | a configuracao do modo NAO terminou (codigo $rc; detalhes acima).`n" +
           "  O executavel esta instalado em $Exe. Depois de corrigir a causa, repita o comando de instalacao.")
       }
       if ($E.TinhaAnterior -and (Restaurar-Anterior)) {
-        Falhar $rc "Braia de testes $Versao | modo $Modo | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
+        Falhar $rc "Braia $Versao | modo $Modo | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
       }
       if ($E.Etapa -eq 'trocada') { $E.Etapa = 'pronta' }
-      Falhar $rc ("Braia de testes $Versao | modo $Modo | iniciou com sucesso: NAO (codigo $rc; detalhes acima).`n" +
+      Falhar $rc ("Braia $Versao | modo $Modo | iniciou com sucesso: NAO (codigo $rc; detalhes acima).`n" +
         "  O executavel esta instalado em $Exe; depois de corrigir a causa, abra com:  $Chamar abrir")
     }
 
@@ -627,10 +627,10 @@ $BraiaOpcoes = @{
     if ($Op.NaoIniciar -or $jaRodando) {
       Diz ''
       if ($jaRodando) {
-        Diz "Braia de testes $Versao instalada | modo local | a Braia JA ESTA em execucao nesta maquina (nao foi aberta outra)."
+        Diz "Braia $Versao instalada | modo local | a Braia JA ESTA em execucao nesta maquina (nao foi aberta outra)."
         Diz "Para passar a usar a versao instalada agora:  $Chamar parar   e depois   $Chamar iniciar"
       } else {
-        Diz "Braia de testes $Versao instalada | modo local | NAO iniciada (pedido: -NaoIniciar)"
+        Diz "Braia $Versao instalada | modo local | NAO iniciada (pedido: -NaoIniciar)"
         Diz "Para iniciar (tambem depois de religar a maquina):  $Chamar iniciar"
       }
       $global:LASTEXITCODE = 0; return
@@ -652,11 +652,11 @@ $BraiaOpcoes = @{
       # Tambem passa por aqui quando a pessoa encerra com Ctrl+C.
       Diz ''
       if (Test-Path -LiteralPath $marcaDePartida) {
-        Diz "Braia de testes $Versao | modo local | iniciou com sucesso: SIM | sessao encerrada."
+        Diz "Braia $Versao | modo local | iniciou com sucesso: SIM | sessao encerrada."
         Diz "Inicio automatico desativado. Para iniciar de novo (tambem depois de religar a maquina):  $Chamar iniciar"
         $E.Etapa = 'pronta'
       } elseif ($rc -in -1, 0, 130) {
-        Diz "Braia de testes $Versao instalada | modo local | iniciou com sucesso: NAO (interrompida antes de iniciar)."
+        Diz "Braia $Versao instalada | modo local | iniciou com sucesso: NAO (interrompida antes de iniciar)."
         Diz "Para iniciar:  $Chamar iniciar"
         $E.Etapa = 'pronta'
       }
@@ -664,13 +664,13 @@ $BraiaOpcoes = @{
     if ($E.Etapa -eq 'pronta') { $global:LASTEXITCODE = $(if ($rc -in -1, 0, 130) { 0 } else { $rc }); return }
     if ($rc -in 22, 23) {
       $E.Etapa = 'pronta'
-      Falhar $rc "Braia de testes $Versao instalada | modo local | iniciou com sucesso: NAO (codigo ${rc}: porta ocupada ou Braia ja em execucao; detalhes acima). A instalacao esta pronta; para iniciar:  $Chamar iniciar"
+      Falhar $rc "Braia $Versao instalada | modo local | iniciou com sucesso: NAO (codigo ${rc}: porta ocupada ou Braia ja em execucao; detalhes acima). A instalacao esta pronta; para iniciar:  $Chamar iniciar"
     }
     if ($E.TinhaAnterior -and (Restaurar-Anterior)) {
-      Falhar $rc "Braia de testes $Versao | modo local | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
+      Falhar $rc "Braia $Versao | modo local | iniciou com sucesso: NAO (codigo $rc; detalhes acima)."
     }
     if ($E.Etapa -eq 'trocada') { $E.Etapa = 'pronta' }
-    Falhar $rc ("Braia de testes $Versao | modo local | iniciou com sucesso: NAO (codigo $rc; detalhes acima).`n" +
+    Falhar $rc ("Braia $Versao | modo local | iniciou com sucesso: NAO (codigo $rc; detalhes acima).`n" +
       "  O executavel esta instalado em $Exe; depois de corrigir a causa, inicie com:  $Chamar iniciar")
   } catch {
     $alvo = $_.TargetObject

@@ -20,7 +20,7 @@
 # --privado: a release ainda e rascunho; baixa com o GitHub CLI (GH_TOKEN no ambiente).
 set -u
 
-REPO="superbrainpericiaadm/braia-testes"; VERSAO=""; PASTA=""; PRIVADO=0
+REPO="superbrainpericiaadm/braia"; VERSAO=""; PASTA=""; PRIVADO=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --repositorio) REPO="$2"; shift 2 ;;
@@ -38,7 +38,7 @@ command -v docker >/dev/null 2>&1 || { echo "esta prova precisa do docker" >&2; 
 
 TELAS="$PASTA/telas"; mkdir -p "$TELAS" "$PASTA/dl"
 NOME="braia-host-descartavel-$$"; IMAGEM="braia-host-descartavel:$$"; PORTA=59262
-EXE_SERVIDOR=/opt/braia-testes/bin/braia; MARCAS=/var/lib/braia-testes/marcas-prova.txt
+EXE_SERVIDOR=/opt/braia/bin/braia; MARCAS=/var/lib/braia/marcas-prova.txt
 PASSOU=0; FALHOU=0; FALHAS=""; INICIO=$(date +%s)
 
 ok()  { PASSOU=$((PASSOU + 1)); echo "PASSOU  $1"; }
@@ -48,10 +48,10 @@ confere() { d="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$d"; else nok "$d" 
 esperar() { n="$1"; shift; i=0; while [ "$i" -lt "$n" ]; do "$@" >/dev/null 2>&1 && return 0; sleep 2; i=$((i + 2)); done; return 1; }
 no_host() { docker exec "$NOME" "$@"; }
 marcas() { no_host sh -c "wc -l < $MARCAS 2>/dev/null || echo 0" | tr -d ' \r'; }
-ativo() { [ "$(no_host systemctl is-active braia-testes 2>/dev/null | tr -d '\r')" = active ]; }
+ativo() { [ "$(no_host systemctl is-active braia 2>/dev/null | tr -d '\r')" = active ]; }
 responde() { no_host "$EXE_SERVIDOR" servico estado 2>/dev/null | grep -q 'resposta ................ 200'; }
 partida_do_sistema() { no_host systemctl show -p UserspaceTimestampMonotonic --value 2>/dev/null | tr -d '\r'; }
-pid_do_servico() { no_host systemctl show braia-testes -p MainPID --value 2>/dev/null | tr -d '\r'; }
+pid_do_servico() { no_host systemctl show braia -p MainPID --value 2>/dev/null | tr -d '\r'; }
 tarefa() { no_host "$EXE_SERVIDOR" servico configurar -- cron list 2>/dev/null | grep -oE '^[[:space:]]+[0-9a-f]{12} ' | tr -d ' ' | head -1; }
 mais_marcas_que() { [ "$(marcas)" -gt "$1" ]; }
 limpar() { docker rm -f "$NOME" >/dev/null 2>&1; docker rmi -f "$IMAGEM" >/dev/null 2>&1; }
@@ -99,14 +99,14 @@ tail -12 "$TELAS/01-instalar-servico.txt" | cut -c1-200
 confere "o roteiro instalou os pacotes que faltavam no servidor, inclusive a libatomic1" grep -Eq 'instalando pacotes do sistema que faltam:.*libatomic1' "$TELAS/01-instalar-servico.txt"
 confere "a biblioteca de que o Node do motor precisa esta instalada" no_host sh -c 'ldconfig -p | grep -q libatomic.so.1'
 confere "a instalacao informa que iniciou com sucesso" grep -q 'iniciou com sucesso ..... SIM' "$TELAS/01-instalar-servico.txt"
-confere "as dicas de operacao usam o comando publicado no servidor (braia-testes)" grep -q 'sudo braia-testes servico estado' "$TELAS/01-instalar-servico.txt"
-confere "o comando braia-testes esta no PATH do servidor e aponta para o executavel instalado" sh -c "[ \"\$(docker exec $NOME readlink /usr/local/bin/braia-testes | tr -d '\r')\" = $EXE_SERVIDOR ] && docker exec $NOME test -x $EXE_SERVIDOR"
+confere "as dicas de operacao usam o comando publicado no servidor (braia)" grep -q 'sudo braia servico estado' "$TELAS/01-instalar-servico.txt"
+confere "o comando braia esta no PATH do servidor e aponta para o executavel instalado" sh -c "[ \"\$(docker exec $NOME readlink /usr/local/bin/braia | tr -d '\r')\" = $EXE_SERVIDOR ] && docker exec $NOME test -x $EXE_SERVIDOR"
 confere "o servico esta ativo" ativo
-confere "o servico esta habilitado para iniciar com o sistema" sh -c "[ \"\$(docker exec $NOME systemctl is-enabled braia-testes | tr -d '\r')\" = enabled ]"
+confere "o servico esta habilitado para iniciar com o sistema" sh -c "[ \"\$(docker exec $NOME systemctl is-enabled braia | tr -d '\r')\" = enabled ]"
 confere "o motor instalado e o de verdade e responde" responde
-if ! ativo; then echo "sem o servico ativo o resto da prova nao faz sentido" >&2; no_host journalctl -u braia-testes --no-pager -n 30 2>&1 | cut -c1-200; FALHOU=$((FALHOU + 1)); else
+if ! ativo; then echo "sem o servico ativo o resto da prova nao faz sentido" >&2; no_host journalctl -u braia --no-pager -n 30 2>&1 | cut -c1-200; FALHOU=$((FALHOU + 1)); else
 
-docker exec -i "$NOME" sh -c "mkdir -p /var/lib/braia-testes/hermes/scripts && cat > /var/lib/braia-testes/hermes/scripts/prova-braia.py && chown -R braia-testes:braia-testes /var/lib/braia-testes/hermes/scripts" <<ROTEIRO
+docker exec -i "$NOME" sh -c "mkdir -p /var/lib/braia/hermes/scripts && cat > /var/lib/braia/hermes/scripts/prova-braia.py && chown -R braia:braia /var/lib/braia/hermes/scripts" <<ROTEIRO
 import time
 
 with open("$MARCAS", "a") as f:
@@ -128,17 +128,17 @@ docker restart -t 90 "$NOME" >/dev/null 2>&1; RC=$?
 confere "o sistema subiu de novo" esperar 120 no_host systemctl is-active multi-user.target
 [ "$(docker inspect -f '{{.State.StartedAt}}' "$NOME")" != "$ANTES_CONTEINER" ] && ok "e outra partida do host (horario de inicio diferente)" || nok "e outra partida do host"
 # Daqui em diante nenhum comando que inicie a Braia e executado: so consultas.
-if esperar 180 ativo; then ok "o servico voltou sozinho depois do reinicio (ativo sem nenhum comando)"; else nok "o servico voltou sozinho depois do reinicio" "$(no_host systemctl is-active braia-testes 2>&1 | tr -d '\r')"; fi
+if esperar 180 ativo; then ok "o servico voltou sozinho depois do reinicio (ativo sem nenhum comando)"; else nok "o servico voltou sozinho depois do reinicio" "$(no_host systemctl is-active braia 2>&1 | tr -d '\r')"; fi
 DEPOIS_PID="$(pid_do_servico)"
 [ -n "$DEPOIS_PID" ] && [ "$DEPOIS_PID" != 0 ] && ok "o servico roda num processo novo (PID $DEPOIS_PID)" || nok "o servico roda num processo novo"
-confere "o servico nao precisou de reinicio por falha nesta partida" sh -c "[ \"\$(docker exec $NOME systemctl show braia-testes -p NRestarts --value | tr -d '\r')\" = 0 ]"
+confere "o servico nao precisou de reinicio por falha nesta partida" sh -c "[ \"\$(docker exec $NOME systemctl show braia -p NRestarts --value | tr -d '\r')\" = 0 ]"
 confere "o motor responde depois do reinicio" esperar 240 responde
 [ "$(tarefa)" = "$TAREFA" ] && [ -n "$TAREFA" ] && ok "a tarefa agendada continua gravada, com o mesmo id ($TAREFA)" || nok "a tarefa agendada continua gravada, com o mesmo id" "antes '$TAREFA', depois '$(tarefa)'"
 [ "$(marcas)" -ge "$ANTES_MARCAS" ] && ok "as execucoes anteriores continuam registradas ($ANTES_MARCAS)" || nok "as execucoes anteriores continuam registradas"
 if esperar 330 mais_marcas_que "$ANTES_MARCAS"; then ok "depois do reinicio a tarefa voltou a rodar sozinha (de $ANTES_MARCAS para $(marcas) execucoes)"
 else nok "depois do reinicio a tarefa voltou a rodar sozinha" "continuam $ANTES_MARCAS marcas"; fi
 { echo "depois: partida do sistema $(partida_do_sistema) | PID do servico $DEPOIS_PID | marcas $(marcas) | host iniciado em $(docker inspect -f '{{.State.StartedAt}}' "$NOME")"
-  no_host journalctl -b -u braia-testes --no-pager -n 6 2>&1 | cut -c1-180; } >> "$TELAS/03-reinicio.txt"
+  no_host journalctl -b -u braia --no-pager -n 6 2>&1 | cut -c1-180; } >> "$TELAS/03-reinicio.txt"
 
 echo "-- 4. derrubar o host sem encerramento ordenado (como numa falta de energia) e ligar de novo"
 ANTES_MARCAS="$(marcas)"; ANTES_CONTEINER="$(docker inspect -f '{{.State.StartedAt}}' "$NOME")"
@@ -146,7 +146,7 @@ docker kill -s KILL "$NOME" >/dev/null 2>&1; sleep 3
 [ "$(docker inspect -f '{{.State.Running}}' "$NOME")" = false ] && ok "o host foi derrubado de repente" || nok "o host foi derrubado de repente"
 docker start "$NOME" >/dev/null 2>&1
 confere "o sistema subiu de novo" esperar 120 no_host systemctl is-active multi-user.target
-if esperar 180 ativo; then ok "o servico voltou sozinho depois da queda do host"; else nok "o servico voltou sozinho depois da queda do host" "$(no_host systemctl is-active braia-testes 2>&1 | tr -d '\r')"; fi
+if esperar 180 ativo; then ok "o servico voltou sozinho depois da queda do host"; else nok "o servico voltou sozinho depois da queda do host" "$(no_host systemctl is-active braia 2>&1 | tr -d '\r')"; fi
 confere "o motor responde depois da queda do host" esperar 240 responde
 [ "$(tarefa)" = "$TAREFA" ] && [ -n "$TAREFA" ] && ok "a tarefa agendada sobreviveu a queda (mesmo id)" || nok "a tarefa agendada sobreviveu a queda" "antes '$TAREFA', depois '$(tarefa)'"
 if esperar 330 mais_marcas_que "$ANTES_MARCAS"; then ok "depois da queda a tarefa voltou a rodar sozinha (de $ANTES_MARCAS para $(marcas) execucoes)"

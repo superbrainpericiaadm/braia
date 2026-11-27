@@ -70,8 +70,8 @@ export BRAIA_URL_BASE="https://127.0.0.1:$PORTA_SRV/releases/download"
 export BRAIA_API_BASE="https://127.0.0.1:$PORTA_SRV/api"
 export BRAIA_MOTOR_BIN="$AQUI/motor-simulado.py"
 export BRAIA_ESPERA_INICIO=20
-if [ "$SIS" = macos ]; then PROG="$HOME/Library/Application Support/braia-testes"; CONF="$PROG/config"
-else PROG="$HOME/.local/share/braia-testes"; CONF="$HOME/.config/braia-testes"; fi
+if [ "$SIS" = macos ]; then PROG="$HOME/Library/Application Support/braia"; CONF="$PROG/config"
+else PROG="$HOME/.local/share/braia"; CONF="$HOME/.config/braia"; fi
 BIN="$PROG/bin/braia"; ATALHOS="$HOME/.local/bin"
 esperar 15 curl -fsS -o /dev/null "https://127.0.0.1:$PORTA_SRV/install.sh" || { echo "o servidor de testes nao subiu"; cat "$T/servidor.out"; exit 2; }
 
@@ -94,12 +94,12 @@ curl -fsSL "https://127.0.0.1:$PORTA_SRV/install.sh" | bash -s -- --nao-iniciar 
 codigo "curl ... | bash -s -- --nao-iniciar instala" 0
 confere "executavel instalado em $BIN" test -x "$BIN"
 confere "o executavel instalado informa a versao $V_ATUAL" sh -c "'$BIN' versao | grep -qF ' $V_ATUAL '"
-confere "comando braia-testes publicado em ~/.local/bin" test -L "$ATALHOS/braia-testes"
-confere "~/.local/bin acrescentado ao PATH no arquivo do terminal (linha marcada)" grep -qF "braia-testes (instalador)" "$HOME/.bashrc"
+confere "comando braia publicado em ~/.local/bin" test -L "$ATALHOS/braia"
+confere "~/.local/bin acrescentado ao PATH no arquivo do terminal (linha marcada)" grep -qF "braia (instalador)" "$HOME/.bashrc"
 tem_texto "o instalador conferiu o SHA-256" "SHA-256 confere"
 tem_texto "o resumo informa versao, modo e que nao iniciou" "instalada | modo local | NAO iniciada"
 confere "nao sobrou pasta temporaria nem trava" sem_sobras
-if [ -L "$ATALHOS/braia" ]; then CMD="$ATALHOS/braia"; else CMD="$ATALHOS/braia-testes"; fi
+if [ -L "$ATALHOS/braia" ]; then CMD="$ATALHOS/braia"; else CMD="$ATALHOS/braia"; fi
 H_BIN="$(sha "$BIN")"
 
 echo "-- 2. reinstalacao da mesma versao"
@@ -246,7 +246,7 @@ HOME="$CASA3" BRAIA_SEM_PATH=1 BRAIA_PORTA=1 bash "$RAIZ/install.sh" --nao-inici
 codigo "BRAIA_PORTA do ambiente e lida (porta invalida e recusada)" 2
 HOME="$CASA3" BRAIA_SEM_PATH=1 bash "$RAIZ/install.sh" --nao-iniciar > "$SAIDA" 2>&1 </dev/null; RC=$?
 codigo "BRAIA_SEM_PATH=1 instala" 0
-nega "BRAIA_SEM_PATH=1 nao mexe no arquivo do terminal" grep -qsF "braia-testes (instalador)" "$CASA3/.bashrc"
+nega "BRAIA_SEM_PATH=1 nao mexe no arquivo do terminal" grep -qsF "braia (instalador)" "$CASA3/.bashrc"
 HOME="$CASA3" bash "$RAIZ/install.sh" --desinstalar --apagar-dados > "$T/saidas/12-ambiente-remover.txt" 2>&1 </dev/null
 if [ "$(id -u)" != 0 ]; then
   instalar 12-servidor-sem-root --modo servidor
@@ -259,11 +259,11 @@ CASA2="$T/casa2"; mkdir -p "$CASA2" "$T/outro"; printf '#!/bin/sh\necho outro-br
 SAIDA="$T/saidas/13-colisao.txt"
 HOME="$CASA2" PATH="$T/outro:$PATH" bash "$RAIZ/install.sh" --nao-iniciar > "$SAIDA" 2>&1 </dev/null; RC=$?
 codigo "instala mesmo havendo outro 'braia' na maquina" 0
-tem_texto "avisa que o outro foi mantido" "ele foi mantido. O comando desta instalacao e: braia-testes"
+tem_texto "avisa que o outro foi mantido" "ele foi mantido. O comando desta instalacao e: braia"
 nega "nao criou um segundo 'braia' em ~/.local/bin" test -e "$CASA2/.local/bin/braia"
 confere "o outro 'braia' continua sendo o que responde" sh -c "[ \"\$(PATH='$T/outro:$PATH' braia)\" = outro-braia ]"
-if [ "$SIS" = macos ]; then B2="$CASA2/Library/Application Support/braia-testes"; else B2="$CASA2/.local/share/braia-testes"; fi
-confere "o comando braia-testes funciona e se apresenta com esse nome" sh -c "'$CASA2/.local/bin/braia-testes' --help | grep -q '  braia-testes iniciar'"
+if [ "$SIS" = macos ]; then B2="$CASA2/Library/Application Support/braia"; else B2="$CASA2/.local/share/braia"; fi
+confere "o comando braia funciona e se apresenta com esse nome" sh -c "'$CASA2/.local/bin/braia' --help | grep -q '  braia iniciar'"
 HOME="$CASA2" bash "$RAIZ/install.sh" --desinstalar --apagar-dados > "$T/saidas/13-remover.txt" 2>&1 </dev/null
 
 echo "-- 14. credenciais fora das telas e dos registros; so os enderecos esperados"
@@ -287,8 +287,8 @@ echo "-- 15. desinstalacao"
 instalar 15-desinstalar --desinstalar
 codigo "desinstalar preservando os dados" 0
 nega "executavel removido" test -e "$BIN"
-nega "comandos removidos de ~/.local/bin" sh -c "test -e '$ATALHOS/braia-testes' || test -e '$ATALHOS/braia'"
-nega "linha do PATH removida do arquivo do terminal" grep -qF "braia-testes (instalador)" "$HOME/.bashrc"
+nega "comandos removidos de ~/.local/bin" sh -c "test -e '$ATALHOS/braia' || test -e '$ATALHOS/braia'"
+nega "linha do PATH removida do arquivo do terminal" grep -qF "braia (instalador)" "$HOME/.bashrc"
 confere "configuracao e credencial preservadas" sh -c "[ '$(sha "$CONF/servidor.env" 2>/dev/null)' = '$H_ENV' ]"
 instalar 15-reinstalar --nao-iniciar
 codigo "reinstalar depois de desinstalar" 0
@@ -302,7 +302,7 @@ echo "-- 16. computador do cliente: modo LOCAL em segundo plano, interface, atal
 # Daqui em diante vale o fluxo novo (sem BRAIA_PRIMEIRO_PLANO): o instalador conclui com `braia concluir`.
 # Casa propria; o aplicativo de mesa e o simulado (BRAIA_APP_EXE), que so adota a conexao e fica vivo.
 CASA4="$T/casa4"; mkdir -p "$CASA4/Desktop"; PORTA4=$((PORTA_BRAIA + 1)); DADOS_APP="$T/dados-app"
-if [ "$SIS" = macos ]; then PROG4="$CASA4/Library/Application Support/braia-testes"; else PROG4="$CASA4/.local/share/braia-testes"; fi
+if [ "$SIS" = macos ]; then PROG4="$CASA4/Library/Application Support/braia"; else PROG4="$CASA4/.local/share/braia"; fi
 BIN4="$PROG4/bin/braia"
 chmod +x "$AQUI/app-simulado.py"
 cliente() {  # cliente <nome da saida> [opcoes do instalador...]   (sem terminal: BRAIA_NAO_INTERATIVO=1)
@@ -344,10 +344,10 @@ if [ "$SIS" = macos ]; then
   confere "atalho: alias na Mesa aponta para o Braia.app" sh -c "[ \"\$(readlink '$CASA4/Desktop/Braia')\" = '$CASA4/Applications/Braia.app' ]"
   abrir_pelo_atalho() { env -u BRAIA_MODO -u BRAIA_PRIMEIRO_PLANO HOME="$CASA4" BRAIA_NAO_INTERATIVO=1 BRAIA_APP_EXE="$AQUI/app-simulado.py" BRAIA_APP_DADOS="$DADOS_APP" APP_SIMULADO_SEGUNDOS=900 "$LANCADOR"; }
 else
-  ATALHO_MENU="$CASA4/.local/share/applications/braia-testes.desktop"; ATALHO_MESA="$CASA4/Desktop/braia-testes.desktop"
+  ATALHO_MENU="$CASA4/.local/share/applications/braia.desktop"; ATALHO_MESA="$CASA4/Desktop/braia.desktop"
   confere "atalho: .desktop no menu de aplicativos (XDG)" test -s "$ATALHO_MENU"
   confere "atalho: .desktop na area de trabalho, executavel" test -x "$ATALHO_MESA"
-  # O alvo e bin/braia ou, quando ja ha outro 'braia' na maquina, bin/braia-testes: os dois sao desta instalacao.
+  # O alvo e bin/braia ou, quando ja ha outro 'braia' na maquina, bin/braia: os dois sao desta instalacao.
   confere "atalho: aponta para o comando desta instalacao, com o argumento abrir" grep -qE "^Exec=\"$PROG4/bin/braia(-testes)?\" abrir" "$ATALHO_MESA"
   confere "atalho: usa o icone da Braia copiado para a instalacao" sh -c "test -s \"\$(sed -n 's/^Icon=//p' '$ATALHO_MESA' | head -1)\""
   confere "atalho: tem as acoes de parar e de estado" sh -c "grep -q '^Exec=.* parar' '$ATALHO_MESA' && grep -q '^Exec=.* estado' '$ATALHO_MESA'"
@@ -386,7 +386,7 @@ SAIDA="$T/saidas/16-apos-parada-limpa.txt"; braia4 abrir > "$SAIDA" 2>&1; RC=$?
 codigo "abre de novo depois de uma parada normal" 0
 nega "depois de uma parada normal a marca de queda sai" sh -c "HOME='$CASA4' '$BIN4' estado | grep -q 'ultima queda'"
 
-TOKEN4="$(sed -n 's/^HERMES_DASHBOARD_SESSION_TOKEN=//p' "$CASA4/.config/braia-testes/servidor.env" "$PROG4/config/servidor.env" 2>/dev/null | tr -d '"' | head -1)"
+TOKEN4="$(sed -n 's/^HERMES_DASHBOARD_SESSION_TOKEN=//p' "$CASA4/.config/braia/servidor.env" "$PROG4/config/servidor.env" 2>/dev/null | tr -d '"' | head -1)"
 [ -n "$TOKEN4" ] && printf '%s\n' "$TOKEN4" > "$T/token-cliente.txt"
 confere "achei a credencial de acesso desta instalacao para a varredura" test -s "$T/token-cliente.txt"
 nega "credencial de acesso ausente das telas do fluxo novo" grep -rqF -f "$T/token-cliente.txt" "$T/saidas"
@@ -396,7 +396,7 @@ nega "nenhum inicio automatico criado pelo modo LOCAL" sh -c "test -e '$CASA4/.c
 cliente 16-desinstalar --desinstalar --apagar-dados
 codigo "desinstalar sem --modo usa o modo instalado e apaga os dados" 0
 confere "motor encerrado pela desinstalacao" sem_motor4
-nega "atalhos removidos" sh -c "test -e '$CASA4/Desktop/braia-testes.desktop' || test -e '$CASA4/.local/share/applications/braia-testes.desktop' || test -e '$CASA4/Applications/Braia.app' || test -L '$CASA4/Desktop/Braia'"
+nega "atalhos removidos" sh -c "test -e '$CASA4/Desktop/braia.desktop' || test -e '$CASA4/.local/share/applications/braia.desktop' || test -e '$CASA4/Applications/Braia.app' || test -L '$CASA4/Desktop/Braia'"
 nega "pasta de dados removida" test -e "$PROG4"
 nega "dados do aplicativo removidos" test -e "$DADOS_APP/connection.json"
 fechar_cliente

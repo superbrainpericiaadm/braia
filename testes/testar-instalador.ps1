@@ -165,7 +165,7 @@ $Guardar = Definir-Ambiente @{
   BRAIA_MODO = 'local'; BRAIA_PRIMEIRO_PLANO = '1'; BRAIA_NAO_INTERATIVO = $null; BRAIA_VPS = $null; BRAIA_SEM_APP = $null
   BRAIA_APP_EXE = $null; BRAIA_APP_DADOS = $null; BRAIA_ATALHOS_EM = $null
 }
-$Bin = Join-Path $Base 'bin\braia.exe'; $BinMarca = Join-Path $Base 'bin\braia-testes.exe'
+$Bin = Join-Path $Base 'bin\braia.exe'; $BinMarca = Join-Path $Base 'bin\braia.exe'
 $Conf = Join-Path $Base 'config'; $Registros = Join-Path $Base 'registros'
 $MarcaPartida = Join-Path $Base 'estado\ultima-partida.json'
 
@@ -175,7 +175,7 @@ function Porta-Fechada { return -not (Porta-Aberta $PortaBraia) }
 function Motores { return @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -like '*motor-simulado.py*' -and ($_.CommandLine -like "*--port $PortaBraia*" -or $_.CommandLine -like '*gateway run*') }) }
 function Servidores { return @(Motores | Where-Object { $_.CommandLine -like "*--port $PortaBraia*" }) }
 function Sem-Motor { return @(Motores).Count -eq 0 }
-function Braias { return @(Get-Process -Name 'braia', 'braia-testes' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($T, [StringComparison]::OrdinalIgnoreCase) }) }
+function Braias { return @(Get-Process -Name 'braia', 'braia' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($T, [StringComparison]::OrdinalIgnoreCase) }) }
 function Pid-Da-Braia { try { return [int]((Get-Content -LiteralPath (Join-Path $Base 'estado\execucao.json') -Raw | ConvertFrom-Json).pid) } catch { return 0 } }
 function Sem-Sobras { return @(Get-ChildItem -LiteralPath $Base -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '.baixando.*' -or $_.Name -eq '.instalando' }).Count -eq 0 }
 function Path-Do-Usuario { $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment'); try { return [string]$k.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } finally { $k.Close() } }
@@ -195,7 +195,7 @@ try {
   Codigo '& ([scriptblock]::Create((irm ...))) -NaoIniciar instala' 0
   Confere "executavel instalado em $Bin" { Test-Path -LiteralPath $Bin }
   Confere "o executavel instalado informa a versao $VAtual" { (Json-Do-Braia $Bin 'versao --json').versao -eq $VAtual }
-  Confere 'comando braia-testes.exe publicado ao lado' { (Test-Path -LiteralPath $BinMarca) -and ((Sha $BinMarca) -eq (Sha $Bin)) }
+  Confere 'comando braia.exe publicado ao lado' { (Test-Path -LiteralPath $BinMarca) -and ((Sha $BinMarca) -eq (Sha $Bin)) }
   Tem-Texto 'o instalador conferiu o SHA-256' 'SHA-256 confere'
   Tem-Texto 'o resumo informa versao, modo e que nao iniciou' 'instalada | modo local | NAO iniciada'
   Tem-Texto 'a sessao do PowerShell continua aberta depois do instalador (sem exit)' 'CONTINUOU-DEPOIS-DO-INSTALADOR codigo=0'
@@ -282,11 +282,11 @@ try {
 
   Write-Host '-- 7. modo local nao liga inicio automatico'
   $run = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
-  Confere 'nenhuma entrada de inicio (Run) do usuario aponta para a Braia de testes' { -not ($run -and (@($run.PSObject.Properties | Where-Object { "$($_.Value)" -like "*$Base*" -or "$($_.Value)" -like '*braia-testes*' }).Count -gt 0)) }
-  Confere 'nenhum atalho na pasta Inicializar' { @(Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Startup')) -Filter '*braia-testes*' -ErrorAction SilentlyContinue).Count -eq 0 }
-  Confere 'nenhuma tarefa agendada da Braia de testes' { -not ((Executar "$env:SystemRoot\System32\schtasks.exe" '/query /fo csv /nh' 120).Saida -match 'braia-testes|BraiaTestes') }
-  $sc = Executar "$env:SystemRoot\System32\sc.exe" 'query BraiaTestes' 30
-  if ($sc.Codigo -eq 1060) { Ok 'nenhum Windows Service criado pelo modo local' } else { Pulado 'nenhum Windows Service criado pelo modo local' 'ja existe um servico BraiaTestes nesta maquina (instalacao em modo servidor)' }
+  Confere 'nenhuma entrada de inicio (Run) do usuario aponta para a Braia' { -not ($run -and (@($run.PSObject.Properties | Where-Object { "$($_.Value)" -like "*$Base*" -or "$($_.Value)" -like '*braia*' }).Count -gt 0)) }
+  Confere 'nenhum atalho na pasta Inicializar' { @(Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Startup')) -Filter '*braia*' -ErrorAction SilentlyContinue).Count -eq 0 }
+  Confere 'nenhuma tarefa agendada da Braia' { -not ((Executar "$env:SystemRoot\System32\schtasks.exe" '/query /fo csv /nh' 120).Saida -match 'braia|Braia') }
+  $sc = Executar "$env:SystemRoot\System32\sc.exe" 'query Braia' 30
+  if ($sc.Codigo -eq 1060) { Ok 'nenhum Windows Service criado pelo modo local' } else { Pulado 'nenhum Windows Service criado pelo modo local' 'ja existe um servico Braia nesta maquina (instalacao em modo servidor)' }
   Confere "'braia estado' declara inicio automatico desativado" { (Executar $Bin 'estado' 60).Saida -match 'inicio automatico \.+ desativado' }
 
   Write-Host '-- 8. versao explicita, por rascunho, com credencial (repositorio privado)'
@@ -317,7 +317,7 @@ try {
   Confere "o executavel instalado informa $VAtual" { (Json-Do-Braia $Bin 'versao --json').versao -eq $VAtual }
   Confere 'credencial de acesso preservada' { (Sha (Join-Path $Conf 'servidor.env')) -eq $HEnv }
   Confere 'configuracao preservada' { (Sha (Join-Path $Conf 'braia.json')) -eq $HConf }
-  Confere 'braia-testes.exe acompanha a versao instalada' { (Sha $BinMarca) -eq (Sha $Bin) }
+  Confere 'braia.exe acompanha a versao instalada' { (Sha $BinMarca) -eq (Sha $Bin) }
   $HBin = Sha $Bin
 
   Write-Host '-- 10. falha de download, de integridade e artefato incompativel preservam a instalacao'
@@ -351,7 +351,7 @@ try {
   Tem-Texto 'o resumo informa que NAO iniciou' 'iniciou com sucesso: NAO'
   Tem-Texto 'informa que o executavel anterior foi restaurado' 'foi restaurado e continua valendo'
   Confere "o executavel em uso voltou a ser o $VAnt" { (Json-Do-Braia $Bin 'versao --json').versao -eq $VAnt }
-  Confere 'braia-testes.exe voltou junto' { (Sha $BinMarca) -eq (Sha $Bin) }
+  Confere 'braia.exe voltou junto' { (Sha $BinMarca) -eq (Sha $Bin) }
   if (Esperar 20 { (Porta-Fechada) -and (Sem-Motor) }) { Ok 'nada ficou em execucao apos a partida falha' } else { Nok 'nada ficou em execucao apos a partida falha' }
   Instalar '11-volta' '-NaoIniciar -SemPath'
   Codigo 'instalar de novo a versao atual depois da falha' 0
@@ -368,7 +368,7 @@ try {
     Codigo 'modo servidor sem elevacao e recusado antes de qualquer mudanca' 10
     Tem-Texto 'avisa que precisa de administrador' 'precisa de elevacao'
     $arquivosDeProgramas = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
-    Nega 'nada foi criado na pasta de programas do sistema' { Test-Path -LiteralPath (Join-Path $arquivosDeProgramas 'braia-testes') }
+    Nega 'nada foi criado na pasta de programas do sistema' { Test-Path -LiteralPath (Join-Path $arquivosDeProgramas 'braia') }
   }
 
   Write-Host "-- 13. outro 'braia' ja existente nao e substituido"
@@ -377,8 +377,8 @@ try {
   $base2 = Join-Path $T 'base2'
   Instalar '13-colisao' '-NaoIniciar -SemPath' @{ BRAIA_BASE = $base2; Path = "$outro;$env:Path" }
   Codigo "instala mesmo havendo outro 'braia' na maquina" 0
-  Tem-Texto 'avisa que o outro foi mantido' 'ele foi mantido. O comando desta instalacao e: braia-testes'
-  Confere 'o comando braia-testes funciona e se apresenta com esse nome' { (Executar (Join-Path $base2 'bin\braia-testes.exe') '--help' 60).Saida -match '  braia-testes iniciar' }
+  Tem-Texto 'avisa que o outro foi mantido' 'ele foi mantido. O comando desta instalacao e: braia'
+  Confere 'o comando braia funciona e se apresenta com esse nome' { (Executar (Join-Path $base2 'bin\braia.exe') '--help' 60).Saida -match '  braia iniciar' }
   Instalar '13-remover' '-Desinstalar -ApagarDados' @{ BRAIA_BASE = $base2 }
   Confere 'a segunda instalacao foi removida por inteiro' { Esperar 15 { -not (Test-Path -LiteralPath $base2) } }
 
@@ -420,7 +420,7 @@ try {
     $Lnk = Join-Path $Mesa 'Braia.lnk'
     Confere 'atalho "Braia" criado na area de trabalho' { Test-Path -LiteralPath $Lnk }
     $atalho = (New-Object -ComObject WScript.Shell).CreateShortcut($Lnk)
-    # O alvo e braia.exe ou, quando ja ha outro 'braia' na maquina, braia-testes.exe: os dois ficam na pasta bin desta instalacao.
+    # O alvo e braia.exe ou, quando ja ha outro 'braia' na maquina, braia.exe: os dois ficam na pasta bin desta instalacao.
     Confere 'o atalho aponta para o comando desta instalacao, com o argumento abrir' { ((Split-Path -Parent $atalho.TargetPath) -ieq (Split-Path -Parent $Bin3)) -and ((Split-Path -Leaf $atalho.TargetPath) -match '^braia(-testes)?\.exe$') -and (Test-Path -LiteralPath $atalho.TargetPath) -and $atalho.Arguments -eq 'abrir' }
     Confere 'o atalho usa o icone do executavel da Braia' { $atalho.IconLocation -ieq "$($atalho.TargetPath),0" }
     Confere 'atalhos de parar e de estado no menu' { (Test-Path -LiteralPath (Join-Path $Mesa 'menu\Braia - Parar.lnk')) -and (Test-Path -LiteralPath (Join-Path $Mesa 'menu\Braia - Estado.lnk')) }
@@ -519,7 +519,7 @@ try {
   Start-Sleep -Seconds 6       # a limpeza atrasada da desinstalacao nao pode atingir a reinstalacao
   Confere 'a reinstalacao continua inteira depois da limpeza atrasada' { (Test-Path -LiteralPath $Bin) -and ((Json-Do-Braia $Bin 'versao --json').versao -eq $VAtual) }
   Confere 'a reinstalacao aproveitou a credencial guardada' { (Sha (Join-Path $Conf 'servidor.env')) -eq $HEnv }
-  Confere 'a pasta de descarte da desinstalacao sumiu' { Esperar 15 { @(Get-ChildItem -LiteralPath $T -Force -Filter 'braia-testes.removendo-*').Count -eq 0 } }
+  Confere 'a pasta de descarte da desinstalacao sumiu' { Esperar 15 { @(Get-ChildItem -LiteralPath $T -Force -Filter 'braia.removendo-*').Count -eq 0 } }
 
   if ($ComPath) {
     Write-Host '-- 16. entrada no PATH do usuario (registro): entra no fim e sai sem deixar diferenca'
@@ -537,7 +537,7 @@ try {
   Codigo 'desinstalar apagando os dados' 0
   Tem-Texto 'a desinstalacao informa que os dados foram removidos' 'dados removidos'
   Confere 'pasta de dados removida, inclusive o arquivo somente leitura' { Esperar 15 { -not (Test-Path -LiteralPath $Base) } }
-  Confere 'a pasta de descarte tambem sumiu depois de apagar os dados' { Esperar 30 { @(Get-ChildItem -LiteralPath $T -Force -Filter 'braia-testes.removendo-*').Count -eq 0 } }
+  Confere 'a pasta de descarte tambem sumiu depois de apagar os dados' { Esperar 30 { @(Get-ChildItem -LiteralPath $T -Force -Filter 'braia.removendo-*').Count -eq 0 } }
   Confere 'o PATH do usuario ficou exatamente como antes da bancada' { (Path-Do-Usuario) -ceq $PathAntes }
 } catch {
   # Um erro inesperado da propria bancada nunca pode virar "tudo passou".

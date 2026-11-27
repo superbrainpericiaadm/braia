@@ -1,4 +1,4 @@
-# Braia de testes - compila o braia.exe com o PyInstaller oficial (Windows x64 ou ARM64 NATIVO).
+# Braia - compila o braia.exe com o PyInstaller oficial (Windows x64 ou ARM64 NATIVO).
 # O PyInstaller nao faz compilacao cruzada: rode num Windows da MESMA arquitetura do alvo.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File build\compilar-windows.ps1 [-Python C:\...\python.exe]
