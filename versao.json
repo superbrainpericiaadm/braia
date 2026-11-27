@@ -1,6 +1,6 @@
 {
   "_": "Fonte unica de versao da distribuicao em uma linha da Braia. Os instaladores, o executavel e o fluxo do GitHub Actions leem daqui.",
-  "braia": "0.4.0",
+  "braia": "0.4.1",
   "canal": "producao",
   "marca": "braia",
   "comando": "braia",
@@ -23,19 +23,19 @@
   },
   "_aplicativo": "Aplicativo de mesa (interface com a identidade Braia), publicado em release propria do mesmo repositorio. O SHA-256 de cada arquivo fica fixado aqui e vai embutido no executavel braia, que o confere antes de instalar.",
   "aplicativo": {
-    "versao": "0.3.0",
-    "tag": "app-0.3.0",
+    "versao": "0.3.1",
+    "tag": "app-0.3.1",
     "arquivos": {
       "windows-x64": {
-        "arquivo": "Braia-0.3.0-windows-x64-instalador.exe",
+        "arquivo": "Braia-0.3.1-windows-x64-instalador.exe",
         "sha256": "b19dc3c0e6e86a5ce61f1872676ccc403d45cb6fc2710dbaf27f1e4cd21fe50f"
       },
       "linux-x64": {
-        "arquivo": "Braia-0.3.0-linux-x64.AppImage",
+        "arquivo": "Braia-0.3.1-linux-x64.AppImage",
         "sha256": "448660d610efa48d1ea93a57d4c24d2cd14d41ec2d4b32c08504e957b3b85509"
       },
       "macos-arm64": {
-        "arquivo": "Braia-0.3.0-macos-arm64.zip",
+        "arquivo": "Braia-0.3.1-macos-arm64.zip",
         "sha256": "4f22d42c2eba88f7a95879f57eff476190375e33c04e063061a08b3ce9181257"
       }
     }

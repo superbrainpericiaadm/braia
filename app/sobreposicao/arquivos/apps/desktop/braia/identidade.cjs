@@ -33,7 +33,7 @@ module.exports = function braiaIdentity(base) {
     // Sem usuario:senha na URL e sem espacos: o endereco fica legivel no pacote.
     throw new Error('BRAIA_REMOTE_URL deve ser http(s)://host[:porta][/caminho], sem credencial')
   }
-  return Object.freeze({
+  const identidade = Object.freeze({
     ...base,
     store: false,
     light: true,
@@ -41,7 +41,9 @@ module.exports = function braiaIdentity(base) {
     appId: 'br.com.superbrain.braia',
     channel: null,
     appNamePascal: 'Braia',
-    artifactNamePascal: 'Braia',
+    // DEVE ser diferente de appNamePascal: com os dois iguais o Hermes desliga a identidade propria
+    // (pasta de dados vira Hermes-braia e o nome do produto volta a ser Hermes).
+    artifactNamePascal: 'BraiaApp',
     windowsExecutableName: 'Braia',
     cliName: 'braia',
     msixAppIdWithOrg: 'SuperBrain.Braia',
@@ -49,4 +51,10 @@ module.exports = function braiaIdentity(base) {
     defaultRemoteUrl: remoteUrl || null,
     defaultRemoteLabel: 'Braia'
   })
+  // Trava de build: com os dois nomes iguais o Hermes desliga a identidade propria e o app passa a
+  // gravar seus dados em Hermes-braia, longe do lugar onde o `braia` grava a conexao.
+  if (identidade.appNamePascal === identidade.artifactNamePascal) {
+    throw new Error('identidade da Braia: appNamePascal e artifactNamePascal nao podem ser iguais')
+  }
+  return identidade
 }

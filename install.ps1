@@ -46,7 +46,7 @@ param(
 )
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
-$BraiaVersaoPadrao = '0.4.0'
+$BraiaVersaoPadrao = '0.4.1'
 $BraiaRepositorioPadrao = 'superbrainpericiaadm/braia'
 $BraiaMarca = 'braia'
 $BraiaComando = 'braia'

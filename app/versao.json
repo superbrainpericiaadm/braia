@@ -1,6 +1,6 @@
 {
   "_": "Fonte unica de versao da BRAIA. Os scripts de compilacao e o fluxo do GitHub Actions leem daqui.",
-  "braia": "0.3.0",
+  "braia": "0.3.1",
   "ambiente": "producao",
   "marca": "braia",
   "hermes": {
