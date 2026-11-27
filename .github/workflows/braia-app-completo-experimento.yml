@@ -1,0 +1,55 @@
+# Experimento: aplicativo COMPLETO (variante bundled: janela + motor dentro) no Linux x64.
+# Nao publica nada. Serve para descobrir se a variante completa compila com a nossa sobreposicao.
+name: Braia - experimento aplicativo completo (Linux)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HERMES_REPO: superbrainpericiaadm/braia-motor
+  HERMES_DESKTOP_VARIANT: bundled
+  CI: "1"
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Ferramentas do sistema
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git ca-certificates curl build-essential python3 pkg-config rpm libx11-dev libxi-dev \
+            binutils xz-utils file jq
+          git config --global --add safe.directory '*'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { path: braia, persist-credentials: false }
+      - name: Fonte do motor no commit fixado do app
+        run: |
+          mkdir hermes-agent && cd hermes-agent && git init -q && git remote add origin "https://github.com/$HERMES_REPO.git"
+          git fetch -q --depth 1 origin "$(jq -r .hermes.commit ../braia/app/versao.json)" && git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Variaveis do app
+        run: |
+          echo "BRAIA_DESKTOP_BRAND=$(jq -r .marca braia/app/versao.json)" >> $GITHUB_ENV
+          echo "BRAIA_REMOTE_URL=$(jq -r .servidorPadrao braia/app/versao.json)" >> $GITHUB_ENV
+          echo "HERMES_BUNDLE_ENV_JSON=$(jq -c '{HERMES_HOME: null, HERMES_DESKTOP_USER_DATA_DIR: null, HERMES_DATA_DIR_SUFFIX: .dadosSufixo}' braia/app/versao.json)" >> $GITHUB_ENV
+      - name: Compilar (variante completa)
+        run: bash braia/app/compilar.sh hermes-agent info 2>&1 | tail -60
+      - name: Preparar o motor embutido (payload)
+        working-directory: hermes-agent/apps/desktop
+        run: npm run payload 2>&1 | tail -60
+      - name: Empacotar
+        working-directory: hermes-agent/apps/desktop
+        run: |
+          npm run builder -- --linux AppImage "-c.extraMetadata.version=0.0.0-teste" 2>&1 | tail -60
+          ls -la release || true
