@@ -12,7 +12,7 @@
     "repositorio": "https://github.com/superbrainpericiaadm/braia-motor",
     "ramo": "braia-0.21.7",
     "origem": "https://github.com/NousResearch/hermes-agent",
-    "commit": "71d34bad1045610252eda02ee79549436896e784",
+    "commit": "7517dd245c6db5f350c78c5ddd0da15b3e891ad4",
     "instalador_sh_sha256": "034845e34289813ff5fb7fd3e071ec69f6b14aee8ba297a477b31dda6374cb86",
     "instalador_ps1_sha256": "61824d6b47be29ab793d0e72872cf56cd7a3e99cbe40abeb177a6c9eef52f485"
   },
