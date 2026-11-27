@@ -1,15 +1,17 @@
 {
   "_": "Fonte unica de versao da distribuicao em uma linha da Braia de testes. Os instaladores, o executavel e o fluxo do GitHub Actions leem daqui.",
   "braia": "0.4.0",
-  "canal": "testes",
+  "canal": "producao",
   "marca": "braia-testes",
   "comando": "braia",
-  "repositorio": "superbrainpericiaadm/braia-testes",
+  "repositorio": "superbrainpericiaadm/braia",
   "_repositorio": "Repositorio do GitHub que hospeda as releases de testes (criado em 26/11/2026; publico desde a mesma data). Para trocar, edite aqui e rode build/sincronizar-versao.py.",
   "motor": {
     "nome": "Hermes Agent",
     "versao": "0.21.7",
-    "repositorio": "https://github.com/NousResearch/hermes-agent",
+    "repositorio": "https://github.com/superbrainpericiaadm/braia-motor",
+    "ramo": "braia-0.21.7",
+    "origem": "https://github.com/NousResearch/hermes-agent",
     "commit": "71d34bad1045610252eda02ee79549436896e784",
     "instalador_sh_sha256": "034845e34289813ff5fb7fd3e071ec69f6b14aee8ba297a477b31dda6374cb86",
     "instalador_ps1_sha256": "61824d6b47be29ab793d0e72872cf56cd7a3e99cbe40abeb177a6c9eef52f485"
@@ -35,10 +37,6 @@
       "linux-arm64": {
         "arquivo": "Braia-Testes-0.3.0-linux-arm64.AppImage",
         "sha256": "91bf04deda7c3044c007ed5d1d41dbb4d9d8651b1a2238da01ccd16233eba184"
-      },
-      "macos-x64": {
-        "arquivo": "Braia-Testes-0.3.0-macos-x64.zip",
-        "sha256": "55abe040bb9605d58abd4d0cc79eb40656a91a1e4610bb6bab7b21b2145b37a5"
       },
       "macos-arm64": {
         "arquivo": "Braia-Testes-0.3.0-macos-arm64.zip",

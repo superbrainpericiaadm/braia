@@ -109,7 +109,6 @@ jobs:
         include:
           - { alvo: linux-x64,     familia: linux,   sufixo: "",     executor: ubuntu-24.04 }
           - { alvo: linux-arm64,   familia: linux,   sufixo: "",     executor: ubuntu-24.04-arm }
-          - { alvo: macos-x64,     familia: macos,   sufixo: "",     executor: macos-15-intel }
           - { alvo: macos-arm64,   familia: macos,   sufixo: "",     executor: macos-15 }
           - { alvo: windows-x64,   familia: windows, sufixo: ".exe", executor: windows-2025 }
           - { alvo: windows-arm64, familia: windows, sufixo: ".exe", executor: windows-11-arm }

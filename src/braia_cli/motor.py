@@ -1,4 +1,4 @@
-"""O motor da Braia: Hermes Agent na versao fixada, instalado pelo instalador oficial.
+"""O motor da Braia: Hermes Agent na versao fixada, vindo da copia da Braia (superbrainpericiaadm/braia-motor).
 
 O motor nao e congelado no executavel (ele instala dependencias, plugins e skills em tempo de
 execucao). O que este modulo faz e o mesmo que o roteiro `braia-servidor.sh` ja homologado:
@@ -19,7 +19,8 @@ from .nucleo import (ARQ, MOTOR, SAIDA_FALHA_MOTOR, SAIDA_INTERROMPIDO, SAIDA_RE
                      aviso, baixar_https, eco, ler_token, limpar_env_filho, mascarar, sha256_arquivo)
 
 _NOME_INSTALADOR = "install.ps1" if SISTEMA == "windows" else "install.sh"
-URL_INSTALADOR = f"https://raw.githubusercontent.com/NousResearch/hermes-agent/{MOTOR['commit']}/scripts/{_NOME_INSTALADOR}"
+_REPO_MOTOR = MOTOR["repositorio"].removeprefix("https://github.com/").removesuffix(".git")     # copia fixada da Braia (braia-motor)
+URL_INSTALADOR = f"https://raw.githubusercontent.com/{_REPO_MOTOR}/{MOTOR['commit']}/scripts/{_NOME_INSTALADOR}"
 _SHA_INSTALADOR = MOTOR["instalador_ps1_sha256" if SISTEMA == "windows" else "instalador_sh_sha256"]
 
 
@@ -283,15 +284,16 @@ def instalar(amb: Ambiente, enxuto: bool = False, cancelado=lambda: False) -> in
 
     c = MOTOR["commit"]
     env = limpar_env_filho(dict(os.environ))
+    env["HERMES_REPO_URL"] = MOTOR["repositorio"] + ".git"     # o motor vem da copia fixada da Braia, nao do repositorio oficial
     for nome in ("BRAIA_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
         env.pop(nome, None)     # credencial de download da Braia: o instalador do motor nao precisa dela
     if SISTEMA == "windows":
-        cmd = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(instalador), "-Commit", c,
+        cmd = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(instalador), "-Branch", MOTOR["ramo"], "-Commit", c,
                "-HermesHome", str(amb.hh), "-InstallDir", str(amb.rt), "-NonInteractive"]
         if enxuto:
             cmd += ["-SkipBrowser", "-SkipComputerUse"]
     else:
-        cmd = ["bash", str(instalador), "--commit", c, "--hermes-home", str(amb.hh), "--dir", str(amb.rt),
+        cmd = ["bash", str(instalador), "--branch", MOTOR["ramo"], "--commit", c, "--hermes-home", str(amb.hh), "--dir", str(amb.rt),
                "--skip-setup", "--non-interactive"]
         if enxuto:
             cmd += ["--skip-browser", "--skip-computer-use"]

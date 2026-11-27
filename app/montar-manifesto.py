@@ -27,8 +27,6 @@ ARQUIVOS = [
     ("linux", "x64", "linux-x64.AppImage", "AppImage", True, False),
     ("linux", "x64", "linux-x64.deb", "deb", True, True),
     ("linux", "x64", "linux-x64.rpm", "rpm", True, False),
-    ("macos", "x64", "macos-x64.zip", "zip (Braia.app)", True, True),
-    ("macos", "x64", "macos-x64.dmg", "dmg", True, True),
     ("macos", "arm64", "macos-arm64.zip", "zip (Braia.app)", True, True),
     ("macos", "arm64", "macos-arm64.dmg", "dmg", True, True),
     ("windows", "x64", "windows-x64-instalador.exe", "instalador NSIS", True, True),

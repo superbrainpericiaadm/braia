@@ -52,7 +52,7 @@ set -u
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
 BRAIA_VERSAO_PADRAO="0.4.0"
-BRAIA_REPOSITORIO_PADRAO="superbrainpericiaadm/braia-testes"
+BRAIA_REPOSITORIO_PADRAO="superbrainpericiaadm/braia"
 BRAIA_MARCA="braia-testes"
 BRAIA_COMANDO="braia"
 # --- END GERADO
@@ -249,6 +249,9 @@ detectar() {
   esac
   if [ "$SIS" = macos ] && [ "$ARQ" = x64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || true)" = 1 ]; then
     ARQ=arm64       # terminal em Rosetta num Mac Apple Silicon: o executavel certo e o arm64
+  fi
+  if [ "$SIS" = macos ] && [ "$ARQ" = x64 ]; then
+    falhar "$S_INCOMPATIVEL" "esta versao da Braia roda em Mac com chip Apple Silicon (M1 ou mais novo). Este Mac tem processador Intel, que nao e suportado."
   fi
   if [ "$SIS" = linux ]; then
     if [ "$(getconf LONG_BIT 2>/dev/null || echo 64)" != 64 ]; then
@@ -452,7 +455,7 @@ main() {
   MODO="$(printf '%s' "$MODO" | tr 'A-Z' 'a-z')"
   if [ -z "$MODO" ] && [ -n "$VPS_DESTINO" ]; then MODO=vps; fi
   if [ -z "$MODO" ] && [ "$DESINSTALAR" = 1 ]; then MODO="$(modo_ja_instalado)"; MODO="${MODO:-local}"; fi
-  if [ -z "$MODO" ]; then escolher_modo; fi
+  if [ -z "$MODO" ]; then MODO="$(modo_ja_instalado)"; [ -n "$MODO" ] || MODO=local; fi     # sem pergunta: o padrao e LOCAL
   case "$MODO" in local|vps|servidor) ;; *) falhar "$S_USO" "modo invalido: '$MODO' (use: --modo local, --modo vps --vps usuario@endereco  ou  --modo servidor)" ;; esac
   if [ -n "$VPS_DESTINO" ]; then
     [ "$MODO" = vps ] || falhar "$S_USO" "--vps so vale com --modo vps (recebi --modo $MODO)."

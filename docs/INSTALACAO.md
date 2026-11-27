@@ -14,18 +14,18 @@ administrador e **sem** `sudo`.
 
 | Sistema | Onde colar | Comando principal |
 |---|---|---|
-| Windows | PowerShell comum | `irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1 \| iex` |
-| Linux | Terminal, usuário comum | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash` |
-| macOS | Terminal, usuário comum | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash` |
+| Windows | PowerShell comum | `irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.ps1 \| iex` |
+| Linux | Terminal, usuário comum | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| bash` |
+| macOS | Terminal, usuário comum | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| bash` |
 
 Variantes com o modo já escolhido (obrigatórias quando não há terminal interativo):
 
 | Sistema | Modo | O que roda onde | Comando |
 |---|---|---|---|
-| Windows | LOCAL | tudo no computador | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo local` |
-| Windows | VPS | computador: interface, atalho e túnel SSH; servidor: motor, agendador e dados | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo vps -Vps usuario@endereco` |
-| Linux e macOS | LOCAL | tudo no computador | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash -s -- --modo local` |
-| Linux e macOS | VPS | computador: interface, atalho e túnel SSH; servidor: motor, agendador e dados | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash -s -- --modo vps --vps usuario@endereco` |
+| Windows | LOCAL | tudo no computador | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.ps1))) -Modo local` |
+| Windows | VPS | computador: interface, atalho e túnel SSH; servidor: motor, agendador e dados | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.ps1))) -Modo vps -Vps usuario@endereco` |
+| Linux e macOS | LOCAL | tudo no computador | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| bash -s -- --modo local` |
+| Linux e macOS | VPS | computador: interface, atalho e túnel SSH; servidor: motor, agendador e dados | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| bash -s -- --modo vps --vps usuario@endereco` |
 
 No Windows, cole no **PowerShell**, não no Prompt de Comando (`cmd`). A forma `irm ... | iex` não
 aceita parâmetros; por isso as variantes usam a outra forma.
@@ -43,8 +43,8 @@ o caminho para servidores macOS e Windows.
 
 | Sistema | Onde colar | Comando |
 |---|---|---|
-| Linux e macOS | Terminal da máquina remota, usuário com `sudo` | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| sudo bash -s -- --modo servidor` |
-| Windows | PowerShell **como Administrador**, na máquina remota | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo servidor` |
+| Linux e macOS | Terminal da máquina remota, usuário com `sudo` | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| sudo bash -s -- --modo servidor` |
+| Windows | PowerShell **como Administrador**, na máquina remota | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.ps1))) -Modo servidor` |
 
 Quem repete o comando antigo (`--modo vps` com `sudo`) num servidor que já tem a Braia recebe a
 orientação do novo nome, com código 2, sem que nada seja alterado.
@@ -59,19 +59,19 @@ de comando, na tela ou em registro.
 
 ```
 # Linux e macOS, computador do cliente (acrescente  bash -s -- --modo local  ou  --modo vps --vps usuario@endereco)
-gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia-testes/contents/install.sh | bash
+gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia/contents/install.sh | bash
 
 # Linux e macOS, modo servidor (o root não tem o login do gh; a credencial vai pelo ambiente)
 export GH_TOKEN="$(gh auth token)"
-gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia-testes/contents/install.sh | sudo --preserve-env=GH_TOKEN bash -s -- --modo servidor
+gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia/contents/install.sh | sudo --preserve-env=GH_TOKEN bash -s -- --modo servidor
 ```
 
 ```
 # Windows, computador do cliente (PowerShell comum; a forma com -Modo e a de baixo, sem o -Modo servidor)
-gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia-testes/contents/install.ps1 | Out-String | iex
+gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia/contents/install.ps1 | Out-String | iex
 
 # Windows, modo servidor (PowerShell como Administrador)
-& ([scriptblock]::Create((gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia-testes/contents/install.ps1 | Out-String))) -Modo servidor
+& ([scriptblock]::Create((gh api -H "Accept: application/vnd.github.raw" repos/superbrainpericiaadm/braia/contents/install.ps1 | Out-String))) -Modo servidor
 ```
 
 **Sem o GitHub CLI**, com um token só de leitura (token de acesso refinado, permissão *Contents:
@@ -79,24 +79,42 @@ Read-only* neste repositório):
 
 ```
 read -rs GH_TOKEN && export GH_TOKEN      # cole o token e aperte Enter; ele não aparece na tela
-printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" | curl -fsSL --config - -H "Accept: application/vnd.github.raw" https://api.github.com/repos/superbrainpericiaadm/braia-testes/contents/install.sh | sudo --preserve-env=GH_TOKEN bash -s -- --modo servidor
+printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" | curl -fsSL --config - -H "Accept: application/vnd.github.raw" https://api.github.com/repos/superbrainpericiaadm/braia/contents/install.sh | sudo --preserve-env=GH_TOKEN bash -s -- --modo servidor
 ```
 
 O instalador reconhece `BRAIA_GITHUB_TOKEN`, `GH_TOKEN` ou `GITHUB_TOKEN` e baixa o executável pela
 API do GitHub, inclusive de uma release em rascunho. Sem variável, usa o `gh` autenticado, se houver.
 Ao terminar, apague a variável (`unset GH_TOKEN`; no PowerShell, `Remove-Item Env:GH_TOKEN`).
 
+**Versão ainda em rascunho, num ramo** (caso da 0.4.0 enquanto não for publicada): o instalador tem
+de ser lido do ramo, porque o do `main` instala a versão publicada. Só quem tem permissão de escrita
+no repositório enxerga uma release em rascunho.
+
+```
+# Windows (PowerShell comum), com o gh autenticado
+$env:GH_TOKEN = (gh auth token)
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/v0.4.0/install.ps1))) -Modo local
+Remove-Item Env:GH_TOKEN
+
+# Linux e macOS, com o gh autenticado
+gh api -H "Accept: application/vnd.github.raw" "repos/superbrainpericiaadm/braia/contents/install.sh?ref=v0.4.0" | bash -s -- --modo local
+```
+
 > Estas variantes foram exercitadas contra um servidor de teste que imita a API do GitHub (rascunho,
-> credencial pelo ambiente, `sudo --preserve-env`). **Não** foram exercitadas contra o GitHub real,
-> porque esta entrega não teve login no GitHub.
+> credencial pelo ambiente, `sudo --preserve-env`) e, na 0.4.0, contra o GitHub real com as releases
+> em rascunho: pelo `gh` autenticado (Linux, macOS e Windows, em máquina limpa) e pela credencial no
+> ambiente (Windows, em máquina real). As formas com `sudo --preserve-env` e com o token colado por
+> `read -rs` **não** foram exercitadas contra o GitHub real.
 
 ## Requisitos
 
 | | Requisito |
 |---|---|
 | Linux | x64 ou ARM64 com glibc (Ubuntu, Debian, Fedora e semelhantes; Alpine/musl é recusado). `curl` e um programa de SHA-256 (`sha256sum`, `shasum` ou `openssl`). Para o motor: `bash`, `git`, a biblioteca `libatomic1` (`libatomic` no Fedora/RHEL; já vem na maioria das instalações) e 6 GB livres. No modo servidor: systemd e `nftables` (o instalador instala `git` e `nftables` se faltarem, salvo com `--sem-pacotes`). No modo VPS, o que faltar no servidor (`git`, `nftables`, `curl`, `libatomic1`) é instalado pelo SSH. |
-| macOS | Intel ou Apple Silicon. `curl` e `shasum` já vêm no sistema. Para o motor: `git` (Xcode Command Line Tools) e 6 GB livres. |
-| Windows | Windows 10 ou 11, x64 ou ARM64, com Windows PowerShell 5.1 ou mais novo. 6 GB livres. |
+| macOS | Apple Silicon (verificado no macOS 15). `curl` e `shasum` já vêm no sistema. Para o motor: `git` (Xcode Command Line Tools) e 6 GB livres. No macOS com processador Intel o executável da Braia roda, mas o motor desta versão não instala: o modo LOCAL não funciona lá e o instalador explica o motivo. |
+| Windows | Windows 11 x64 (verificado), com Windows PowerShell 5.1 ou mais novo e 6 GB livres. No Windows ARM64 o motor e o atalho funcionam, sem a interface de mesa. O Windows 10 não foi verificado nesta versão. |
+
+A situação verificada de cada sistema está em [AUDITORIA-0.4.0.md](AUDITORIA-0.4.0.md).
 
 O instalador confere o que consegue antes de alterar a máquina e, se faltar algo, sai com o código
 11 dizendo o que falta.
@@ -128,9 +146,9 @@ O instalador confere o que consegue antes de alterar a máquina e, se faltar alg
 Exemplos:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh | bash -s -- --versao 0.3.0
-curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh | sudo bash -s -- --modo servidor --porta 59262
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Versao 0.3.0
+curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh | bash -s -- --versao 0.3.0
+curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh | sudo bash -s -- --modo servidor --porta 59262
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.ps1))) -Versao 0.3.0
 ```
 
 As mesmas escolhas podem vir por variável de ambiente, o que serve à forma `irm ... | iex`:
@@ -394,10 +412,10 @@ Pelo comando instalado:
 Ou pelo instalador, que também desfaz o PATH:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh | bash -s -- --desinstalar
-curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh | sudo bash -s -- --modo servidor --desinstalar
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Desinstalar
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo servidor -Desinstalar
+curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh | bash -s -- --desinstalar
+curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh | sudo bash -s -- --modo servidor --desinstalar
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.ps1))) -Desinstalar
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.ps1))) -Modo servidor -Desinstalar
 ```
 
 Sem `--apagar-dados` (`-ApagarDados`), a configuração e os dados ficam na máquina e uma nova

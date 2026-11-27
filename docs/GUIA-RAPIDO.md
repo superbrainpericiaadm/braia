@@ -22,18 +22,18 @@ comum, sem administrador e sem `sudo`.
 
 | Sistema | Onde colar | Comando |
 |---|---|---|
-| Windows 11 | PowerShell | `irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1 \| iex` |
-| Linux | Terminal | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash` |
-| macOS | Terminal | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash` |
+| Windows 11 | PowerShell | `irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.ps1 \| iex` |
+| Linux | Terminal | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| bash` |
+| macOS | Terminal | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| bash` |
 
 Para escolher o modo já no comando (necessário quando não há terminal interativo):
 
 | Sistema | Modo | Comando |
 |---|---|---|
-| Windows | LOCAL | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo local` |
-| Windows | VPS | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.ps1))) -Modo vps -Vps usuario@endereco` |
-| Linux e macOS | LOCAL | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash -s -- --modo local` |
-| Linux e macOS | VPS | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia-testes/main/install.sh \| bash -s -- --modo vps --vps usuario@endereco` |
+| Windows | LOCAL | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.ps1))) -Modo local` |
+| Windows | VPS | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.ps1))) -Modo vps -Vps usuario@endereco` |
+| Linux e macOS | LOCAL | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| bash -s -- --modo local` |
+| Linux e macOS | VPS | `curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/install.sh \| bash -s -- --modo vps --vps usuario@endereco` |
 
 O instalador baixa o executável da release por HTTPS, confere o SHA-256, prova que ele roda na sua
 máquina e só então instala. No fim ele mostra uma linha de resumo com o modo, se iniciou e se a
@@ -111,14 +111,15 @@ não são tocadas.
 | Sistema | Situação |
 |---|---|
 | Windows 11 x64 | motor, atalho e interface com a identidade Braia |
-| Windows 11 ARM64 | motor e atalho; a interface depende do aplicativo de mesa para essa arquitetura |
-| Linux x64 (glibc 2.17 ou mais nova) e ARM64 (glibc 2.35 ou mais nova) | motor e atalho; interface conforme o aplicativo de mesa publicado |
-| macOS Intel e Apple Silicon (testado no macOS 15) | motor e atalho; interface conforme o aplicativo de mesa publicado |
-| Servidor do modo VPS | Linux x64 ou ARM64 com systemd |
+| Windows 11 ARM64 | motor e atalho; **sem a interface**: não há aplicativo de mesa para essa arquitetura |
+| Linux x64 e ARM64, com glibc e área de trabalho (verificado no Ubuntu 24.04) | motor, atalho e interface com a identidade Braia |
+| macOS Apple Silicon (verificado no macOS 15) | motor, atalho e interface com a identidade Braia |
+| macOS Intel | o modo LOCAL **não funciona** nesta versão: o motor não instala nesse sistema, e o instalador explica isso. O modo VPS a partir dele não foi verificado |
+| Servidor do modo VPS | Linux x64 ou ARM64 com systemd (verificado no Ubuntu 24.04 e 26.04) |
 
-Onde ainda não há aplicativo de mesa da Braia para o sistema, o instalador diz isso e instala o
-motor e o atalho; nenhum painel genérico é aberto no lugar. A situação verificada de cada
-combinação, com as evidências, está em [AUDITORIA.md](AUDITORIA.md).
+Onde não há aplicativo de mesa da Braia para o sistema, o instalador diz isso e instala o motor e
+o atalho; nenhum painel genérico é aberto no lugar. A situação verificada de cada combinação, com
+as evidências, está em [AUDITORIA-0.4.0.md](AUDITORIA-0.4.0.md).
 
 Os executáveis não têm assinatura de código nem notarização (não há certificado): o Windows pode
 mostrar o aviso do SmartScreen e o macOS, o do Gatekeeper. A integridade é garantida pelo SHA-256

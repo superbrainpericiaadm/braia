@@ -30,7 +30,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 ALVOS = [
     ("linux-x64", "Linux x64", ""), ("linux-arm64", "Linux ARM64", ""),
-    ("macos-x64", "macOS Intel", ""), ("macos-arm64", "macOS Apple Silicon", ""),
+    ("macos-arm64", "macOS Apple Silicon", ""),
     ("windows-x64", "Windows x64", ".exe"), ("windows-arm64", "Windows ARM64", ".exe"),
 ]
 ETAPAS = [("compilacao", "compilacao"), ("unidade", "testes de unidade"),

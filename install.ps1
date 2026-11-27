@@ -47,7 +47,7 @@ param(
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
 $BraiaVersaoPadrao = '0.4.0'
-$BraiaRepositorioPadrao = 'superbrainpericiaadm/braia-testes'
+$BraiaRepositorioPadrao = 'superbrainpericiaadm/braia'
 $BraiaMarca = 'braia-testes'
 $BraiaComando = 'braia'
 # --- END GERADO
@@ -309,7 +309,7 @@ $BraiaOpcoes = @{
     $Modo = $Modo.ToLowerInvariant()
     if (-not $Modo -and $VpsDestino) { $Modo = 'vps' }
     if (-not $Modo -and $Op.Desinstalar) { $Modo = Modo-Ja-Instalado; if (-not $Modo) { $Modo = 'local' } }
-    if (-not $Modo) { $Modo = Escolher-Modo }
+    if (-not $Modo) { $Modo = if ($Op.Desinstalar) { 'local' } else { Modo-Ja-Instalado }; if (-not $Modo) { $Modo = 'local' } }   # sem pergunta: o padrao e LOCAL
     if ($Modo -notin 'local', 'vps', 'servidor') { Falhar $S.Uso "modo invalido: '$Modo' (use: -Modo local, -Modo vps -Vps usuario@endereco  ou  -Modo servidor)" }
     if ($VpsDestino) {
       if ($Modo -ne 'vps') { Falhar $S.Uso "-Vps so vale com -Modo vps (recebi -Modo $Modo)." }

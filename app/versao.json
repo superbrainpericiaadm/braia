@@ -4,7 +4,7 @@
   "ambiente": "testes",
   "marca": "braia-testes",
   "hermes": {
-    "repositorio": "https://github.com/NousResearch/hermes-agent.git",
+    "repositorio": "https://github.com/superbrainpericiaadm/braia-motor.git",
     "commit": "6d42313deee63b13dbf2f262d9a31cf603d3f1bc",
     "data": "2026-09-28",
     "observacao": "Mesmo commit do app de testes atual (install-stamp.json da copia em BRAIA-Desktop-Teste). O backend de testes roda a v0.21.7, da qual este commit e ancestral."
