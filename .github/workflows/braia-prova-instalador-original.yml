@@ -1,0 +1,64 @@
+# Prova: o instalador ORIGINAL do Hermes, apontado para a nossa copia (braia-motor), em maquina limpa.
+# Nao usa nada do `braia`: e exatamente o que o Hermes faz, so que o motor traz a skin da Braia.
+name: Braia - prova do instalador original (Windows, Linux e macOS)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MOTOR: https://github.com/superbrainpericiaadm/braia-motor.git
+  RAMO: braia-0.21.7
+  COMMIT: 7517dd245c6db5f350c78c5ddd0da15b3e891ad4
+  RAW: https://raw.githubusercontent.com/superbrainpericiaadm/braia-motor/7517dd245c6db5f350c78c5ddd0da15b3e891ad4/scripts
+
+jobs:
+  prova:
+    name: ${{ matrix.nome }}
+    runs-on: ${{ matrix.executor }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: "Linux x64",     executor: ubuntu-24.04, so: posix }
+          - { nome: "macOS arm64",   executor: macos-15,     so: posix }
+          - { nome: "Windows x64",   executor: windows-2025, so: windows }
+    steps:
+      - name: Instalar com o instalador original (Linux e macOS)
+        if: matrix.so == 'posix'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HERMES_REPO_URL="$MOTOR"
+          curl -fsSL "$RAW/install.sh" -o /tmp/install-hermes.sh
+          bash /tmp/install-hermes.sh --branch "$RAMO" --commit "$COMMIT" --skip-setup --non-interactive 2>&1 | tail -40
+      - name: Instalar com o instalador original (Windows)
+        if: matrix.so == 'windows'
+        shell: pwsh
+        run: |
+          $env:HERMES_REPO_URL = $env:MOTOR
+          Invoke-WebRequest "$env:RAW/install.ps1" -OutFile "$env:RUNNER_TEMP\install-hermes.ps1"
+          & "$env:RUNNER_TEMP\install-hermes.ps1" -Branch $env:RAMO -Commit $env:COMMIT -NonInteractive 2>&1 | Select-Object -Last 40
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Conferir o que foi instalado (Linux e macOS)
+        if: matrix.so == 'posix'
+        shell: bash
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          echo "== comando"; command -v hermes; hermes --version
+          echo "== commit instalado"; cat "$HOME/.hermes/hermes-agent/.hermes-bootstrap-complete" 2>/dev/null | head -5 || true
+          echo "== skins disponiveis"; hermes skin list 2>&1 | head -20 || true
+          echo "== skin ativa"; grep -n "skin:" "$HOME/.hermes/config.yaml" || true
+      - name: Conferir o que foi instalado (Windows)
+        if: matrix.so == 'windows'
+        shell: pwsh
+        run: |
+          $h = Join-Path $env:LOCALAPPDATA 'hermes\bin\hermes.exe'
+          if (-not (Test-Path $h)) { $h = (Get-Command hermes -ErrorAction SilentlyContinue).Source }
+          Write-Host "== comando: $h"; & $h --version
+          Write-Host "== commit instalado"; Get-Content (Join-Path $env:LOCALAPPDATA 'hermes\hermes-agent\.hermes-bootstrap-complete') -ErrorAction SilentlyContinue | Select-Object -First 5
+          Write-Host "== skins disponiveis"; & $h skin list 2>&1 | Select-Object -First 20
+          Write-Host "== skin ativa"; Select-String -Path (Join-Path $env:LOCALAPPDATA 'hermes\config.yaml') -Pattern 'skin:' -ErrorAction SilentlyContinue
