@@ -21,7 +21,7 @@ FONTE="$(cd "$1" && pwd)"
 mkdir -p "$2"
 INFO="$(cd "$2" && pwd)"
 
-for v in HERMES_DESKTOP_VARIANT BRAIA_DESKTOP_BRAND BRAIA_REMOTE_URL HERMES_BUNDLE_ENV_JSON; do
+for v in HERMES_DESKTOP_VARIANT BRAIA_DESKTOP_BRAND HERMES_BUNDLE_ENV_JSON; do
   [ -n "${!v:-}" ] || { echo "Falta a variavel de ambiente $v" >&2; exit 2; }
 done
 
@@ -46,6 +46,11 @@ echo "== dependencias (npm ci) =="
 echo "== sobreposicao da Braia =="
 node "$AQUI/sobreposicao/aplicar-sobreposicao.mjs" --fonte "$FONTE"
 git -C "$FONTE" status --porcelain > "$INFO/arquivos-alterados-na-fonte.txt"
+
+if [ "$HERMES_DESKTOP_VARIANT" != "light" ]; then
+  echo "== motor embutido (payload: Python + Hermes) =="
+  ( cd "$FONTE/apps/desktop" && npm run payload )
+fi
 
 echo "== compilacao (npm run build) =="
 ( cd "$FONTE/apps/desktop" && rm -rf dist release build/packager && npm run build )

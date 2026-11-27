@@ -41,13 +41,12 @@ jobs:
       - name: Variaveis do app
         run: |
           echo "BRAIA_DESKTOP_BRAND=$(jq -r .marca braia/app/versao.json)" >> $GITHUB_ENV
-          echo "BRAIA_REMOTE_URL=$(jq -r .servidorPadrao braia/app/versao.json)" >> $GITHUB_ENV
           echo "HERMES_BUNDLE_ENV_JSON=$(jq -c '{HERMES_HOME: null, HERMES_DESKTOP_USER_DATA_DIR: null, HERMES_DATA_DIR_SUFFIX: .dadosSufixo}' braia/app/versao.json)" >> $GITHUB_ENV
       - name: Compilar (variante completa)
-        run: bash braia/app/compilar.sh hermes-agent info 2>&1 | tail -60
-      - name: Preparar o motor embutido (payload)
+        run: bash braia/app/compilar.sh hermes-agent info 2>&1 | tail -80
+      - name: Conferir o motor embutido
         working-directory: hermes-agent/apps/desktop
-        run: npm run payload 2>&1 | tail -60
+        run: true
       - name: Empacotar
         working-directory: hermes-agent/apps/desktop
         run: |

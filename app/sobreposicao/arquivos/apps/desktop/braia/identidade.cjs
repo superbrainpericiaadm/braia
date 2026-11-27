@@ -25,8 +25,9 @@ module.exports = function braiaIdentity(base) {
   if (brand !== 'braia') {
     throw new Error(`BRAIA_DESKTOP_BRAND desconhecida: ${brand} (esperado: braia)`)
   }
-  if (!base.light) {
-    throw new Error('A BRAIA exige HERMES_DESKTOP_VARIANT=light (cliente somente remoto)')
+  // Variantes aceitas: bundled (completa: janela + motor embutido) e light (so cliente remoto).
+  if (base.store) {
+    throw new Error('A BRAIA nao usa a variante store')
   }
   const remoteUrl = (process.env.BRAIA_REMOTE_URL || '').trim()
   if (remoteUrl && !/^https?:\/\/[^\s/@]+(\/[^\s@]*)?$/.test(remoteUrl)) {
@@ -36,7 +37,7 @@ module.exports = function braiaIdentity(base) {
   const identidade = Object.freeze({
     ...base,
     store: false,
-    light: true,
+    light: Boolean(base.light),
     displayName: 'Braia',
     appId: 'br.com.superbrain.braia',
     channel: null,
