@@ -36,11 +36,21 @@ Numa máquina que já tem o Hermes instalado, este comando usa as mesmas pastas 
 
 ## Conectar a um servidor remoto (VPS, outro computador)
 
-O próprio Hermes já sabe se conectar a um servidor remoto. Não há modo especial no instalador. Se o
-cliente quiser isso, peça ao Claude ou ao Codex, por exemplo:
+O próprio Hermes já sabe se conectar a um servidor remoto. Não há modo especial no instalador.
 
-> Instale a Braia no meu servidor Linux (acesso por SSH: `usuario@endereco`), crie o túnel SSH até a
-> porta do servidor da Braia e conecte a Braia deste computador a ele.
+1. **Na VPS** (Linux, com o usuário que vai rodar a Braia): cole o comando de uma linha da seção 2.
+   Leva cerca de 3 minutos. Depois, `hermes setup` (provedor de IA) e `hermes gateway install`
+   (deixa a Braia ligada 24 horas, como serviço).
+2. **No computador** (aplicativo Braia): Configurações → Conexão do gateway → **Conectar via SSH**.
+   Informe o host, o usuário e o arquivo da chave, clique em **Testar SSH** e depois em **Conectar**.
+   O aplicativo abre o túnel sozinho e passa a usar a Braia da VPS; para voltar, escolha
+   **Gateway local**.
+
+Aplicativo e VPS usam o mesmo motor, então o funcionamento é o mesmo nos dois. Na VPS não rode
+`hermes update`: a versão é a que a Super Brain testou. Se preferir, peça ao Claude ou ao Codex:
+
+> Instale a Braia no meu servidor Linux (acesso por SSH: `usuario@endereco`) e conecte o aplicativo
+> Braia deste computador a ele por SSH.
 
 ## Como funciona (para a equipe)
 
