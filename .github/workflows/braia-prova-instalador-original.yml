@@ -57,6 +57,18 @@ jobs:
           git -C "$HOME/.hermes/hermes-agent" rev-parse HEAD
           git -C "$HOME/.hermes/hermes-agent" remote get-url origin | grep -q "superbrainpericiaadm/braia-motor"
           test "$(git -C "$HOME/.hermes/hermes-agent" rev-parse HEAD)" = "$(curl -fsSL "$RAW/versao.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["motor"]["commit"])')"
+          echo "== identidade e equipe de fabrica (vem no motor)"
+          M="$HOME/.hermes/hermes-agent"
+          grep -q "Sou a Braia" "$M/hermes_cli/default_soul.py"
+          for a in agente-juliana-ops agente-fernanda agente-paulo-dev agente-angelica agente-davi-sdr; do
+            test -f "$M/skills/braia-base/$a/SKILL.md" || { echo "falta o agente $a no motor"; exit 1; }
+          done
+          echo "o motor se apresenta como Braia e traz os cinco agentes"
+          echo "== SOUL desta instalacao"; head -n 3 "$HOME/.hermes/SOUL.md" 2>/dev/null || echo "(criado na primeira partida)"
+          if [ -f "$HOME/.hermes/SOUL.md" ]; then grep -q "Sou a Braia" "$HOME/.hermes/SOUL.md"; fi
+          echo "== servidor para o aplicativo (hermes serve) e gateway existem"
+          hermes serve --help 2>&1 | grep -q -- "--port"
+          hermes gateway --help 2>&1 | grep -q -i "install"
           echo "== skins disponiveis"; hermes skin list 2>&1 | head -20 || true
           echo "== skin ativa"; grep -n "skin:" "$HOME/.hermes/config.yaml" || true
       - name: Conferir o que foi instalado (Windows)
@@ -77,6 +89,12 @@ jobs:
           Write-Host "origem: $origem"; Write-Host "commit: $commit (esperado: $esperado)"
           if ($origem -notmatch 'superbrainpericiaadm/braia-motor') { throw 'a origem instalada nao e o braia-motor' }
           if ($commit -ne $esperado) { throw 'o commit instalado nao e o travado no versao.json' }
+          Write-Host '== identidade e equipe de fabrica (vem no motor)'
+          if (-not (Select-String -Path (Join-Path $repo 'hermes_cli/default_soul.py') -Pattern 'Sou a Braia' -Quiet)) { throw 'o motor nao se apresenta como Braia' }
+          foreach ($a in 'agente-juliana-ops','agente-fernanda','agente-paulo-dev','agente-angelica','agente-davi-sdr') {
+            if (-not (Test-Path (Join-Path $repo ('skills/braia-base/' + $a + '/SKILL.md')))) { throw "falta o agente $a no motor" }
+          }
+          Write-Host 'o motor se apresenta como Braia e traz os cinco agentes'
           $ErrorActionPreference = 'Continue'
           Write-Host '== skins disponiveis'; & $h skin list 2>&1 | Select-Object -First 20
           Write-Host '== skin ativa'; Select-String -Path (Join-Path $env:LOCALAPPDATA 'hermes\config.yaml') -Pattern 'skin:' -ErrorAction SilentlyContinue

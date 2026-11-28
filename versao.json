@@ -8,13 +8,14 @@
   "_repositorio": "Repositorio do GitHub que hospeda as releases da Braia (criado em 26/11/2026). Para trocar, edite aqui e rode build/sincronizar-versao.py.",
   "motor": {
     "nome": "Hermes Agent",
-    "versao": "0.21.7",
+    "versao": "0.21.4",
+    "_versao": "O MESMO motor do aplicativo de mesa (app/versao.json): Hermes de 28/09/2026 (commit 6d42313) + identidade Braia e equipe de fabrica + skin do terminal. Aplicativo e terminal (VPS) no mesmo motor: mesmo funcionamento e conexao garantida entre os dois.",
     "repositorio": "https://github.com/superbrainpericiaadm/braia-motor",
-    "ramo": "braia-0.21.7",
+    "ramo": "braia-0.21.4",
     "origem": "https://github.com/NousResearch/hermes-agent",
-    "commit": "f8d1e95321a8a465ae8e6fe1ff7572490302c3ed",
-    "instalador_sh_sha256": "034845e34289813ff5fb7fd3e071ec69f6b14aee8ba297a477b31dda6374cb86",
-    "instalador_ps1_sha256": "61824d6b47be29ab793d0e72872cf56cd7a3e99cbe40abeb177a6c9eef52f485"
+    "commit": "d14ee09faa0765fd51aee7647a3f5aee1ca5038e",
+    "instalador_sh_sha256": "0fbf2969c12b9ef9c90b81519814865faa9ee4e22056e2a9a4d0b1d5e59966e8",
+    "instalador_ps1_sha256": "5204fb92ced8b94af58e9ce37151cbbbc489b3b03ca81830a57362362d3d20da"
   },
   "portas": {
     "local": 59240,

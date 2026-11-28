@@ -1,5 +1,21 @@
 # Histórico de mudanças
 
+## 27/11/2026 — um motor só: a Braia de terminal (VPS) igual à do aplicativo
+
+O comando de uma linha instalava o Hermes 0.21.7 só com a skin: quem instalava numa VPS recebia
+uma Braia que se apresentava como Hermes, sem a equipe, e num motor diferente do aplicativo.
+
+- **Mesmo motor.** `install.sh` e `install.ps1` passam a instalar o motor do aplicativo
+  (`braia-motor`, ramo `braia-0.21.4`): Hermes de 28/09/2026 + identidade Braia + equipe de fábrica
+  (Juliana, Fernanda, Paulo, Angélica e Davi) + skin do terminal.
+- **Por quê.** O caso de uso é: aplicativo no Windows ou no Mac, e a Braia de terminal numa VPS
+  (`hermes gateway` e `hermes serve`), com o aplicativo conectado a ela. Com o mesmo motor nos dois
+  lados o funcionamento é o mesmo e a conexão é garantida.
+- **Nada muda no instalador:** continua sendo o instalador original do Hermes. Túnel, conexão e
+  serviços ficam por conta do próprio Hermes, na hora da instalação.
+- **Prova.** O fluxo `Braia - prova do instalador original` agora reprova se o motor instalado não
+  se apresentar como Braia ou se faltar algum dos cinco agentes.
+
 ## 27/11/2026 — aplicativo 0.3.2: a Braia se apresenta como Braia e já vem com a equipe
 
 No aplicativo 0.3.1, quem perguntava "quem é você" ouvia "sou o Hermes", e ela dizia não ter

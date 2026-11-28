@@ -17,8 +17,8 @@
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
 $BraiaMotor = 'https://github.com/superbrainpericiaadm/braia-motor.git'
-$BraiaRamo = 'braia-0.21.7'
-$BraiaCommit = 'f8d1e95321a8a465ae8e6fe1ff7572490302c3ed'
+$BraiaRamo = 'braia-0.21.4'
+$BraiaCommit = 'd14ee09faa0765fd51aee7647a3f5aee1ca5038e'
 # --- END GERADO
 
 & {

@@ -28,8 +28,8 @@ de código: o Windows e o macOS mostram um aviso de segurança antes de instalar
 
 É o instalador **original** do Hermes, sem alteração, apontado para a nossa cópia do motor. Por isso
 o processo, as pastas e os comandos são os do Hermes: o comando instalado é `hermes`
-(`hermes`, `hermes setup`, `hermes gateway`, `hermes update`), e a identidade da Braia já vem como
-padrão. É o caminho para servidores (VPS) e para quem usa o terminal.
+(`hermes`, `hermes setup`, `hermes gateway`, `hermes serve`), e a Braia já vem pronta: identidade,
+equipe de fábrica e skin. É o caminho para servidores (VPS) e para quem usa o terminal.
 
 Numa máquina que já tem o Hermes instalado, este comando usa as mesmas pastas do Hermes
 (`~/.hermes` ou `%LOCALAPPDATA%\hermes`). Não rode nela sem antes guardar o que existe.
@@ -44,9 +44,11 @@ cliente quiser isso, peça ao Claude ou ao Codex, por exemplo:
 
 ## Como funciona (para a equipe)
 
-- O **motor** é o Hermes Agent **fixado na versão 0.21.7**, na nossa cópia
-  [`braia-motor`](https://github.com/superbrainpericiaadm/braia-motor) (ramo `braia-0.21.7`). A única
-  alteração sobre o Hermes é a skin da Braia.
+- O **motor** é um só, para o comando de uma linha e para o aplicativo: o Hermes Agent de 28/09/2026,
+  na nossa cópia [`braia-motor`](https://github.com/superbrainpericiaadm/braia-motor) (ramo
+  `braia-0.21.4`). Sobre o Hermes entra só a roupa da Braia: ela se apresenta como Braia, já traz a
+  equipe de fábrica (Juliana, Fernanda, Paulo, Angélica e Davi) e a skin do terminal. Como é o mesmo
+  motor, o aplicativo de um computador conversa com a Braia de terminal instalada numa VPS.
 - `install.sh` e `install.ps1` só baixam o instalador original dessa cópia, num commit travado, e o
   executam com o endereço da cópia. Nada vem do repositório oficial do Hermes: atualização do Hermes
   **não chega sozinha**. Para subir de versão, atualizamos o `braia-motor`, testamos em máquina limpa
