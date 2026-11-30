@@ -59,29 +59,38 @@ for (const nome of ['sevenZip', 'icons', 'winCodeSign']) {
   ferramentas.push(`-c.toolsets.${nome}.url=file://${destino}`)
 }
 
-// 4b. Instalador com UMA barra so: remendo nos modelos NSIS do Electron Builder travado acima.
+// 4b. Instalador com UMA barra so, que so avanca: remendo nos modelos NSIS do Electron Builder travado acima.
 //   a) descompacta direto na pasta final (sem pasta temporaria seguida de copia: era a segunda etapa);
-//   b) a barra da janela vira um carregamento continuo, que nao volta para tras.
+//   b) a barra que se ve e nossa (windows/instalador.nsh): so a descompactacao a move, sempre para a frente.
+//      A barra do NSIS, que saltava para tras entre as etapas, fica escondida.
 // Cada troca exige o trecho exato; se o modelo mudar, a compilacao para aqui.
+const modeloNsis = relativo => path.join(fonte, 'node_modules', 'app-builder-lib', 'templates', 'nsis', relativo)
 function remendar(relativo, de, para) {
-  const arquivo = path.join(fonte, 'node_modules', 'app-builder-lib', 'templates', 'nsis', relativo)
-  const texto = fs.readFileSync(arquivo, 'utf8')
+  const texto = fs.readFileSync(modeloNsis(relativo), 'utf8').replace(/\r\n/g, '\n')
   if (texto.includes(para)) return
   if (texto.split(de).length !== 2) throw new Error(`modelo NSIS inesperado: ${relativo}`)
-  fs.writeFileSync(arquivo, texto.replace(de, () => para))
+  fs.writeFileSync(modeloNsis(relativo), texto.replace(de, () => para))
 }
 remendar('include/extractAppPackage.nsh',
-  '!insertmacro extractUsing7za "$PLUGINSDIR\app-$packageArch.7z"',
-  'SetOutPath "$INSTDIR"\n    Nsis7z::Extract "$PLUGINSDIR\app-$packageArch.7z"')
-const textoDaJanela = 'SendMessage $0 ${WM_SETTEXT} 0 "STR:$(installing)"'
-remendar('installSection.nsh', textoDaJanela, [
-  textoDaJanela,
-  '    FindWindow $2 "msctls_progress32" "" $0',
-  "    System::Call 'user32::GetWindowLong(p r2, i -16) i .r3'",
-  '    IntOp $3 $3 | 0x08',
-  "    System::Call 'user32::SetWindowLong(p r2, i -16, i r3)'",
-  '    SendMessage $2 0x40A 1 30'
-].join('\n'))
+  '!insertmacro extractUsing7za "$PLUGINSDIR\\app-$packageArch.7z"',
+  ['SetOutPath "$INSTDIR"',
+    '    GetFunctionAddress $R9 braiaAvanco',
+    '    Nsis7z::ExtractWithCallback "$PLUGINSDIR\\app-$packageArch.7z" $R9',
+    '    SendMessage $braiaBarra 0x402 990 0'].join('\n'))
+remendar('oneClick.nsh', '!insertmacro MUI_PAGE_INSTFILES\n',
+  ['!ifndef BUILD_UNINSTALLER',
+    '  !define MUI_PAGE_CUSTOMFUNCTION_SHOW braiaBarraMostrar',
+    '!endif',
+    '!insertmacro MUI_PAGE_INSTFILES', ''].join('\n'))
+// Sem a faixa do SpiderBanner (que copiava a barra do NSIS): aparece a janela do instalador, com a nossa barra.
+{
+  const texto = fs.readFileSync(modeloNsis('installSection.nsh'), 'utf8').replace(/\r\n/g, '\n')
+  if (texto.includes('SpiderBanner::Show')) {
+    const faixa = /!ifdef HEADER_ICO\n\s+SpiderBanner::Show[\s\S]*?(?=StrCpy \$1 \$hwndparent)/
+    if (!faixa.test(texto)) throw new Error('modelo NSIS inesperado: installSection.nsh')
+    fs.writeFileSync(modeloNsis('installSection.nsh'), texto.replace(faixa, () => ''))
+  }
+}
 
 // 4. Electron Builder na versao travada pelo package-lock do Hermes
 const builder = path.join(fonte, 'node_modules', 'electron-builder')

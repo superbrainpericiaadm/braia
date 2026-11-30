@@ -292,3 +292,8 @@ svg[data-bot-face][data-braia-acab='riscado'] [data-hb-body] {
   --ag-accent: #D4142C !important;
   --dt-accent: color-mix(in srgb, #D4142C 16%, var(--ui-bg-chrome, #0d0d0e)) !important;
 }
+
+/* Tema claro: o "IA" da logo usa a cor escura (inverso do tema escuro), para a logo nao ficar toda vermelha. */
+:root[data-hermes-mode='light'] [data-slot='bot_chat_empty'] .wordmark > span:not([aria-hidden]) > span::after {
+  background: #141414 !important;
+}

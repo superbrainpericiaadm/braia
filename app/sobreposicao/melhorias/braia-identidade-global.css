@@ -45,3 +45,8 @@
 :root:not([data-hermes-theme^='braia']) [data-slot='statusbar'] [data-slot='connection-switcher'] {
   min-width: 4rem;
 }
+
+/* Tema claro: o "IA" da logo usa a cor escura (inverso do tema escuro), para a logo nao ficar toda vermelha. */
+:root[data-hermes-mode='light'] [data-slot='aui_intro'] .wordmark[aria-label='HERMES AGENT' i] > span:not([aria-hidden]) > span::after {
+  background: #141414 !important;
+}
