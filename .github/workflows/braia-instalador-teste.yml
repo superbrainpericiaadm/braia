@@ -79,6 +79,12 @@ jobs:
           cp "hermes-agent/apps/desktop/release/Braia-$VERSAO-windows-$ARCH-instalador.exe" saida/
           ls -la hermes-agent/apps/desktop/release
           ( cd saida && sha256sum Braia-* | tee ../info/sha256.txt )
+      - name: Guardar instalador de teste
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: instalador-teste
+          retention-days: 14
+          path: saida/
       - name: Instalar com janela visivel e fotografar a barra
         shell: powershell
         run: |
@@ -115,13 +121,6 @@ jobs:
           if (-not $p.HasExited -or -not (Test-Path $app)) { exit 1 }
           "barra: leituras=$leituras recuos=$recuos fotos_com_duas_barras=$duplas ultimo=$anterior" | Tee-Object -Append evidencias\resultado.txt
           if ($leituras -lt 3 -or $recuos -gt 0 -or $duplas -gt 0) { exit 1 }
-      - name: Guardar instalador de teste
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: instalador-teste
-          retention-days: 14
-          path: saida/
       - name: Guardar fotos
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
