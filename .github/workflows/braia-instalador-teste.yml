@@ -1,0 +1,114 @@
+# Teste do instalador do Windows: uma barra so e titulo "Instalação da Braia". Nao publica nada.
+name: Braia - teste do instalador
+
+on:
+  push:
+    branches: [instalador-barra-unica]
+
+permissions:
+  contents: read
+
+env:
+  HERMES_REPO: superbrainpericiaadm/braia-motor
+  HERMES_DESKTOP_VARIANT: bundled
+  CI: "1"
+  ARCH: x64
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # A sobreposicao troca trechos exatos da fonte e os roteiros .sh rodam no Git Bash:
+      # nada de converter fim de linha para CRLF no checkout.
+      - name: Git sem conversao de fim de linha e com caminhos longos
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+      - name: Fonte da Braia
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: braia
+          persist-credentials: false
+      - name: Ler app/versao.json
+        run: |
+          set -euo pipefail
+          j=braia/app/versao.json
+          {
+            echo "VERSAO=$(jq -er .braia $j)"
+            echo "MOTOR_COMMIT=$(jq -er .hermes.commit $j)"
+            echo "NODE_VERSAO=$(jq -er .node $j)"
+            echo "BRAIA_DESKTOP_BRAND=$(jq -er .marca $j)"
+            echo "BRAIA_REMOTE_URL=$(jq -r .servidorPadrao $j)"
+            echo "HERMES_BUNDLE_ENV_JSON=$(jq -c '{HERMES_HOME: null, HERMES_DESKTOP_USER_DATA_DIR: null, HERMES_DATA_DIR_SUFFIX: .dadosSufixo}' $j)"
+          } >> "$GITHUB_ENV"
+      - name: Fonte do Hermes Agent no commit fixado
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ${{ env.HERMES_REPO }}
+          ref: ${{ env.MOTOR_COMMIT }}
+          path: hermes-agent
+          persist-credentials: false
+      - name: Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSAO }}
+          cache: npm
+          cache-dependency-path: hermes-agent/package-lock.json
+      - name: Python e uv do motor embutido (pm/lock.json do proprio motor)
+        id: pm
+        uses: ./hermes-agent/.github/actions/setup-pm
+        with:
+          toolchain: python
+          cache: false
+          cache-python: false
+      - name: Compilar (aplicativo completo, com o motor dentro)
+        env:
+          HERMES_PYTHON: ${{ steps.pm.outputs.python-path }}
+        run: bash braia/app/compilar.sh hermes-agent info
+      # O "npm run builder" do Hermes so admite MSIX no Windows (Windows 11 22H2 e assinatura).
+      # O instalador NSIS, que roda em Windows 10 e 11, e fechado por um roteiro proprio que usa
+      # as etapas de preparacao do Hermes e chama o Electron Builder direto.
+      - name: Empacotar (instalador NSIS)
+        run: |
+          node braia/app/windows/empacotar-windows-fonte.mjs --fonte hermes-agent --arch "$ARCH"
+          mkdir -p saida
+          cp "hermes-agent/apps/desktop/release/Braia-$VERSAO-windows-$ARCH-instalador.exe" saida/
+          ls -la hermes-agent/apps/desktop/release
+          ( cd saida && sha256sum Braia-* | tee ../info/sha256.txt )
+      - name: Instalar com janela visivel e fotografar a barra
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory -Force evidencias | Out-Null
+          $exe = (Get-ChildItem saida\Braia-*-instalador.exe).FullName
+          $t = Get-Date; $n = 0
+          $p = Start-Process $exe -PassThru
+          while (-not $p.HasExited -and ((Get-Date) - $t).TotalMinutes -lt 60) {
+            Start-Sleep 15; $n++
+            $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $b = New-Object Drawing.Bitmap $s.Width, $s.Height
+            $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($s.Location, [Drawing.Point]::Empty, $s.Size)
+            $b.Save(("{0}\evidencias\tela-{1:D3}.png" -f $PWD, $n)); $g.Dispose(); $b.Dispose()
+          }
+          $min = ((Get-Date) - $t).TotalMinutes
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Braia\Braia.exe'
+          "minutos={0:N1} fotos={1} terminou={2} app={3}" -f $min, $n, $p.HasExited, (Test-Path $app) | Tee-Object evidencias\resultado.txt
+          if (-not $p.HasExited -or -not (Test-Path $app)) { exit 1 }
+      - name: Guardar instalador de teste
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: instalador-teste
+          retention-days: 14
+          path: saida/
+      - name: Guardar fotos
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos-instalacao
+          retention-days: 30
+          path: evidencias/

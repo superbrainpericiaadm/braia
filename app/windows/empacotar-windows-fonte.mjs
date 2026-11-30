@@ -59,6 +59,30 @@ for (const nome of ['sevenZip', 'icons', 'winCodeSign']) {
   ferramentas.push(`-c.toolsets.${nome}.url=file://${destino}`)
 }
 
+// 4b. Instalador com UMA barra so: remendo nos modelos NSIS do Electron Builder travado acima.
+//   a) descompacta direto na pasta final (sem pasta temporaria seguida de copia: era a segunda etapa);
+//   b) a barra da janela vira um carregamento continuo, que nao volta para tras.
+// Cada troca exige o trecho exato; se o modelo mudar, a compilacao para aqui.
+function remendar(relativo, de, para) {
+  const arquivo = path.join(fonte, 'node_modules', 'app-builder-lib', 'templates', 'nsis', relativo)
+  const texto = fs.readFileSync(arquivo, 'utf8')
+  if (texto.includes(para)) return
+  if (texto.split(de).length !== 2) throw new Error(`modelo NSIS inesperado: ${relativo}`)
+  fs.writeFileSync(arquivo, texto.replace(de, () => para))
+}
+remendar('include/extractAppPackage.nsh',
+  '!insertmacro extractUsing7za "$PLUGINSDIR\app-$packageArch.7z"',
+  'SetOutPath "$INSTDIR"\n    Nsis7z::Extract "$PLUGINSDIR\app-$packageArch.7z"')
+const textoDaJanela = 'SendMessage $0 ${WM_SETTEXT} 0 "STR:$(installing)"'
+remendar('installSection.nsh', textoDaJanela, [
+  textoDaJanela,
+  '    FindWindow $2 "msctls_progress32" "" $0',
+  "    System::Call 'user32::GetWindowLong(p r2, i -16) i .r3'",
+  '    IntOp $3 $3 | 0x08',
+  "    System::Call 'user32::SetWindowLong(p r2, i -16, i r3)'",
+  '    SendMessage $2 0x40A 1 30'
+].join('\n'))
+
 // 4. Electron Builder na versao travada pelo package-lock do Hermes
 const builder = path.join(fonte, 'node_modules', 'electron-builder')
 const pacote = JSON.parse(fs.readFileSync(path.join(builder, 'package.json'), 'utf8'))
@@ -66,7 +90,7 @@ if (pacote.version !== versao.electronBuilder) throw new Error(`electron-builder
 rodar(
   [path.join(builder, pacote.bin['electron-builder']), '--win', ...alvos, `--${values.arch}`,
     '--config', 'electron-builder.config.cjs', '--publish', 'never',
-    `-c.extraMetadata.version=${versao.braia}`, `-c.extraMetadata.author.name=SuperBrain`, `-c.copyright=Copyright (c) 2026 SuperBrain. Baseado no Hermes Agent, Copyright (c) 2026 Nous Research (licenca MIT)`, `-c.electronDist=${preparado.electron}`, ...ferramentas],
+    `-c.nsis.include=${path.join(import.meta.dirname, 'instalador.nsh')}`, `-c.extraMetadata.version=${versao.braia}`, `-c.extraMetadata.author.name=SuperBrain`, `-c.copyright=Copyright (c) 2026 SuperBrain. Baseado no Hermes Agent, Copyright (c) 2026 Nous Research (licenca MIT)`, `-c.electronDist=${preparado.electron}`, ...ferramentas],
   {
     ...process.env,
     HERMES_DESKTOP_VARIANT: versao.variante,
