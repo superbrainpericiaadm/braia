@@ -59,6 +59,39 @@ for (const nome of ['sevenZip', 'icons', 'winCodeSign']) {
   ferramentas.push(`-c.toolsets.${nome}.url=file://${destino}`)
 }
 
+// 4b. Instalador com UMA barra so, sem voltar: remendo nos modelos NSIS do Electron Builder travado acima.
+//   a) descompacta direto na pasta final (sem pasta temporaria seguida de copia);
+//   b) a barra fica escondida enquanto o instalador se prepara (essa fase enchia a barra ate o fim)
+//      e aparece na descompactacao, ja com a posicao certa; dali em diante so avanca;
+//   c) sem a faixa do SpiderBanner: aparece a janela do instalador.
+// Cada troca exige o trecho exato; se o modelo mudar, a compilacao para aqui.
+const modeloNsis = relativo => path.join(fonte, 'node_modules', 'app-builder-lib', 'templates', 'nsis', relativo)
+function remendar(relativo, de, para) {
+  const texto = fs.readFileSync(modeloNsis(relativo), 'utf8').replace(/\r\n/g, '\n')
+  if (texto.includes(para)) return
+  if (texto.split(de).length !== 2) throw new Error(`modelo NSIS inesperado: ${relativo}`)
+  fs.writeFileSync(modeloNsis(relativo), texto.replace(de, () => para))
+}
+remendar('include/extractAppPackage.nsh',
+  '!insertmacro extractUsing7za "$PLUGINSDIR\\app-$packageArch.7z"',
+  ['SetOutPath "$INSTDIR"',
+    '    GetFunctionAddress $R9 braiaAvanco',
+    '    Nsis7z::ExtractWithCallback "$PLUGINSDIR\\app-$packageArch.7z" $R9',
+    '    ShowWindow $braiaBarra 5'].join('\n'))
+remendar('installSection.nsh', '!insertmacro installApplicationFiles\n',
+  ['FindWindow $R0 "#32770" "" $HWNDPARENT',
+    'GetDlgItem $braiaBarra $R0 1004',
+    'ShowWindow $braiaBarra 0',
+    '!insertmacro installApplicationFiles', ''].join('\n'))
+{
+  const texto = fs.readFileSync(modeloNsis('installSection.nsh'), 'utf8').replace(/\r\n/g, '\n')
+  if (texto.includes('SpiderBanner::Show')) {
+    const faixa = /!ifdef HEADER_ICO\n\s+SpiderBanner::Show[\s\S]*?(?=StrCpy \$1 \$hwndparent)/
+    if (!faixa.test(texto)) throw new Error('modelo NSIS inesperado: installSection.nsh')
+    fs.writeFileSync(modeloNsis('installSection.nsh'), texto.replace(faixa, () => ''))
+  }
+}
+
 // 4. Electron Builder na versao travada pelo package-lock do Hermes
 const builder = path.join(fonte, 'node_modules', 'electron-builder')
 const pacote = JSON.parse(fs.readFileSync(path.join(builder, 'package.json'), 'utf8'))
@@ -66,7 +99,7 @@ if (pacote.version !== versao.electronBuilder) throw new Error(`electron-builder
 rodar(
   [path.join(builder, pacote.bin['electron-builder']), '--win', ...alvos, `--${values.arch}`,
     '--config', 'electron-builder.config.cjs', '--publish', 'never',
-    `-c.extraMetadata.version=${versao.braia}`, `-c.extraMetadata.author.name=SuperBrain`, `-c.copyright=Copyright (c) 2026 SuperBrain. Baseado no Hermes Agent, Copyright (c) 2026 Nous Research (licenca MIT)`, `-c.electronDist=${preparado.electron}`, ...ferramentas],
+    `-c.nsis.include=${path.join(import.meta.dirname, 'instalador.nsh')}`, `-c.extraMetadata.version=${versao.braia}`, `-c.extraMetadata.author.name=SuperBrain`, `-c.copyright=Copyright (c) 2026 SuperBrain. Baseado no Hermes Agent, Copyright (c) 2026 Nous Research (licenca MIT)`, `-c.electronDist=${preparado.electron}`, ...ferramentas],
   {
     ...process.env,
     HERMES_DESKTOP_VARIANT: versao.variante,
