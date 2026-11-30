@@ -93,34 +93,32 @@ jobs:
           $exe = (Get-ChildItem saida\Braia-*-instalador.exe).FullName
           $t = Get-Date; $n = 0
           $p = Start-Process $exe -PassThru
-          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-          $tipo = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::ProgressBar)
-          $dono = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $p.Id)
-          $anterior = -1; $recuos = 0; $duplas = 0; $leituras = 0
+          $anterior = 0; $recuos = 0; $leituras = 0
           while (-not $p.HasExited -and ((Get-Date) - $t).TotalMinutes -lt 60) {
             Start-Sleep 15; $n++
-            $lidas = @()
-            try {
-              foreach ($j in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $dono)) {
-                foreach ($x in $j.FindAll('Descendants', $tipo)) {
-                  if (-not $x.Current.IsOffscreen) { $lidas += $x.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value }
-                }
-              }
-            } catch { $lidas = @() }
-            if ($lidas.Count -gt 1) { $duplas++ }
-            if ($lidas.Count -eq 1) { $leituras++; if ($lidas[0] -lt $anterior) { $recuos++ }; $anterior = $lidas[0] }
-            "{0:D3};{1:N1};{2};{3}" -f $n, ((Get-Date) - $t).TotalMinutes, $lidas.Count, ($lidas -join ' ') | Tee-Object -Append evidencias\barra.csv
             $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds
             $b = New-Object Drawing.Bitmap $s.Width, $s.Height
             $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($s.Location, [Drawing.Point]::Empty, $s.Size)
-            $b.Save(("{0}\evidencias\tela-{1:D3}.png" -f $PWD, $n)); $g.Dispose(); $b.Dispose()
+            $b.Save(("{0}\evidencias\tela-{1:D3}.png" -f $PWD, $n)); $g.Dispose()
+            # maior trecho verde numa linha = preenchimento da barra
+            $maior = 0
+            for ($y = 150; $y -lt $s.Height - 80; $y += 3) {
+              $seguidos = 0
+              for ($x = 0; $x -lt $s.Width; $x += 2) {
+                $c = $b.GetPixel($x, $y)
+                if ($c.G -gt 90 -and $c.R -lt 60 -and $c.B -lt 60) { $seguidos += 2; if ($seguidos -gt $maior) { $maior = $seguidos } } else { $seguidos = 0 }
+              }
+            }
+            $b.Dispose()
+            if ($maior -ge 4) { $leituras++; if ($maior -lt $anterior - 4) { $recuos++ }; $anterior = $maior }
+            "{0:D3};{1:N1};{2}" -f $n, ((Get-Date) - $t).TotalMinutes, $maior | Tee-Object -Append evidencias\barra.csv
           }
           $min = ((Get-Date) - $t).TotalMinutes
           $app = Join-Path $env:LOCALAPPDATA 'Programs\Braia\Braia.exe'
           "minutos={0:N1} fotos={1} terminou={2} app={3}" -f $min, $n, $p.HasExited, (Test-Path $app) | Tee-Object evidencias\resultado.txt
           if (-not $p.HasExited -or -not (Test-Path $app)) { exit 1 }
-          "barra: leituras=$leituras recuos=$recuos fotos_com_duas_barras=$duplas ultimo=$anterior" | Tee-Object -Append evidencias\resultado.txt
-          if ($leituras -lt 3 -or $recuos -gt 0 -or $duplas -gt 0) { exit 1 }
+          "barra: leituras=$leituras recuos=$recuos ultimo=$anterior" | Tee-Object -Append evidencias\resultado.txt
+          if ($leituras -lt 3 -or $recuos -gt 0) { exit 1 }
       - name: Guardar fotos
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

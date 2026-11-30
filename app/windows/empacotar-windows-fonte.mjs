@@ -59,10 +59,11 @@ for (const nome of ['sevenZip', 'icons', 'winCodeSign']) {
   ferramentas.push(`-c.toolsets.${nome}.url=file://${destino}`)
 }
 
-// 4b. Instalador com UMA barra so, que so avanca: remendo nos modelos NSIS do Electron Builder travado acima.
-//   a) descompacta direto na pasta final (sem pasta temporaria seguida de copia: era a segunda etapa);
-//   b) a barra que se ve e nossa (windows/instalador.nsh): so a descompactacao a move, sempre para a frente.
-//      A barra do NSIS, que saltava para tras entre as etapas, fica escondida.
+// 4b. Instalador com UMA barra so, sem voltar: remendo nos modelos NSIS do Electron Builder travado acima.
+//   a) descompacta direto na pasta final (sem pasta temporaria seguida de copia);
+//   b) a barra fica escondida enquanto o instalador se prepara (essa fase enchia a barra ate o fim)
+//      e aparece na descompactacao, ja com a posicao certa; dali em diante so avanca;
+//   c) sem a faixa do SpiderBanner: aparece a janela do instalador.
 // Cada troca exige o trecho exato; se o modelo mudar, a compilacao para aqui.
 const modeloNsis = relativo => path.join(fonte, 'node_modules', 'app-builder-lib', 'templates', 'nsis', relativo)
 function remendar(relativo, de, para) {
@@ -76,13 +77,12 @@ remendar('include/extractAppPackage.nsh',
   ['SetOutPath "$INSTDIR"',
     '    GetFunctionAddress $R9 braiaAvanco',
     '    Nsis7z::ExtractWithCallback "$PLUGINSDIR\\app-$packageArch.7z" $R9',
-    '    SendMessage $braiaBarra 0x402 990 0'].join('\n'))
-remendar('oneClick.nsh', '!insertmacro MUI_PAGE_INSTFILES\n',
-  ['!ifndef BUILD_UNINSTALLER',
-    '  !define MUI_PAGE_CUSTOMFUNCTION_SHOW braiaBarraMostrar',
-    '!endif',
-    '!insertmacro MUI_PAGE_INSTFILES', ''].join('\n'))
-// Sem a faixa do SpiderBanner (que copiava a barra do NSIS): aparece a janela do instalador, com a nossa barra.
+    '    ShowWindow $braiaBarra 5'].join('\n'))
+remendar('installSection.nsh', '!insertmacro installApplicationFiles\n',
+  ['FindWindow $R0 "#32770" "" $HWNDPARENT',
+    'GetDlgItem $braiaBarra $R0 1004',
+    'ShowWindow $braiaBarra 0',
+    '!insertmacro installApplicationFiles', ''].join('\n'))
 {
   const texto = fs.readFileSync(modeloNsis('installSection.nsh'), 'utf8').replace(/\r\n/g, '\n')
   if (texto.includes('SpiderBanner::Show')) {
