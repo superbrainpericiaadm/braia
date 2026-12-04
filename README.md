@@ -55,6 +55,19 @@ Aplicativo e VPS usam o mesmo motor, então o funcionamento é o mesmo nos dois.
 > Instale a Braia no meu servidor Linux (acesso por SSH: `usuario@endereco`) e conecte o aplicativo
 > Braia deste computador a ele por SSH.
 
+## Conexões de canais na entrega
+
+Na entrega, a Super Brain já deixa a Braia conectada ao **Google** e ao **Telegram** ou **WhatsApp**.
+
+A única conexão que **não** é feita na entrega é a da **Meta** (Instagram e Facebook).
+
+Para quem precisa publicar ou integrar com as redes da Meta, a alternativa mais simples é abrir uma
+conta no **Zernio** em nome do cliente. Mesmo assim, o **Meta Business** continua precisando ser
+configurado, pelo cliente ou pela assessoria dele.
+
+O apoio com Zernio e Meta Business pode ser apresentado como **serviço adicional** (opcional e
+diferencial). Ele não faz parte do escopo padrão da entrega.
+
 ## Como funciona (para a equipe)
 
 - O **motor** é um só, para o comando de uma linha e para o aplicativo: o Hermes Agent de 28/09/2026,
