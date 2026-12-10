@@ -30,6 +30,10 @@ on:
         description: Tentar tambem Linux ARM64 (opcional; a falha nao barra o rascunho)
         type: boolean
         default: false
+      so_telas:
+        description: Somente as telas dos 8 layouts, usando o AppImage ja guardado no rascunho (nao recompila nada)
+        type: boolean
+        default: false
       windows_arm64:
         description: Tentar tambem Windows ARM64 (opcional; a falha nao barra o rascunho)
         type: boolean
@@ -108,6 +112,7 @@ jobs:
   linux:
     name: Linux ${{ matrix.arch }} - compilar e empacotar
     needs: versao
+    if: ${{ !inputs.so_telas }}
     strategy:
       fail-fast: false
       matrix:
@@ -239,6 +244,7 @@ jobs:
   telas-layout:
     name: Linux x64 - telas dos 8 layouts (4 produtos x 2 temas, .deb instalado)
     needs: [versao, linux]
+    if: ${{ always() && needs.versao.result == success && (needs.linux.result == success || inputs.so_telas) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -253,15 +259,24 @@ jobs:
           path: braia
           persist-credentials: false
       - name: Pacotes compilados
+        if: ${{ !inputs.so_telas }}
         shell: bash
         run: bash "$TRANSPORTE" receber "pacotes-linux-x64" recebido
+      - name: AppImage do rascunho (modo so telas)
+        if: ${{ inputs.so_telas }}
+        shell: bash
+        run: |
+          mkdir -p recebido/pacotes
+          gh release download "app-$VERSAO" --repo "$GITHUB_REPOSITORY" -p "Braia-$VERSAO-linux-x64.AppImage" -D recebido/pacotes
       - name: Ferramentas (tela virtual e captura)
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xdotool imagemagick x11-utils jq
       - name: Telas
         shell: bash
-        run: bash braia/testes/layout/tirar-telas.sh "recebido/pacotes/Braia-$VERSAO-linux-x64.deb" telas
+        run: |
+          if [ "${{ inputs.so_telas }}" = true ]; then pacote="recebido/pacotes/Braia-$VERSAO-linux-x64.AppImage"; else pacote="recebido/pacotes/Braia-$VERSAO-linux-x64.deb"; fi
+          bash braia/testes/layout/tirar-telas.sh "$pacote" telas
       - name: Guardar as telas (anexos ci.evidencias-layout.* do rascunho)
         if: always()
         shell: bash
@@ -270,6 +285,7 @@ jobs:
   macos:
     name: macOS ${{ matrix.arch }} - compilar, empacotar e provar
     needs: versao
+    if: ${{ !inputs.so_telas }}
     strategy:
       fail-fast: false
       matrix:
@@ -349,6 +365,7 @@ jobs:
   windows:
     name: Windows ${{ matrix.arch }} - compilar, empacotar e provar
     needs: versao
+    if: ${{ !inputs.so_telas }}
     strategy:
       fail-fast: false
       matrix:

@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # Braia - telas dos 8 layouts (Fase 6): 4 produtos x 2 temas, no aplicativo instalado de verdade (.deb).
-#   bash testes/layout/tirar-telas.sh PACOTE.deb SAIDA
+#   bash testes/layout/tirar-telas.sh PACOTE.deb|PACOTE.AppImage SAIDA
 # Para cada produto grava plugin.js + produto.json em ~/.hermes-braia/desktop-plugins/braia-especializacao/
 # (como o ativador faz antes da 1a abertura), abre o aplicativo numa tela virtual no tema claro e no
 # escuro, confere o titulo da janela e guarda a imagem da tela.
 set -uo pipefail
 DEB="$(realpath "$1")"; mkdir -p "$2"; SAIDA="$(realpath "$2")"; AQUI="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$AQUI/../.." && pwd)"
 ESPERA="${ESPERA:-45}"
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$DEB" > "$SAIDA/instalacao-deb.log" 2>&1 || { echo "falha ao instalar o .deb"; tail -20 "$SAIDA/instalacao-deb.log"; exit 1; }
-desk="$(dpkg -L "$(dpkg-deb -f "$DEB" Package)" | grep -E "/usr/share/applications/.*\.desktop$" | head -1)"
-bin="$(grep -m1 "^Exec=" "$desk" | sed -E "s/^Exec=//; s/ %[UuFf]//g; s/\"//g")"
-echo "instalado: $(dpkg-deb -f "$DEB" Package) $(dpkg-deb -f "$DEB" Version) | atalho: $desk | comando: $bin"
+case "$DEB" in
+  *.AppImage)   # modo so-telas: executa o AppImage do rascunho (mesmo aplicativo do .deb)
+    chmod +x "$DEB"; bin="$DEB --no-sandbox"; echo "AppImage: $DEB" ;;
+  *)
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$DEB" > "$SAIDA/instalacao-deb.log" 2>&1 || { echo "falha ao instalar o .deb"; tail -20 "$SAIDA/instalacao-deb.log"; exit 1; }
+    desk="$(dpkg -L "$(dpkg-deb -f "$DEB" Package)" | grep -E "/usr/share/applications/.*\.desktop$" | head -1)"
+    bin="$(grep -m1 "^Exec=" "$desk" | sed -E "s/^Exec=//; s/ %[UuFf]//g; s/\"//g")"
+    echo "instalado: $(dpkg-deb -f "$DEB" Package) $(dpkg-deb -f "$DEB" Version) | atalho: $desk | comando: $bin" ;;
+esac
 export DISPLAY=:99
 Xvfb :99 -screen 0 1440x900x24 -nolisten tcp > "$SAIDA/xvfb.log" 2>&1 & sleep 2
 falhas=0; : > "$SAIDA/resultado.txt"
