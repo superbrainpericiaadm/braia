@@ -163,6 +163,9 @@ jobs:
         run: bash braia/app/compilar.sh hermes-agent info
       - name: Empacotar (AppImage, deb, rpm) e trava de glibc
         run: bash braia/app/linux/empacotar-linux.sh hermes-agent "${{ matrix.arch }}" pacotes info
+      # Trava de atualizacao (B1/B5): reprova pacote com arquivo ou URL de feed de atualizacao
+      - name: Sem atualizador no pacote
+        run: node braia/app/sobreposicao/melhorias/verificar-sem-atualizador.mjs hermes-agent/apps/desktop/release pacotes --json info/sem-atualizador.json
       - name: Guardar pacotes para a prova
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -283,6 +286,8 @@ jobs:
       # local (ad-hoc), .zip e .dmg. Nada no sistema e desligado ou contornado.
       - name: Empacotar (Braia.app, zip, dmg) com assinatura local
         run: bash braia/app/macos/empacotar-macos.sh hermes-agent "$ARCH" saida info
+      - name: Sem atualizador no pacote
+        run: node braia/app/sobreposicao/melhorias/verificar-sem-atualizador.mjs hermes-agent/apps/desktop/release saida --json info/sem-atualizador.json
       - name: Prova de abertura (.zip e .dmg)
         run: bash braia/app/provas/provar-macos.sh saida "$VERSAO" "$ARCH" evidencias
       - name: Juntar evidencias
@@ -375,6 +380,9 @@ jobs:
           cp "hermes-agent/apps/desktop/release/Braia-$VERSAO-windows-$ARCH-instalador.exe" saida/
           ls -la hermes-agent/apps/desktop/release
           ( cd saida && sha256sum Braia-* | tee ../info/sha256.txt )
+      - name: Sem atualizador no pacote
+        shell: bash
+        run: node braia/app/sobreposicao/melhorias/verificar-sem-atualizador.mjs hermes-agent/apps/desktop/release saida --json info/sem-atualizador.json
       - name: Prova de abertura (instalador em modo silencioso)
         shell: powershell
         run: |
