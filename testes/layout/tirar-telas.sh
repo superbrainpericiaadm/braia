@@ -39,6 +39,10 @@ for p in contadora engenheira pericial advogada; do
       echo "clique no assistente de provedor: janela ${WIDTH}x${HEIGHT}" >> "$SAIDA/$p-$tema.log"
     fi
     sleep 5
+    if [ "$tema" = claro ] && [ -n "$win" ]; then   # o aplicativo abre no modo do sistema (escuro no Xvfb): alterna para claro com o atalho do proprio aplicativo (Shift+X), fora do campo de texto
+      xdotool mousemove --window "$win" $((WIDTH*500/1000)) $((HEIGHT*300/1000)) click 1 2>/dev/null; sleep 1
+      xdotool key --window "$win" shift+x 2>/dev/null; sleep 4
+    fi
     import -display :99 -window root "$SAIDA/layout-$p-$tema.png" >/dev/null 2>&1
     if grep -q "$esperado" <<<"$titulos"; then r=OK; else r=ERRO; falhas=$((falhas+1)); fi
     echo "$r   $p $tema: titulo esperado \"$esperado\"; janelas: $titulos" | tee -a "$SAIDA/resultado.txt"
