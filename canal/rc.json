@@ -15,15 +15,15 @@
     "arquivos": {
       "windows-x64": {
         "arquivo": "Braia-0.5.0-rc.1-windows-x64-instalador.exe",
-        "sha256": "PREENCHER-PELO-FLUXO"
+        "sha256": "ddb41f9106baad5882c02ea9791732624da4a39a140133943a7a1e5cf8439c44"
       },
       "macos-arm64": {
         "arquivo": "Braia-0.5.0-rc.1-macos-arm64.zip",
-        "sha256": "PREENCHER-PELO-FLUXO"
+        "sha256": "02262f11ee1c29159b2ee59c59b2f03c5b766c9c29bf4516daeb26473866e143"
       },
       "linux-x64": {
         "arquivo": "Braia-0.5.0-rc.1-linux-x64.AppImage",
-        "sha256": "PREENCHER-PELO-FLUXO"
+        "sha256": "340fc80a910c09e63e86799d18c81f151de3280690dc8087feb318f585334609"
       }
     }
   },
