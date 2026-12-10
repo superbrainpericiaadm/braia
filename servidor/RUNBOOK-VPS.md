@@ -51,3 +51,17 @@ menos o encaminhamento para a porta do cliente. Conferir: `ssh braia-tunel-<clie
 3. Trocar só o digest no `docker-compose.yml` e `docker compose up -d`.
 4. Conferir: `docker exec braia-<cliente> hermes --version`; `docker exec braia-<cliente> cat /opt/hermes/install-stamp.json`.
 5. Volta atrás: digest anterior + restaurar o backup do volume.
+
+## Prova no sb-testes (10/12/2026, Fase 7/9)
+
+- Imagem `braia-contadora` (motor 27c0d2b + pacote contadora 0.1.0-rc.1): `testes/provar-trava-imagem.sh` **10/10 OK**
+  (stamp commit-build, `hermes update` e `--set-channel main` recusam com a mensagem da Braia, código e pacote
+  somente leitura, SOUL da Braia, pacote aplicado, `updates.check: false`, rótulo do produto).
+- Autenticação do aplicativo: com o painel em `0.0.0.0` (mapeamento de porta) o motor recusa o token do app (401).
+  Com `network_mode: host` + `HERMES_DASHBOARD_HOST=127.0.0.1` + `HERMES_DESKTOP=1` + `HERMES_DASHBOARD_SESSION_TOKEN`:
+  `/api/sessions` sem token 401, token certo 200, token errado 401. Por isso o `docker-compose.modelo.yml` usa rede do host.
+- Túnel restrito (usuário `braia-tunel-*`, `restrict,port-forwarding,permitopen`): pelo túnel, token 200 / sem token 401;
+  shell recusado ("This account is currently not available"); encaminhar outra porta (22) recusado
+  ("administratively prohibited"). Tudo de teste foi removido do sb-testes ao final.
+- O token do aplicativo fica só em `/srv/braia/<cliente>/token-app` e `segredos.env` (pasta 700, arquivos 600) e no
+  `connection.json` do computador do cliente; nunca em repositório, log ou relatório.

@@ -1,0 +1,27 @@
+{
+  "_": "Canal da SuperBrain (Fase 7 D / Fase 9). O instalador e o `braia atualizar` so aplicam o que estiver aqui. rc = release candidata (rascunho); producao.json so a SuperBrain publica depois do relatorio.",
+  "canal": "rc",
+  "versao": "0.5.0-rc.1",
+  "licencas_url": "https://licencas.PREENCHER-DOMINIO-SUPERBRAIN",
+  "downloads_url": "https://downloads.PREENCHER-DOMINIO-SUPERBRAIN",
+  "github_espelho": "https://github.com/superbrainpericiaadm/braia/releases/download",
+  "motor": {
+    "repositorio": "https://github.com/superbrainpericiaadm/braia-motor.git",
+    "ramo": "grokbot/plano-unico-20261210",
+    "commit": "27c0d2b8389b2d360017edf01a420db7f5e31f16"
+  },
+  "aplicativo": {
+    "tag": "app-0.5.0-rc.1",
+    "arquivos": {
+      "windows-x64": { "arquivo": "Braia-0.5.0-rc.1-windows-x64-instalador.exe", "sha256": "PREENCHER-PELO-FLUXO" },
+      "macos-arm64": { "arquivo": "Braia-0.5.0-rc.1-macos-arm64.zip", "sha256": "PREENCHER-PELO-FLUXO" },
+      "linux-x64": { "arquivo": "Braia-0.5.0-rc.1-linux-x64.AppImage", "sha256": "PREENCHER-PELO-FLUXO" }
+    }
+  },
+  "skills": { "versao": "0.1.0-rc.1" },
+  "imagens": {
+    "contadora": "ghcr.io/superbrainpericiaadm/braia-contadora@sha256:PREENCHER-PELO-FLUXO",
+    "engenheira": "ghcr.io/superbrainpericiaadm/braia-engenheira@sha256:PREENCHER-PELO-FLUXO",
+    "pericial": "ghcr.io/superbrainpericiaadm/braia-pericial@sha256:PREENCHER-PELO-FLUXO"
+  }
+}

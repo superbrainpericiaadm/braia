@@ -1,30 +1,39 @@
-# Braia na VPS (Fase 7, C2): UM servico por cliente. Copie para /srv/braia/<cliente>/docker-compose.yml
-# e troque os campos <...>. Regras:
-#  - imagem SEMPRE por digest (@sha256:...), nunca :latest; quem troca o digest e a SuperBrain (pipeline da Fase D);
+# Braia na VPS (Fase 7, C2 + Fase 9): UM servico por cliente em /srv/braia/<cliente>/docker-compose.yml.
+# O instalador (instalar.sh --modo servidor) preenche os campos <...>. Regras:
+#  - imagem SEMPRE por digest (@sha256:...), nunca :latest; quem troca o digest e a SuperBrain (canal);
 #  - sem Watchtower nem atualizacao automatica de conteiner;
 #  - codigo (/opt/hermes, /opt/braia) somente leitura; dados do cliente so no volume /opt/data;
-#  - gateway ouvindo so em 127.0.0.1: o aplicativo chega pelo tunel SSH (C3), nunca porta aberta na internet.
+#  - painel/API ouvindo SO em 127.0.0.1:<porta> da VPS; o aplicativo chega pelo tunel SSH (C3).
+# Por que network_mode host: o aplicativo entra no modo "token" (cabecalho X-Hermes-Session-Token), que o
+# motor so aceita com o painel ligado em loopback + HERMES_DESKTOP=1 + HERMES_DASHBOARD_SESSION_TOKEN.
+# Com mapeamento de porta do Docker o painel teria de ouvir em 0.0.0.0 e o motor exige outro login
+# (provado no sb-testes em 10/12/2026: 0.0.0.0 recusa o token com 401; loopback+host aceita com 200,
+# sem token 401, e pelo tunel restrito funciona igual).
 name: braia-<cliente>
 services:
   braia:
     image: ghcr.io/superbrainpericiaadm/braia-<produto>@sha256:<digest-liberado-pela-superbrain>
     container_name: braia-<cliente>
+    command: ["gateway", "run"]
     restart: unless-stopped
+    network_mode: host
     environment:
       HERMES_UID: "10000"
       HERMES_GID: "10000"
       TZ: America/Sao_Paulo
+      HERMES_DASHBOARD: "1"
+      HERMES_DASHBOARD_HOST: 127.0.0.1
+      HERMES_DASHBOARD_PORT: "<porta-do-cliente>"
+      HERMES_DESKTOP: "1"
     env_file:
-      - ./segredos.env          # chaves de IA, HERMES_DASHBOARD_BASIC_AUTH_USERNAME/_PASSWORD; chmod 600, dono root; nunca no repositorio
+      - ./segredos.env          # HERMES_DASHBOARD_SESSION_TOKEN (token do app) e chaves de IA; chmod 600, dono root; nunca no repositorio
     volumes:
       - dados:/opt/data
-    ports:
-      - "127.0.0.1:<porta-do-cliente>:9119"   # painel/API (hermes dashboard) so na interface local da VPS
     security_opt:
       - no-new-privileges:true
     cap_drop: [NET_RAW]
     labels:
-      com.centurylinklabs.watchtower.enable: "false"   # defesa extra: Watchtower nunca mexe nesta Braia
+      com.centurylinklabs.watchtower.enable: "false"
       br.com.superbrain.braia.cliente: "<cliente>"
     deploy:
       resources:
