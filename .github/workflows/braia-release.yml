@@ -191,7 +191,7 @@ jobs:
             powershell -NoProfile -ExecutionPolicy Bypass -File testes/testar-servico.ps1 \
               -Atual "$atual" -Anterior "$anterior" -Pasta "$RUNNER_TEMP\\bancada-servico"
           else
-            sudo bash testes/testar-servico.sh "$PWD/$atual" "$PWD/$anterior" "$RUNNER_TEMP/bancada-servico"
+            sudo BRAIA_INSTALADORES="$BRAIA_INSTALADORES" bash testes/testar-servico.sh "$PWD/$atual" "$PWD/$anterior" "$RUNNER_TEMP/bancada-servico"
           fi
 
       - name: Resultado desta plataforma
