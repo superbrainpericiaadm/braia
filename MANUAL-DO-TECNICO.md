@@ -253,6 +253,7 @@ Fluxo do dia da entrega (siga com o cliente, de preferência em chamada com tela
 
 1. O aplicativo abre sozinho com **BRAIA + nome do produto** e as cores do produto.
 2. Na tela de boas-vindas, escolha o provedor de IA combinado com a SuperBrain (o login é do cliente, digitado por ele).
+   > A tela de boas-vindas do provedor aparece em inglês ("Let's get you setup with Braia Agent"). É normal e não se altera: quem configura o provedor de IA na instalação é você, pelo Claude Code ou pelo Codex que conduz a instalação (capítulo 20); o cliente só digita o próprio login.
 3. **Google**: capítulo 11 — entra com a **conta do escritório** (a que vai ser atendida), recebe o código/página
    "Google conectado".
 4. **WhatsApp**: capítulo 12 — QR code lido pelo celular do escritório; **ou Telegram**: capítulo 13.
