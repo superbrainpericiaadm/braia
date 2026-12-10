@@ -24,12 +24,12 @@ tail -8 "$T/servidor.log"; ok $rc "VPS: modo servidor instalou ($(( $(date +%s) 
 porta=$(cat /srv/braia/ci/porta)
 ss -ltn | grep -q "127.0.0.1:$porta " ; ok $? "painel so em 127.0.0.1:$porta"
 ! ss -ltn | grep -q "0.0.0.0:$porta " ; ok $? "nada em 0.0.0.0:$porta"
-grep -q "@sha256:" /srv/braia/ci/docker-compose.yml && ! grep -q ":latest" /srv/braia/ci/docker-compose.yml; ok $? "compose por digest"
+grep -Eq '^ *image: .*@sha256:[0-9a-f]{64}$' /srv/braia/ci/docker-compose.yml && ! grep -Eq '^ *image: .*:latest' /srv/braia/ci/docker-compose.yml; ok $? "compose por digest"
 [ "$(stat -c %a /srv/braia/ci/segredos.env)" = 600 ] && [ "$(stat -c %a /srv/braia/ci)" = 700 ]; ok $? "segredos 600 / pasta 700"
 bash "$REPO/instalar.sh" --produto contadora --modo servidor --licenca BRAIA-TESTE-E2E --cliente ci --canal teste >/dev/null 2>&1; ok $? "segunda execucao idempotente"
 # ---- computador (usuario comum)
 id pc >/dev/null 2>&1 || useradd -m -s /bin/bash pc
-su - pc -c 'ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/braia_ed25519' 
+su - pc -c 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/braia_ed25519 && chmod 600 ~/.ssh/braia_ed25519'
 bash "$REPO/instalar.sh" servidor autorizar --cliente ci --chave "$(cat /home/pc/.ssh/braia_ed25519.pub)"; ok $? "autorizar computador"
 SSHO='-i ~/.ssh/braia_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new'
 info=$(su - pc -c "ssh $SSHO braia-tunel-ci@127.0.0.1 braia-info" 2>/dev/null)

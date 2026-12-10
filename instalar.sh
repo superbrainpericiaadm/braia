@@ -184,7 +184,9 @@ modo_cliente() {
   mkdir -p "$home"; printf '%s' "$(cat "$DIR/licenca.json")" >/dev/null
   # produto.json vem do proprio servidor (a Braia da VPS e a fonte); a marca e aplicada no app local
   etapa "lendo a Braia que ja existe na VPS $VPS"
+  mkdir -p "$HOME/.ssh"; chmod 700 "$HOME/.ssh"
   [ -f "$HOME/.ssh/braia_ed25519" ] || ssh-keygen -q -t ed25519 -N '' -C "braia-$NOME" -f "$HOME/.ssh/braia_ed25519"
+  chmod 600 "$HOME/.ssh/braia_ed25519"
   # o usuario de tunel nao tem shell: o unico comando que ele aceita e "braia-info" (porta, produto, token do app)
   local SSHK=(ssh -i "$HOME/.ssh/braia_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new)
   ( umask 077; "${SSHK[@]}" "$VPS" braia-info > "$DIR/vps-info.json" 2>>"$LOG" ) && grep -q '"porta"' "$DIR/vps-info.json" || {
