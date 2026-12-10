@@ -17,8 +17,8 @@
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
 $BraiaMotor = 'https://github.com/superbrainpericiaadm/braia-motor.git'
-$BraiaRamo = 'braia-0.21.4'
-$BraiaCommit = 'd14ee09faa0765fd51aee7647a3f5aee1ca5038e'
+$BraiaRamo = 'grokbot/plano-unico-20261210'
+$BraiaCommit = '27c0d2b8389b2d360017edf01a420db7f5e31f16'
 # --- END GERADO
 
 & {
@@ -49,5 +49,22 @@ $BraiaCommit = 'd14ee09faa0765fd51aee7647a3f5aee1ca5038e'
     & ([scriptblock]::Create($texto)) -Branch $BraiaRamo -Commit $BraiaCommit @args
   } finally {
     $env:HERMES_REPO_URL = $anterior
+  }
+
+  # Trava de atualizacao (Fase 7: A1, A5, A7 / C4): install-stamp.json commit-build, checkout so com o
+  # ramo da SuperBrain e updates.check: false. Quem atualiza a Braia e a SuperBrain, nunca o cliente.
+  $home_ = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { "$env:LOCALAPPDATA\hermes" }
+  $dir = "$home_\hermes-agent"
+  for ($i = 0; $i -lt $args.Count; $i++) {
+    if ($args[$i] -eq '-HermesHome' -and $i + 1 -lt $args.Count) { $home_ = [string]$args[$i + 1]; $dir = "$home_\hermes-agent" }
+    if ($args[$i] -eq '-InstallDir' -and $i + 1 -lt $args.Count) { $dir = [string]$args[$i + 1] }
+  }
+  $py = @("$dir\venv\Scripts\python.exe", "$dir\.venv\Scripts\python.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if (-not $py) { $cmd = Get-Command python -ErrorAction SilentlyContinue; if ($cmd) { $py = $cmd.Source } }
+  $roteiro = "$dir\scripts\braia_travar_instalacao.py"
+  if ($py -and (Test-Path $roteiro)) {
+    & $py $roteiro $dir $home_ $BraiaRamo $BraiaCommit
+  } else {
+    Write-Host "Braia: AVISO - trava de atualizacao nao aplicada (motor em $dir sem o roteiro da trava)." -ForegroundColor Yellow
   }
 } @args

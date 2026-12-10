@@ -1,0 +1,21 @@
+# Imagem da Braia por produto (Fase 7, C1): ghcr.io/superbrainpericiaadm/braia-<produto>:<versao>
+# = imagem do motor (braia-motor, mesmo commit do aplicativo e do terminal) + pacote de skills do produto.
+# Construida so pelo fluxo braia-imagem.yml. Sem hermes update: o motor grava install-stamp commit-build.
+ARG MOTOR_IMAGEM
+FROM ${MOTOR_IMAGEM}
+ARG PRODUTO
+ARG VERSAO
+ARG MOTOR_COMMIT
+LABEL org.opencontainers.image.title="Braia ${PRODUTO}" \
+      org.opencontainers.image.vendor="SuperBrain" \
+      org.opencontainers.image.version="${VERSAO}" \
+      org.opencontainers.image.revision="${MOTOR_COMMIT}" \
+      br.com.superbrain.braia.produto="${PRODUTO}"
+USER root
+# pacote extraido pelo fluxo (skills/ e produto/), plugin do aplicativo e o aplicador
+COPY pacote/ /opt/braia/pacote/
+COPY app/sobreposicao/desktop-plugins/braia-especializacao/plugin.js /opt/braia/plugin/plugin.js
+COPY instalador/aplicar_pacote.py /opt/braia/aplicar_pacote.py
+COPY --chmod=0755 servidor/03-braia-produto /etc/cont-init.d/03-braia-produto
+# codigo somente leitura (C2): o cliente nao muda o motor nem o pacote; os dados ficam em /opt/data
+RUN printf '%s\n' "${VERSAO}" > /opt/braia/versao && chmod -R a-w /opt/braia && chmod -R go-w /opt/hermes

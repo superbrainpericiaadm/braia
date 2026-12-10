@@ -1,0 +1,27 @@
+# Braia - vigia semanal do Hermes (Fase D passo 1). So abre issue; nada e aplicado automaticamente.
+name: Braia - vigia do Hermes
+on:
+  schedule: [{ cron: "0 11 * * 1" }]   # segunda 08:00 (Sao Paulo)
+  workflow_dispatch:
+permissions: { issues: write, contents: read }
+jobs:
+  vigiar:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Release nova do Hermes?
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          rel=$(gh api repos/NousResearch/hermes-agent/releases/latest)
+          tag=$(jq -r .tag_name <<<"$rel")
+          titulo="Hermes $tag disponível"
+          if gh issue list -R "$GITHUB_REPOSITORY" --state all --search "\"$titulo\" in:title" --json number -q '.[0].number' | grep -q .; then
+            echo "já registrado: $titulo"; exit 0
+          fi
+          { echo "Release nova do Hermes: $(jq -r .html_url <<<"$rel")"; echo
+            echo "Nada foi aplicado. Próximos passos (pipeline da Fase D): ramo sync/hermes-$tag no braia-motor,"
+            echo "rebase dos commits da Braia, provas (núcleo, abertura, instalador, trava de atualização, migração),"
+            echo "VPS de teste 24 h, piloto 72 h, todos por digest. Correção de segurança: até 7 dias (D-3)."; echo
+            echo "<details><summary>Notas da release</summary>"; echo; jq -r .body <<<"$rel" | head -c 60000; echo; echo "</details>"
+          } > corpo.md
+          gh issue create -R "$GITHUB_REPOSITORY" --title "$titulo" --body-file corpo.md --label hermes-upstream || \
+          gh issue create -R "$GITHUB_REPOSITORY" --title "$titulo" --body-file corpo.md

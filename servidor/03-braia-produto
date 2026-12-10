@@ -1,0 +1,17 @@
+#!/bin/sh
+# Braia: aplica o pacote do produto em /opt/data a cada versao nova da imagem (repetivel; dados do cliente ficam).
+set -eu
+HOME_BRAIA="${HERMES_HOME:-/opt/data}"
+VERSAO="$(cat /opt/braia/versao 2>/dev/null || echo desconhecida)"
+MARCA="$HOME_BRAIA/.braia-imagem-versao"
+[ -f "$MARCA" ] && [ "$(cat "$MARCA")" = "$VERSAO" ] && exit 0
+PY="$(command -v python3 || true)"
+for c in /opt/hermes/.venv/bin/python /opt/hermes/venv/bin/python; do [ -x "$c" ] && PY="$c" && break; done
+[ -n "$PY" ] || { echo "braia: python ausente; pacote do produto nao aplicado" >&2; exit 0; }
+if command -v s6-setuidgid >/dev/null 2>&1 && id hermes >/dev/null 2>&1; then
+  s6-setuidgid hermes "$PY" /opt/braia/aplicar_pacote.py --pacote /opt/braia/pacote --home "$HOME_BRAIA" --plugin /opt/braia/plugin --versao "$VERSAO"
+  s6-setuidgid hermes sh -c "printf '%s\n' '$VERSAO' > '$MARCA'"
+else
+  "$PY" /opt/braia/aplicar_pacote.py --pacote /opt/braia/pacote --home "$HOME_BRAIA" --plugin /opt/braia/plugin --versao "$VERSAO"
+  printf '%s\n' "$VERSAO" > "$MARCA"
+fi
