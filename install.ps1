@@ -17,13 +17,13 @@
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
 $BraiaMotor = 'https://github.com/superbrainpericiaadm/braia-motor.git'
-$BraiaRamo = 'grokbot/plano-unico-20261210'
+$BraiaRamo = 'braia-prod'
 $BraiaCommit = '27c0d2b8389b2d360017edf01a420db7f5e31f16'
 # --- END GERADO
 
 & {
   $ErrorActionPreference = 'Stop'
-  $caminho = ($BraiaMotor -replace '^https://github\.com/', '') -replace '\.git$', ''
+  $caminho = ($BraiaMotor -replace '^https?://github\.com/', '') -replace '\.git$', ''
   $origem = "https://raw.githubusercontent.com/$caminho/$BraiaCommit/scripts/install.ps1"
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 

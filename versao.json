@@ -11,12 +11,12 @@
     "versao": "0.21.5",
     "_versao": "O MESMO motor do aplicativo de mesa (app/versao.json): Hermes de 28/09/2026 (commit 6d42313; 'hermes --version' mostra v0.21.5+4199) + identidade Braia e equipe de fabrica + skin do terminal. Aplicativo e terminal (VPS) no mesmo motor: mesmo funcionamento e conexao garantida entre os dois. O nome do ramo (braia-0.21.4) acompanha o do ramo do aplicativo.",
     "repositorio": "https://github.com/superbrainpericiaadm/braia-motor",
-    "ramo": "grokbot/plano-unico-20261210",
+    "ramo": "braia-prod",
     "origem": "https://github.com/NousResearch/hermes-agent",
     "commit": "27c0d2b8389b2d360017edf01a420db7f5e31f16",
     "instalador_sh_sha256": "0fbf2969c12b9ef9c90b81519814865faa9ee4e22056e2a9a4d0b1d5e59966e8",
     "instalador_ps1_sha256": "5204fb92ced8b94af58e9ce37151cbbbc489b3b03ca81830a57362362d3d20da",
-    "_consolidacao": "Plano unico 10/12/2026 (Fase 7): aplicativo, terminal e imagem Docker saem do MESMO commit do motor, com a trava de atualizacao. Ramo provisório do plano; vira braia-prod depois da revisao do PR (decisao D-1: motor de 28/09/2026)."
+    "_consolidacao": "Plano unico 10/12/2026 (Fase 7): aplicativo, terminal e imagem Docker saem do MESMO commit do motor (27c0d2b), com a trava de atualizacao, no ramo braia-prod (criado em 10/12/2026 depois da revisao do PR braia-motor #1)."
   },
   "portas": {
     "local": 59240,

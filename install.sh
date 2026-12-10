@@ -17,7 +17,7 @@ set -euo pipefail
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
 BRAIA_MOTOR="https://github.com/superbrainpericiaadm/braia-motor.git"
-BRAIA_RAMO="grokbot/plano-unico-20261210"
+BRAIA_RAMO="braia-prod"
 BRAIA_COMMIT="27c0d2b8389b2d360017edf01a420db7f5e31f16"
 # --- END GERADO
 
