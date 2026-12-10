@@ -50,14 +50,16 @@ grep -q "\"porta\":$pa" <<<"$ia" && grep -q "\"porta\":$pb" <<<"$ib"; ok $? "bra
 ta=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["token"])' "$ia"); tb=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["token"])' "$ib")
 [ "$ta" != "$tb" ]; ok $? "tokens diferentes por cliente"
 out=$(su - pc -c "ssh $SSHO braia-tunel-ci-a@127.0.0.1 id" 2>&1); grep -q "not available" <<<"$out"; ok $? "usuario de tunel sem shell nem outro comando"
-su - pc -c "ssh $SSHO -f -N -o ExitOnForwardFailure=yes -L 127.0.0.1:59250:127.0.0.1:$pa braia-tunel-ci-a@127.0.0.1"
-su - pc -c "ssh $SSHO -f -N -o ExitOnForwardFailure=yes -L 127.0.0.1:59260:127.0.0.1:$pb braia-tunel-ci-b@127.0.0.1"; sleep 2
+livre() { python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])'; }
+la=$(livre); lb=$(livre); lx=$(livre); while [ "$lb" = "$la" ]; do lb=$(livre); done; while [ "$lx" = "$la" ] || [ "$lx" = "$lb" ]; do lx=$(livre); done
+su - pc -c "ssh $SSHO -f -N -o ExitOnForwardFailure=yes -L 127.0.0.1:$la:127.0.0.1:$pa braia-tunel-ci-a@127.0.0.1"
+su - pc -c "ssh $SSHO -f -N -o ExitOnForwardFailure=yes -L 127.0.0.1:$lb:127.0.0.1:$pb braia-tunel-ci-b@127.0.0.1"; sleep 2
 cod() { curl -s -o /dev/null -w '%{http_code}' ${2:+-H "X-Hermes-Session-Token: $2"} "http://127.0.0.1:$1/api/sessions"; }
-[ "$(cod 59250 "$ta")" = 200 ]; ok $? "tunel A com token de A: 200"
-[ "$(cod 59260 "$tb")" = 200 ]; ok $? "tunel B com token de B: 200"
-[ "$(cod 59250)" = 401 ] && [ "$(cod 59260)" = 401 ]; ok $? "sem token: 401 nos dois"
-[ "$(cod 59250 "$tb")" = 401 ]; ok $? "token de B no cliente A: 401"
-out=$(su - pc -c "timeout 8 ssh $SSHO -N -o ExitOnForwardFailure=yes -L 127.0.0.1:59251:127.0.0.1:$pb braia-tunel-ci-a@127.0.0.1 & sleep 3; (exec 3<>/dev/tcp/127.0.0.1/59251); sleep 2" 2>&1); grep -q "prohibited" <<<"$out"; ok $? "tunel de A nao abre a porta de B"
+[ "$(cod $la "$ta")" = 200 ]; ok $? "tunel A com token de A: 200"
+[ "$(cod $lb "$tb")" = 200 ]; ok $? "tunel B com token de B: 200"
+[ "$(cod $la)" = 401 ] && [ "$(cod $lb)" = 401 ]; ok $? "sem token: 401 nos dois"
+[ "$(cod $la "$tb")" = 401 ]; ok $? "token de B no cliente A: 401"
+out=$(su - pc -c "timeout 8 ssh $SSHO -N -o ExitOnForwardFailure=yes -L 127.0.0.1:$lx:127.0.0.1:$pb braia-tunel-ci-a@127.0.0.1 & sleep 3; (exec 3<>/dev/tcp/127.0.0.1/$lx); sleep 2" 2>&1); grep -q "prohibited" <<<"$out"; ok $? "tunel de A nao abre a porta de B"
 bash "$REPO/instalar.sh" relatorio > "$T/rel.txt" 2>&1
 ! grep -qF -e "$ta" -e "$tb" "$T/rel.txt" "$T"/servidor-*.log "$T"/estado/logs/*.log; ok $? "tokens nao aparecem em relatorio nem log"
 kill $API $RAW $HOSTSVC 2>/dev/null; pkill -u pc ssh 2>/dev/null
