@@ -244,7 +244,11 @@ modo_servidor() {
   # aceito so com painel em loopback + HERMES_DESKTOP=1, ver docker-compose.modelo.yml). So nesta pasta (700).
   [ -f "$base/token-app" ] || ( umask 077; head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40 > "$base/token-app" )
   [ -f "$base/segredos.env" ] || ( umask 077; printf 'HERMES_DASHBOARD_SESSION_TOKEN=%s\n' "$(cat "$base/token-app")" > "$base/segredos.env" )
-  curl -fsSL "$RAW/servidor/docker-compose.modelo.yml" | sed "s|braia-<cliente>|$PREFIXO-$CLIENTE|g; s|<cliente>|$CLIENTE|g; s|ghcr.io/superbrainpericiaadm/braia-<produto>@sha256:<digest-liberado-pela-superbrain>|$img|; s|<porta-do-cliente>|$porta|g" > "$base/docker-compose.yml"
+  # rede bridge propria do cliente, com nome de interface fixo (ate 15 letras) para o firewall reconhecer
+  local rede; rede="brb-$(printf '%s' "$CLIENTE" | { command -v sha256sum >/dev/null && sha256sum || shasum -a 256; } | cut -c1-10)"
+  printf '%s\n' "$rede" > "$base/rede"
+  isolamento
+  curl -fsSL "$RAW/servidor/docker-compose.modelo.yml" | sed "s|<rede-do-cliente>|$rede|g; s|braia-<cliente>|$PREFIXO-$CLIENTE|g; s|<cliente>|$CLIENTE|g; s|ghcr.io/superbrainpericiaadm/braia-<produto>@sha256:<digest-liberado-pela-superbrain>|$img|; s|<porta-do-cliente>|$porta|g" > "$base/docker-compose.yml"
   if [ -n "${BRAIA_GHCR_TOKEN:-}" ]; then printf '%s' "$BRAIA_GHCR_TOKEN" | docker login ghcr.io -u "${BRAIA_GHCR_USUARIO:-superbrainpericiaadm}" --password-stdin >/dev/null; fi
   etapa "subindo a Braia $PRODUTO do cliente $CLIENTE (imagem por digest)"
   ( cd "$base" && docker compose pull -q && docker compose up -d ) >>"$LOG" 2>&1 || fail "docker compose falhou; veja $LOG"
@@ -268,6 +272,32 @@ TC
   sshd -t && (systemctl reload ssh 2>/dev/null || systemctl reload sshd)
   { crontab -l 2>/dev/null | grep -v "braia-backup-$CLIENTE" || true; echo "30 3 * * * mkdir -p /srv/braia/backup && docker run --rm -v $PREFIXO-$CLIENTE-dados:/d -v /srv/braia/backup:/b alpine tar czf /b/$CLIENTE-\$(date +\\%F).tgz -C /d . # braia-backup-$CLIENTE"; } | crontab -
   say "pronto na VPS. Para cada computador: braia conectar --vps braia-tunel-$CLIENTE@<ip> --licenca CHAVE --cliente $CLIENTE"
+}
+
+# isolamento: conexoes NOVAS que saem da rede de um cliente para o proprio servidor (sshd, bancos, paineis,
+# portas de outros clientes em 127.0.0.1 via gateway) sao recusadas; respostas e a internet continuam.
+# Redes de clientes diferentes ja nao se enxergam (isolamento padrao do Docker entre redes bridge).
+isolamento() {
+  command -v iptables >/dev/null || fail "iptables ausente: o Docker precisa dele; instale o pacote iptables"
+  install -d -m 755 /usr/local/lib/braia
+  cat > /usr/local/lib/braia/isolar-redes <<'IR'
+#!/bin/sh
+# Braia: cada rede de cliente (/srv/braia/*/rede) nao abre conexao nova para o host. Repetivel.
+for f in /srv/braia/*/rede; do
+  [ -f "$f" ] || continue
+  r="$(cat "$f")"
+  while iptables -D INPUT -i "$r" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null; do :; done
+  while iptables -D INPUT -i "$r" -j DROP 2>/dev/null; do :; done
+  iptables -I INPUT 1 -i "$r" -j DROP
+  iptables -I INPUT 1 -i "$r" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+done
+IR
+  chmod 755 /usr/local/lib/braia/isolar-redes
+  if command -v systemctl >/dev/null && [ -d /etc/systemd/system ]; then
+    printf '[Unit]\nDescription=Braia - isolamento das redes dos clientes\nAfter=docker.service network-online.target\nWants=docker.service\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/usr/local/lib/braia/isolar-redes\n[Install]\nWantedBy=multi-user.target\n' > /etc/systemd/system/braia-isolamento.service
+    systemctl daemon-reload; systemctl enable braia-isolamento.service >/dev/null 2>&1 || true
+  fi
+  /usr/local/lib/braia/isolar-redes
 }
 
 # servidor autorizar: grava a chave publica de um computador no usuario do tunel (so encaminhamento)

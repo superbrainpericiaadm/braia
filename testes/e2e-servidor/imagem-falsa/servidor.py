@@ -9,4 +9,4 @@ class H(http.server.BaseHTTPRequestHandler):
         ok = self.path == '/api/status' or (TOKEN and self.headers.get('X-Hermes-Session-Token') == TOKEN)
         self.send_response(200 if ok else 401); self.end_headers(); self.wfile.write(b'{}')
     def log_message(self, *a): pass
-http.server.HTTPServer((os.environ.get('HERMES_DASHBOARD_HOST', '127.0.0.1'), int(os.environ.get('HERMES_DASHBOARD_PORT', '9119'))), H).serve_forever()
+http.server.HTTPServer((os.environ.get('HERMES_DASHBOARD_HOST', '127.0.0.1'), int(os.environ.get('HERMES_DASHBOARD_PORT', '9120'))), H).serve_forever()

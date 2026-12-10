@@ -12,7 +12,7 @@ aplicativo. Só a SuperBrain (técnico) entra na VPS.
 | Código | `/opt/hermes` e `/opt/braia` somente leitura dentro do conteiner (imagem); `hermes update` recusa (stamp commit-build) |
 | Dados | volume `braia-<cliente>-dados` em `/opt/data` (sessões, memória, skills do cliente, `config.yaml`) |
 | Segredos | `/srv/braia/<cliente>/segredos.env` (chmod 600, root). Nunca em repositório, pacote ou log |
-| Rede | painel/API em `127.0.0.1:<porta>` da VPS; nada exposto na internet |
+| Rede | uma rede bridge por cliente (`braia-<cliente>`, interface `brb-…`); no host só `127.0.0.1:<porta>`; serviço `braia-isolamento` recusa conexões novas da rede do cliente para o host |
 | Backup | diário por cliente: `docker run --rm -v braia-<cliente>-dados:/d -v /srv/braia/backup:/b alpine tar czf /b/<cliente>-$(date +%F).tgz -C /d .` |
 
 ## Acesso do aplicativo (C3)
@@ -58,8 +58,8 @@ menos o encaminhamento para a porta do cliente. Conferir: `ssh braia-tunel-<clie
   (stamp commit-build, `hermes update` e `--set-channel main` recusam com a mensagem da Braia, código e pacote
   somente leitura, SOUL da Braia, pacote aplicado, `updates.check: false`, rótulo do produto).
 - Autenticação do aplicativo: com o painel em `0.0.0.0` (mapeamento de porta) o motor recusa o token do app (401).
-  Com `network_mode: host` + `HERMES_DASHBOARD_HOST=127.0.0.1` + `HERMES_DESKTOP=1` + `HERMES_DASHBOARD_SESSION_TOKEN`:
-  `/api/sessions` sem token 401, token certo 200, token errado 401. Por isso o `docker-compose.modelo.yml` usa rede do host.
+  Com o painel em loopback + `HERMES_DESKTOP=1` + `HERMES_DASHBOARD_SESSION_TOKEN`: `/api/sessions` sem token 401,
+  token certo 200, token errado 401. (Substituído em 10/12 07:25: a rede do host saiu; ver "Isolamento por cliente".)
 - Túnel restrito (usuário `braia-tunel-*`, `restrict,port-forwarding,permitopen`): pelo túnel, token 200 / sem token 401;
   shell recusado ("This account is currently not available"); encaminhar outra porta (22) recusado
   ("administratively prohibited"). Tudo de teste foi removido do sb-testes ao final.
@@ -79,3 +79,15 @@ menos o encaminhamento para a porta do cliente. Conferir: `ssh braia-tunel-<clie
   pelo túnel, `/api/sessions` com o token 200, sem token 401.
 - O usuário de túnel tem shell `/bin/sh` só para o ForceCommand `/usr/local/lib/braia/tunel-comando` rodar.
 Tudo de teste foi removido do sb-testes ao final.
+
+## Isolamento por cliente (decisão de 10/12/2026 07:25)
+
+- Sem `network_mode: host`. Cada cliente tem a sua rede bridge (`braia-<cliente>`, interface `brb-<10 hex>`).
+- Dentro do contêiner o painel ouve só em `127.0.0.1:9120` (`HERMES_DESKTOP=1` + token, como o motor exige). O
+  encaminhador da imagem (`/opt/braia/encaminhador.py`, serviço s6 `braia-encaminhador`, Python da própria imagem,
+  sem pacote novo) ouve na porta interna `9119` e repassa para `127.0.0.1:9120`. Não abre outra porta.
+- No host: `127.0.0.1:<porta-do-cliente>:9119`, nunca `0.0.0.0`. O túnel SSH continua apontando para `127.0.0.1:<porta>`.
+- `/usr/local/lib/braia/isolar-redes` (serviço `braia-isolamento`, sobe depois do Docker): para cada `/srv/braia/*/rede`,
+  `iptables INPUT -i <rede>`: aceita só respostas (ESTABLISHED,RELATED) e recusa o resto. A internet (FORWARD) continua.
+  Redes de clientes diferentes já são isoladas pelo Docker.
+- Prova: `testes/e2e-servidor/provar-ci.sh` (duas Braias, imagem falsa no CI e imagem real no sb-testes).

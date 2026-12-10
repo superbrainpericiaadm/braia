@@ -162,6 +162,10 @@ mostra `pronto na VPS. Para cada computador: braia conectar …`.
 
 **Como conferir na VPS**: `docker ps` mostra `braia-<cliente>` "Up"; `cat /srv/braia/<cliente>/porta` mostra a porta;
 `ss -ltn | grep <porta>` mostra `127.0.0.1:<porta>` (só local, nada aberto para a internet).
+Cada cliente fica na **sua própria rede** do Docker (`docker network ls` mostra `braia-<cliente>`): a Braia de um
+cliente não enxerga a de outro cliente nem os serviços da VPS (o instalador liga o serviço `braia-isolamento`, que
+recusa conexões novas da rede do cliente para o próprio servidor). Conferir: `systemctl is-enabled braia-isolamento`
+mostra `enabled`.
 
 **Se falhar**: capítulo 18 ("docker compose falhou", "imagem sem digest").
 
@@ -451,6 +455,7 @@ Primeiro passo sempre: `braia relatorio` (não mostra segredos; pode ser enviado
 | `administratively prohibited` | porta errada (cliente diferente) | conferir `--cliente`; o usuário de túnel só abre a porta do próprio cliente |
 | `Connection timed out` | a VPS está no ar? firewall libera a porta 22 (ou a porta SSH da VPS)? | painel da hospedagem; `ssh root@IP` do técnico |
 | Túnel responde mas o app pede login | token do app trocado na VPS | rodar `braia conectar …` de novo (regrava a conexão) |
+| Braia da VPS sem internet (não responde ao WhatsApp, não acessa Google) | `docker exec braia-<cliente> python3 -c "import urllib.request;print(urllib.request.urlopen('https://www.google.com').status)"` | firewall da VPS bloqueando a saída do Docker; `systemctl restart docker` e depois `systemctl restart braia-isolamento` |
 | Na VPS, `docker ps` não mostra a Braia | `cd /srv/braia/<cliente> && docker compose logs --tail 50` | `docker compose up -d`; persistindo, chamar a SuperBrain |
 
 Teste manual do túnel (sem expor nada): `ssh -N -L 59250:127.0.0.1:<porta> braia-tunel-<cliente>@IP` deve ficar
