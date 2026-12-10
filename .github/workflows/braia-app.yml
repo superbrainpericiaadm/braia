@@ -244,7 +244,7 @@ jobs:
   telas-layout:
     name: Linux x64 - telas dos 8 layouts (4 produtos x 2 temas, .deb instalado)
     needs: [versao, linux]
-    if: ${{ always() && needs.versao.result == success && (needs.linux.result == success || inputs.so_telas) }}
+    if: ${{ always() && needs.versao.result == 'success' && (needs.linux.result == 'success' || inputs.so_telas) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
