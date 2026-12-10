@@ -1,0 +1,19 @@
+{
+  "id": "engenheira",
+  "nome": "BRAIA ENGENHEIRA",
+  "subnome": "ENGENHEIRA",
+  "titulo_janela": "BRAIA ENGENHEIRA",
+  "cor_destaque": {
+    "escuro": "#D4142C",
+    "claro": "#141414"
+  },
+  "icone": {
+    "windows": "Braia.exe,0",
+    "macos": "Braia.app",
+    "linux": "braia"
+  },
+  "atalho": "BRAIA ENGENHEIRA",
+  "boas_vindas": "Olá! Sou a Braia Engenheira. Humberto cuida de ART, CAT e certidões no CREA; Henrique, de laudos de obra. Em que posso ajudar?",
+  "skin_terminal": "braia-engenheira",
+  "_": "Lido pelo plugin braia-especializacao (subnome, título da janela, cor) e pelo ativador (atalho, menu Iniciar/Launchpad, skin do terminal)."
+}

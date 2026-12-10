@@ -113,6 +113,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.versao.outputs.linux) }}
     runs-on: ${{ matrix.executor }}
+    permissions:
+      contents: write
     continue-on-error: ${{ matrix.opcional }}
     # Direto no executor Ubuntu 24.04 (glibc 2.39): as ferramentas do motor embutido exigem
     # glibc 2.38 ou mais nova, entao o aplicativo completo pede Ubuntu 24.04 ou mais novo.
@@ -121,6 +123,7 @@ jobs:
       run:
         shell: bash
     env:
+      TRANSPORTE: braia/app/transporte.sh
       BRAIA_DESKTOP_BRAND: ${{ needs.versao.outputs.marca }}
       BRAIA_REMOTE_URL: ${{ needs.versao.outputs.servidor }}
       HERMES_BUNDLE_ENV_JSON: ${{ needs.versao.outputs.ambiente }}
@@ -167,15 +170,11 @@ jobs:
       - name: Sem atualizador no pacote
         run: node braia/app/sobreposicao/melhorias/verificar-sem-atualizador.mjs hermes-agent/apps/desktop/release pacotes --json info/sem-atualizador.json
       - name: Guardar pacotes para a prova
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: pacotes-linux-${{ matrix.arch }}
-          retention-days: 7
-          if-no-files-found: error
-          path: |
-            pacotes/
-            info/
-
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.versao.outputs.braia }}
+        run: bash "$TRANSPORTE" enviar "pacotes-linux-${{ matrix.arch }}" pacotes/ info/
   prova-linux:
     name: Linux ${{ matrix.arch }} - prova de abertura
     needs: [versao, linux]
@@ -185,9 +184,12 @@ jobs:
         include: ${{ fromJSON(needs.versao.outputs.linux) }}
     # Fora do container: Ubuntu 24.04 de verdade, usuario comum, como na maquina de quem instala.
     runs-on: ${{ matrix.executor }}
+    permissions:
+      contents: write
     continue-on-error: ${{ matrix.opcional }}
     timeout-minutes: 60
     env:
+      TRANSPORTE: braia/app/transporte.sh
       VERSAO: ${{ needs.versao.outputs.braia }}
       ARCH: ${{ matrix.arch }}
     steps:
@@ -197,10 +199,11 @@ jobs:
           path: braia
           persist-credentials: false
       - name: Pacotes compilados
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: pacotes-linux-${{ matrix.arch }}
-          path: recebido
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.versao.outputs.braia }}
+        run: bash "$TRANSPORTE" receber "pacotes-linux-${{ matrix.arch }}" recebido
       - name: Ferramentas da prova (tela virtual e captura)
         run: |
           sudo apt-get update
@@ -220,21 +223,49 @@ jobs:
           if [ -f "evidencias/prova-linux-$ARCH.json" ]; then cp "evidencias/prova-linux-$ARCH.json" saida/; fi
       - name: Guardar pacotes e evidencias
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: app-linux-${{ matrix.arch }}
-          retention-days: 30
-          if-no-files-found: warn
-          path: saida/
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.versao.outputs.braia }}
+        run: bash "$TRANSPORTE" enviar "app-linux-${{ matrix.arch }}" saida/
       # As mesmas evidencias, sem os pacotes: artefato pequeno para conferir a prova.
       - name: Guardar so as evidencias
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.versao.outputs.braia }}
+        run: bash "$TRANSPORTE" enviar "evidencias-linux-${{ matrix.arch }}" saida/evidencias-linux-${{ matrix.arch }}/
+  telas-layout:
+    name: Linux x64 - telas dos 8 layouts (4 produtos x 2 temas, .deb instalado)
+    needs: [versao, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 40
+    env:
+      TRANSPORTE: braia/app/transporte.sh
+      VERSAO: ${{ needs.versao.outputs.braia }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          name: evidencias-linux-${{ matrix.arch }}
-          retention-days: 90
-          if-no-files-found: warn
-          path: saida/evidencias-linux-${{ matrix.arch }}/
+          path: braia
+          persist-credentials: false
+      - name: Pacotes compilados
+        shell: bash
+        run: bash "$TRANSPORTE" receber "pacotes-linux-x64" recebido
+      - name: Ferramentas (tela virtual e captura)
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xdotool imagemagick x11-utils jq
+      - name: Telas
+        shell: bash
+        run: bash braia/testes/layout/tirar-telas.sh "recebido/pacotes/Braia-$VERSAO-linux-x64.deb" telas
+      - name: Guardar as telas (anexos ci.evidencias-layout.* do rascunho)
+        if: always()
+        shell: bash
+        run: bash "$TRANSPORTE" enviar "evidencias-layout" telas/
 
   macos:
     name: macOS ${{ matrix.arch }} - compilar, empacotar e provar
@@ -245,8 +276,11 @@ jobs:
         include:
           - { arch: arm64, executor: macos-15 }
     runs-on: ${{ matrix.executor }}
+    permissions:
+      contents: write
     timeout-minutes: 90
     env:
+      TRANSPORTE: braia/app/transporte.sh
       BRAIA_DESKTOP_BRAND: ${{ needs.versao.outputs.marca }}
       BRAIA_REMOTE_URL: ${{ needs.versao.outputs.servidor }}
       HERMES_BUNDLE_ENV_JSON: ${{ needs.versao.outputs.ambiente }}
@@ -299,22 +333,19 @@ jobs:
           if [ -f "evidencias/prova-macos-$ARCH.json" ]; then cp "evidencias/prova-macos-$ARCH.json" saida/; fi
       - name: Guardar pacotes e evidencias
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: app-macos-${{ matrix.arch }}
-          retention-days: 30
-          if-no-files-found: warn
-          path: saida/
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.versao.outputs.braia }}
+        run: bash "$TRANSPORTE" enviar "app-macos-${{ matrix.arch }}" saida/
       # As mesmas evidencias, sem os pacotes: artefato pequeno para conferir a prova.
       - name: Guardar so as evidencias
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: evidencias-macos-${{ matrix.arch }}
-          retention-days: 90
-          if-no-files-found: warn
-          path: saida/evidencias-macos-${{ matrix.arch }}/
-
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.versao.outputs.braia }}
+        run: bash "$TRANSPORTE" enviar "evidencias-macos-${{ matrix.arch }}" saida/evidencias-macos-${{ matrix.arch }}/
   windows:
     name: Windows ${{ matrix.arch }} - compilar, empacotar e provar
     needs: versao
@@ -323,12 +354,15 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.versao.outputs.windows) }}
     runs-on: ${{ matrix.executor }}
+    permissions:
+      contents: write
     continue-on-error: ${{ matrix.opcional }}
     timeout-minutes: 120
     defaults:
       run:
         shell: bash
     env:
+      TRANSPORTE: braia/app/transporte.sh
       BRAIA_DESKTOP_BRAND: ${{ needs.versao.outputs.marca }}
       BRAIA_REMOTE_URL: ${{ needs.versao.outputs.servidor }}
       HERMES_BUNDLE_ENV_JSON: ${{ needs.versao.outputs.ambiente }}
@@ -397,22 +431,19 @@ jobs:
           if [ -f "evidencias/prova-windows-$ARCH.json" ]; then cp "evidencias/prova-windows-$ARCH.json" saida/; fi
       - name: Guardar pacotes e evidencias
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: app-windows-${{ matrix.arch }}
-          retention-days: 30
-          if-no-files-found: warn
-          path: saida/
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.versao.outputs.braia }}
+        run: bash "$TRANSPORTE" enviar "app-windows-${{ matrix.arch }}" saida/
       # As mesmas evidencias, sem os pacotes: artefato pequeno para conferir a prova.
       - name: Guardar so as evidencias
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: evidencias-windows-${{ matrix.arch }}
-          retention-days: 90
-          if-no-files-found: warn
-          path: saida/evidencias-windows-${{ matrix.arch }}/
-
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.versao.outputs.braia }}
+        run: bash "$TRANSPORTE" enviar "evidencias-windows-${{ matrix.arch }}" saida/evidencias-windows-${{ matrix.arch }}/
   rascunho:
     name: Release em rascunho
     # So com "criar_rascunho" e com todas as plataformas obrigatorias aprovadas (as opcionais
@@ -427,17 +458,18 @@ jobs:
       id-token: write
       attestations: write
     env:
+      TRANSPORTE: app/transporte.sh
       VERSAO: ${{ needs.versao.outputs.braia }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Pacotes e provas de todas as plataformas
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: app-*
-          path: recebido
-          merge-multiple: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.versao.outputs.braia }}
+        run: bash "$TRANSPORTE" receber-todos "app-" recebido
       - name: Montar a pasta da release (SHA256SUMS.txt e manifesto-app.json)
         run: |
           python3 app/montar-manifesto.py --recebido recebido --saida dist --notas "$RUNNER_TEMP/notas.md"
@@ -484,12 +516,9 @@ jobs:
           esac
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets \
             --jq '{tag: .tagName, rascunho: .isDraft, prerelease: .isPrerelease, arquivos: [.assets[].name]}'
-      - name: Guardar a pasta da release
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: release-app-${{ needs.versao.outputs.braia }}
-          retention-days: 30
-          if-no-files-found: error
-          path: |
-            dist/SHA256SUMS.txt
-            dist/manifesto-app.json
+      - name: Limpar do rascunho os anexos de transporte (ficam so as evidencias ci.evidencias-*)
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$TRANSPORTE" limpar app- pacotes-

@@ -1,0 +1,19 @@
+{
+  "id": "advogada",
+  "nome": "BRAIA ADVOGADA",
+  "subnome": "ADVOGADA",
+  "titulo_janela": "BRAIA ADVOGADA",
+  "cor_destaque": {
+    "escuro": "#D4142C",
+    "claro": "#141414"
+  },
+  "icone": {
+    "windows": "Braia.exe,0",
+    "macos": "Braia.app",
+    "linux": "braia"
+  },
+  "atalho": "BRAIA ADVOGADA",
+  "boas_vindas": "Olá! Sou a Braia Advogada (pacote em preparação, só para teste de layout).",
+  "skin_terminal": "braia-advogada",
+  "_": "Lido pelo plugin braia-especializacao (subnome, título da janela, cor) e pelo ativador (atalho, menu Iniciar/Launchpad, skin do terminal)."
+}
