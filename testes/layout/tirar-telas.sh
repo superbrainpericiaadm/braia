@@ -29,9 +29,16 @@ for p in contadora engenheira pericial advogada; do
     sleep "$ESPERA"
     titulos="$(for id in $(xdotool search --onlyvisible --name . 2>/dev/null); do xdotool getwindowname "$id" 2>/dev/null; done | sort -u | tr "\n" ";")"
     import -display :99 -window root "$SAIDA/layout-$p-$tema-abertura.png" >/dev/null 2>&1
-    # 1a abertura sem provedor de IA: o assistente de provedor cobre a tela; fecha com Esc e captura a tela da logo
+    # 1a abertura sem provedor de IA: o assistente de provedor cobre a tela. So no teste: clica em
+    # "I'll choose a provider later" (posicao relativa da janela) para mostrar a tela do produto; o aplicativo nao muda.
     win="$(xdotool search --onlyvisible --name "$esperado" 2>/dev/null | head -1)"
-    [ -n "$win" ] && xdotool windowactivate --sync "$win" key Escape 2>/dev/null; sleep 4
+    if [ -n "$win" ]; then
+      eval "$(xdotool getwindowgeometry --shell "$win" 2>/dev/null)"
+      xdotool windowactivate --sync "$win" 2>/dev/null
+      xdotool mousemove --window "$win" $((WIDTH*308/1000)) $((HEIGHT*670/1000)) click 1 2>/dev/null
+      echo "clique no assistente de provedor: janela ${WIDTH}x${HEIGHT}" >> "$SAIDA/$p-$tema.log"
+    fi
+    sleep 5
     import -display :99 -window root "$SAIDA/layout-$p-$tema.png" >/dev/null 2>&1
     if grep -q "$esperado" <<<"$titulos"; then r=OK; else r=ERRO; falhas=$((falhas+1)); fi
     echo "$r   $p $tema: titulo esperado \"$esperado\"; janelas: $titulos" | tee -a "$SAIDA/resultado.txt"
