@@ -27,14 +27,25 @@ case "$cmd" in
     ( cd "$base" && for p in "$@"; do [ -e "$p" ] && find "$p" -type f; done ) | sed "s#^\./##" | sort > "$tmp/lista"
     [ -s "$tmp/lista" ] || { echo "::warning::nada para enviar em $nome"; exit 0; }
     while IFS= read -r rel; do
-      i=$((i+1)); cp "$base/$rel" "$tmp/ci.$nome.$i"; printf "%s\t%s\n" "$i" "$rel" >> "$tmp/ci.$nome.indice.txt"
+      i=$((i+1)); tam=$(wc -c < "$base/$rel" | tr -d " ")
+      if [ "$tam" -ge 1900000000 ]; then   # anexo de release tem limite de 2 GiB: vai em partes
+        split -b 1800m "$base/$rel" "$tmp/ci.$nome.$i.parte-"; printf "%s\t%s\tpartes\n" "$i" "$rel" >> "$tmp/ci.$nome.indice.txt"
+      else
+        cp "$base/$rel" "$tmp/ci.$nome.$i"; printf "%s\t%s\n" "$i" "$rel" >> "$tmp/ci.$nome.indice.txt"
+      fi
     done < "$tmp/lista"
-    gh release upload "$tag" --repo "$repo" --clobber "$tmp"/ci."$nome".*
+    for f in "$tmp"/ci."$nome".*; do
+      for t in 1 2 3; do gh release upload "$tag" --repo "$repo" --clobber "$f" && break; [ "$t" = 3 ] && exit 1; sleep 10; done
+    done
     echo "enviado $nome: $i arquivo(s)"; rm -rf "$tmp" ;;
   receber)
     nome="$1"; dest="$2"; mkdir -p "$dest"; tmp="$(mktemp -d)"
     gh release download "$tag" --repo "$repo" --pattern "ci.$nome.*" --dir "$tmp" --clobber
-    while IFS=$'\t' read -r n rel; do mkdir -p "$dest/$(dirname "$rel")"; mv "$tmp/ci.$nome.$n" "$dest/$rel"; done < "$tmp/ci.$nome.indice.txt"
+    while IFS=$'\t' read -r n rel partes; do
+      mkdir -p "$dest/$(dirname "$rel")"
+      if [ "$partes" = partes ]; then cat "$tmp/ci.$nome.$n.parte-"* > "$dest/$rel"; rm -f "$tmp/ci.$nome.$n.parte-"*
+      else mv "$tmp/ci.$nome.$n" "$dest/$rel"; fi
+    done < "$tmp/ci.$nome.indice.txt"
     echo "recebido $nome em $dest"; rm -rf "$tmp" ;;
   receber-todos)
     pref="$1"; dest="$2"
