@@ -27,6 +27,8 @@ $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 $Aqui = $PSScriptRoot
 $Raiz = Split-Path -Parent $Aqui
+# instaladores testados (padrao: os da raiz). O fluxo do executavel `braia` aponta para testes\legado\.
+$Inst = if ($env:BRAIA_INSTALADORES) { $env:BRAIA_INSTALADORES } else { $Raiz }
 $Servico = 'Braia'
 $EAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $EAdmin) { Write-Host 'esta bancada precisa de PowerShell aberto como Administrador'; exit 2 }
@@ -128,7 +130,7 @@ $Pedidos = Join-Path $T 'pedidos.log'; [IO.File]::WriteAllText($Pedidos, '')
 $Srv = "https://127.0.0.1:$PortaSrv"
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $Python; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-$psi.Arguments = "`"$Aqui\servidor-https-local.py`" --raiz `"$R`" --cert `"$Cert`" --chave `"$Chave`" --porta $PortaSrv --registro `"$Pedidos`" --instaladores `"$Raiz`""
+$psi.Arguments = "`"$Aqui\servidor-https-local.py`" --raiz `"$R`" --cert `"$Cert`" --chave `"$Chave`" --porta $PortaSrv --registro `"$Pedidos`" --instaladores `"$Inst`""
 $ProcSrv = [System.Diagnostics.Process]::Start($psi)
 
 # Motor simulado fora da pasta de perfil, com o Python escrito por extenso (o servico nao herda variaveis desta janela).

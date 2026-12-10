@@ -54,7 +54,7 @@ def main() -> int:
 
     versao_json = json.loads((AQUI / "versao.json").read_text(encoding="utf-8"))
     versao = versao_json["braia"]
-    if not re.fullmatch(r"\d+\.\d+\.\d+", versao):
+    if not re.fullmatch(r"\d+\.\d+\.\d+(?:-rc\.\d+)?", versao):
         print(f"versao invalida em app/versao.json: {versao}", file=sys.stderr)
         return 1
     recebido = Path(a.recebido)

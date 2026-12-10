@@ -13,6 +13,8 @@
 set -u
 
 AQUI="$(cd "$(dirname "$0")" && pwd)"; RAIZ="$(dirname "$AQUI")"
+# instaladores testados (padrao: os da raiz). O fluxo do executavel `braia` aponta para testes/legado/.
+INST="${BRAIA_INSTALADORES:-$RAIZ}"
 ATUAL="${1:?informe o executavel da versao atual}"; ANTERIOR="${2:?informe o executavel da versao anterior}"
 T="${3:-$(mktemp -d)}"; mkdir -p "$T"; T="$(cd "$T" && pwd)"
 PORTA_SRV="${PORTA_SRV:-59443}"; PORTA_BRAIA="${PORTA_BRAIA:-59262}"; PORTA_OCUPADA="${PORTA_OCUPADA:-59266}"
@@ -50,7 +52,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout "$T/chave.pem" -out "$T/cert.p
   -addext "subjectAltName=IP:127.0.0.1" >/dev/null 2>&1 || { echo "falha ao gerar o certificado de teste (openssl)"; exit 2; }
 : > "$T/pedidos.log"
 python3 "$AQUI/servidor-https-local.py" --raiz "$R" --cert "$T/cert.pem" --chave "$T/chave.pem" --porta "$PORTA_SRV" \
-  --registro "$T/pedidos.log" --instaladores "$RAIZ" > "$T/servidor.out" 2>&1 &
+  --registro "$T/pedidos.log" --instaladores "$INST" > "$T/servidor.out" 2>&1 &
 PID_SRV=$!
 python3 -m http.server "$PORTA_OCUPADA" --bind 127.0.0.1 > /dev/null 2>&1 &
 PID_OCUPA=$!
@@ -62,7 +64,7 @@ limpar_tudo() {
   kill "$PID_SRV" "$PID_OCUPA" 2>/dev/null
   # rede de seguranca: se a bancada parar no meio, a maquina nao fica com o servico de teste
   if [ -e "$PROG" ] || [ -e "$BASE" ] || [ -e "$CONF" ]; then
-    bash "$RAIZ/install.sh" --modo servidor --desinstalar --apagar-dados >/dev/null 2>&1
+    bash "$INST/install.sh" --modo servidor --desinstalar --apagar-dados >/dev/null 2>&1
   fi
   rm -rf "$MOTOR_DIR"
 }

@@ -1,0 +1,58 @@
+# Braia - imagem Docker por produto (Fase 7, C1 / Fase D passo 3).
+# Constroi o motor do commit fixado em versao.json (o MESMO do aplicativo e do terminal) e, em cima dele,
+# uma imagem por produto com o pacote de skills. Envia ao ghcr SO quando disparado com enviar=true
+# (tag rc); o cliente recebe a imagem por digest, trocado pela SuperBrain no compose.
+name: Braia - imagem Docker por produto
+on:
+  workflow_dispatch:
+    inputs:
+      versao: { description: "versao da imagem (ex.: 0.5.0-rc.1)", required: true }
+      versao_skills: { description: "versao do pacote de skills (release do braia-skills)", required: true }
+      enviar: { description: "enviar ao ghcr.io (so rc)", type: boolean, default: false }
+permissions:
+  contents: read
+  packages: write
+concurrency: { group: braia-imagem, cancel-in-progress: false }
+jobs:
+  imagem:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        produto: [contadora, engenheira, pericial]   # advogada nao e produto (so teste de layout)
+    steps:
+      - uses: actions/checkout@v4
+      - name: Motor no commit fixado
+        id: motor
+        run: |
+          repo=$(jq -r .motor.repositorio versao.json); commit=$(jq -r .motor.commit versao.json)
+          git clone --filter=blob:none "$repo" motor && git -C motor checkout -q "$commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - name: Imagem do motor
+        run: |
+          docker build -t braia-motor:local \
+            --build-arg BRAIA_COMMIT=${{ steps.motor.outputs.commit }} \
+            --build-arg BRAIA_IMAGEM=ghcr.io/superbrainpericiaadm/braia-${{ matrix.produto }} motor
+      - name: Pacote de skills do produto (release privada do braia-skills)
+        env: { GH_TOKEN: "${{ secrets.BRAIA_SKILLS_LEITURA }}" }
+        run: |
+          v="${{ inputs.versao_skills }}"; v="${v#v}"
+          gh release download "skills-v$v" -R superbrainpericiaadm/braia-skills -p "skills-${{ matrix.produto }}-v$v.tar.zst" -p SHA256SUMS.txt -D baixado
+          ( cd baixado && grep " skills-${{ matrix.produto }}-v$v.tar.zst$" SHA256SUMS.txt | sha256sum -c - )
+          mkdir pacote && tar --zstd -xf "baixado/skills-${{ matrix.produto }}-v$v.tar.zst" -C pacote
+      - name: Imagem do produto
+        run: |
+          docker build -f servidor/Dockerfile.produto \
+            --build-arg MOTOR_IMAGEM=braia-motor:local --build-arg PRODUTO=${{ matrix.produto }} \
+            --build-arg VERSAO=${{ inputs.versao }} --build-arg MOTOR_COMMIT=${{ steps.motor.outputs.commit }} \
+            -t ghcr.io/superbrainpericiaadm/braia-${{ matrix.produto }}:${{ inputs.versao }} .
+      - name: Prova da trava dentro da imagem
+        run: bash testes/provar-trava-imagem.sh ghcr.io/superbrainpericiaadm/braia-${{ matrix.produto }}:${{ inputs.versao }} ${{ matrix.produto }}
+      - name: Enviar (rc) e registrar o digest
+        if: inputs.enviar && contains(inputs.versao, '-rc')
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          img=ghcr.io/superbrainpericiaadm/braia-${{ matrix.produto }}:${{ inputs.versao }}
+          docker push "$img"
+          docker image inspect "$img" --format '{{index .RepoDigests 0}}' | tee "digest-${{ matrix.produto }}.txt"
+          echo "### ${{ matrix.produto }}: \`$(cat digest-${{ matrix.produto }}.txt)\`" >> "$GITHUB_STEP_SUMMARY"

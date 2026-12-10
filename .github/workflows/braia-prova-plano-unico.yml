@@ -1,0 +1,92 @@
+# Braia - prova do plano unico (Fase 11). Roda no push do ramo do plano (e sob demanda depois que estiver no main).
+# Sem artefatos (a cota de artefatos da conta esta cheia): o resultado vai para o resumo do job.
+#  - estatico (ubuntu-24.04): sintaxe e shellcheck do instalar.sh, plugin unico (4 produtos + sem produto),
+#    verificador sem atualizador, sintaxe do instalar.ps1 (pwsh);
+#  - windows-2025 e macos-15: o instalador roda no shell nativo (PowerShell 5.1/7 e bash 3.2), mostra ajuda,
+#    recusa produto invalido e Advogada, e o plugin le o produto.json;
+#  - vps (ubuntu-24.04): modo servidor + computador adicional pelo tunel SSH no proprio executor (Docker, sshd),
+#    com imagem falsa que imita o contrato da imagem da Braia (a imagem real foi provada no sb-testes).
+name: Braia - prova do plano unico
+
+on:
+  push:
+    branches: ["grokbot/plano-unico-20261210"]
+    paths: ["instalar.sh", "instalar.ps1", "servidor/**", "testes/e2e-servidor/**", "app/sobreposicao/**", ".github/workflows/braia-prova-plano-unico.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  estatico:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: instalar.sh - sintaxe e shellcheck (erros)
+        run: bash -n instalar.sh && shellcheck -S error instalar.sh testes/e2e-servidor/provar-ci.sh
+      - name: instalar.ps1 - sintaxe e so ASCII
+        shell: pwsh
+        run: |
+          foreach ($f in 'instalar.ps1','install.ps1') {
+            $e = $null; [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$e) | Out-Null
+            if ($e) { $e | ForEach-Object { "$f $($_.Extent.StartLineNumber): $($_.Message)" }; exit 1 }
+            if ((Get-Content $f -Raw) -match '[^\x00-\x7F]') { "$f tem caractere nao ASCII"; exit 1 }
+            "$f OK"
+          }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: plugin unico braia-especializacao (4 produtos + sem produto)
+        run: node app/sobreposicao/desktop-plugins/braia-especializacao/testar-plugin.mjs
+      - name: verificador sem atualizador
+        run: bash app/sobreposicao/melhorias/testar-sem-atualizador.sh
+
+  nativo:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows - instalar.ps1 recusa entradas invalidas (PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $o = powershell -NoProfile -ExecutionPolicy Bypass -File instalar.ps1 -Produto advogada -Modo local -Licenca X 2>&1 | Out-String
+          if ($o -notmatch 'nao e produto') { $o; exit 1 }
+          $o = powershell -NoProfile -ExecutionPolicy Bypass -File instalar.ps1 -Produto contadora -Modo local 2>&1 | Out-String
+          if ($o -notmatch 'Licenca CHAVE e obrigatoria') { $o; exit 1 }
+          $o = powershell -NoProfile -ExecutionPolicy Bypass -File instalar.ps1 relatorio 2>&1 | Out-String
+          if ($o -match 'token|senha') { if ($o -notmatch 'sem segredos') { $o; exit 1 } }
+          "OK: recusas e relatorio no Windows PowerShell 5.1"
+          "tar.exe zstd: " + (& tar.exe --version | Select-Object -First 1)
+      - name: macOS - instalar.sh no bash 3.2 do sistema
+        if: runner.os == 'macOS'
+        run: |
+          /bin/bash -n instalar.sh
+          o=$(/bin/bash instalar.sh --produto advogada --modo local --licenca X 2>&1 || true); echo "$o" | grep -q "nao e produto"
+          o=$(/bin/bash instalar.sh --produto contadora --modo local 2>&1 || true); echo "$o" | grep -q "licenca CHAVE e obrigatoria"
+          /bin/bash instalar.sh relatorio || true
+          (tar --version; tar --help 2>&1 | grep -i zstd) || echo "AVISO: tar sem zstd listado"
+          echo "OK: bash $(/bin/bash -c 'echo $BASH_VERSION')"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: plugin le o produto.json
+        run: node app/sobreposicao/desktop-plugins/braia-especializacao/testar-plugin.mjs
+
+  vps:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: sshd e docker compose
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server >/dev/null
+          sudo systemctl start ssh
+          docker compose version
+      - name: modo servidor + computador adicional pelo tunel
+        shell: bash
+        run: sudo bash testes/e2e-servidor/provar-ci.sh "$GITHUB_WORKSPACE" | tee resultado.txt
+      - name: resumo
+        if: always()
+        run: |
+          { echo '```'; cat resultado.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

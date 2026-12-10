@@ -1,0 +1,6 @@
+#!/command/with-contenv sh
+# Braia: encaminhador da porta interna do conteiner para o painel em loopback (isolamento por cliente).
+# Sem BRAIA_ENCAMINHAR_PORTA (ex.: imagem usada fora do compose da Braia) nao faz nada.
+if [ -z "${BRAIA_ENCAMINHAR_PORTA:-}" ]; then exec sleep infinity; fi
+PY=/opt/hermes/.venv/bin/python; [ -x "$PY" ] || PY="$(command -v python3)"
+exec s6-setuidgid hermes "$PY" /opt/braia/encaminhador.py 0.0.0.0 "$BRAIA_ENCAMINHAR_PORTA" "${HERMES_DASHBOARD_PORT:-9120}"

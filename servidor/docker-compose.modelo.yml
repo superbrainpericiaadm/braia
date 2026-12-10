@@ -1,0 +1,51 @@
+# Braia na VPS (Fase 7, C2 + Fase 9): UM servico por cliente em /srv/braia/<cliente>/docker-compose.yml.
+# O instalador (instalar.sh --modo servidor) preenche os campos <...>. Regras:
+#  - imagem SEMPRE por digest (@sha256:...), nunca tag movel; quem troca o digest e a SuperBrain (canal);
+#  - sem Watchtower nem atualizacao automatica de conteiner;
+#  - codigo (/opt/hermes, /opt/braia) somente leitura; dados do cliente so no volume /opt/data;
+#  - ISOLAMENTO: cada cliente numa rede bridge propria (a rede padrao deste projeto compose, com nome de
+#    interface fixo). Clientes diferentes nao se enxergam; o instalador bloqueia, no firewall da VPS, conexoes
+#    novas desta rede para os servicos do proprio servidor (so respostas passam);
+#  - dentro do conteiner o painel ouve SO em 127.0.0.1:9120 com HERMES_DESKTOP=1 e o token (o motor so aceita o
+#    token do aplicativo assim); o encaminhador da imagem ouve na porta interna 9119 e repassa para ele;
+#  - no host so existe 127.0.0.1:<porta-do-cliente> -> 9119 (nunca 0.0.0.0); o aplicativo chega pelo tunel SSH.
+name: braia-<cliente>
+services:
+  braia:
+    image: ghcr.io/superbrainpericiaadm/braia-<produto>@sha256:<digest-liberado-pela-superbrain>
+    container_name: braia-<cliente>
+    command: ["gateway", "run"]
+    restart: unless-stopped
+    environment:
+      HERMES_UID: "10000"
+      HERMES_GID: "10000"
+      TZ: America/Sao_Paulo
+      HERMES_DASHBOARD: "1"
+      HERMES_DASHBOARD_HOST: 127.0.0.1
+      HERMES_DASHBOARD_PORT: "9120"
+      HERMES_DESKTOP: "1"
+      BRAIA_ENCAMINHAR_PORTA: "9119"
+    env_file:
+      - ./segredos.env          # HERMES_DASHBOARD_SESSION_TOKEN (token do app) e chaves de IA; chmod 600, dono root; nunca no repositorio
+    volumes:
+      - dados:/opt/data
+    ports:
+      - "127.0.0.1:<porta-do-cliente>:9119"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [NET_RAW]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+      br.com.superbrain.braia.cliente: "<cliente>"
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 3g }
+networks:
+  default:
+    name: braia-<cliente>
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: "<rede-do-cliente>"
+volumes:
+  dados:
+    name: braia-<cliente>-dados

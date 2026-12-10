@@ -118,6 +118,9 @@ jobs:
     env:
       VERSAO: ${{ needs.conferir.outputs.versao }}
       ALVO: ${{ matrix.alvo }}
+      # bancada do executavel braia: instaladores do braia (congelados em testes/legado, de 943fb9e). O install.sh/ps1 da
+      # raiz virou o comando de uma linha do motor em 27/11 (451f654, 938b874) e e provado nos fluxos braia-prova-*.
+      BRAIA_INSTALADORES: ${{ github.workspace }}/testes/legado
       FAMILIA: ${{ matrix.familia }}
       SUFIXO: ${{ matrix.sufixo }}
       EXECUTOR: ${{ matrix.executor }}
@@ -188,7 +191,7 @@ jobs:
             powershell -NoProfile -ExecutionPolicy Bypass -File testes/testar-servico.ps1 \
               -Atual "$atual" -Anterior "$anterior" -Pasta "$RUNNER_TEMP\\bancada-servico"
           else
-            sudo bash testes/testar-servico.sh "$PWD/$atual" "$PWD/$anterior" "$RUNNER_TEMP/bancada-servico"
+            sudo BRAIA_INSTALADORES="$BRAIA_INSTALADORES" bash testes/testar-servico.sh "$PWD/$atual" "$PWD/$anterior" "$RUNNER_TEMP/bancada-servico"
           fi
 
       - name: Resultado desta plataforma

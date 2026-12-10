@@ -17,8 +17,8 @@ set -euo pipefail
 
 # --- BEGIN GERADO por build/sincronizar-versao.py a partir do versao.json (nao editar a mao)
 BRAIA_MOTOR="https://github.com/superbrainpericiaadm/braia-motor.git"
-BRAIA_RAMO="braia-0.21.4"
-BRAIA_COMMIT="d14ee09faa0765fd51aee7647a3f5aee1ca5038e"
+BRAIA_RAMO="braia-prod"
+BRAIA_COMMIT="27c0d2b8389b2d360017edf01a420db7f5e31f16"
 # --- END GERADO
 
 BRAIA_TMP=""
@@ -50,6 +50,29 @@ braia_instalar() {
   # O instalador original le o endereco do repositorio desta variavel. Sem ela, ele buscaria o
   # Hermes oficial.
   HERMES_REPO_URL="$BRAIA_MOTOR" bash "$BRAIA_TMP" --branch "$BRAIA_RAMO" --commit "$BRAIA_COMMIT" "$@"
+
+  braia_travar "$@"
+}
+
+# Trava de atualizacao (Fase 7: A1, A5, A7 / C4): install-stamp.json commit-build, checkout so com o ramo
+# da SuperBrain e updates.check: false. Quem atualiza a Braia e a SuperBrain, nunca o cliente.
+braia_travar() {
+  local home="${HERMES_HOME:-$HOME/.hermes}" dir="${HERMES_INSTALL_DIR:-}" py=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --dir) dir="${2:-}"; shift ;;
+      --hermes-home|-HermesHome) home="${2:-}"; shift ;;
+    esac
+    shift
+  done
+  dir="${dir:-$home/hermes-agent}"
+  for c in "$dir/venv/bin/python" "$dir/.venv/bin/python"; do [ -x "$c" ] && { py="$c"; break; }; done
+  [ -n "$py" ] || py="$(command -v python3 || true)"
+  if [ -z "$py" ] || [ ! -f "$dir/scripts/braia_travar_instalacao.py" ]; then
+    echo "Braia: AVISO - trava de atualizacao nao aplicada (motor em $dir sem o roteiro da trava)." >&2
+    return 0
+  fi
+  "$py" "$dir/scripts/braia_travar_instalacao.py" "$dir" "$home" "$BRAIA_RAMO" "$BRAIA_COMMIT"
 }
 
 braia_instalar "$@"

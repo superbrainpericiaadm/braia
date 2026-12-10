@@ -32,7 +32,7 @@ jobs:
       - name: Baixar o instalador da release
         shell: pwsh
         run: |
-          if ($env:TAG -notmatch '^app-(\d+\.\d+\.\d+)$') { throw "tag invalida: $env:TAG" }
+          if ($env:TAG -notmatch '^app-(\d+\.\d+\.\d+(?:-rc\.\d+)?)$') { throw "tag invalida: $env:TAG" }
           $versao = $Matches[1]
           "VERSAO=$versao" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           New-Item -ItemType Directory -Force pacotes | Out-Null
