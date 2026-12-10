@@ -87,4 +87,5 @@ jobs:
         run: sudo bash testes/e2e-servidor/provar-ci.sh "$GITHUB_WORKSPACE" | tee resultado.txt
       - name: resumo
         if: always()
-        run: { echo '```'; cat resultado.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          { echo '```'; cat resultado.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
