@@ -81,7 +81,7 @@ jobs:
           set -euo pipefail
           campo() { jq -er "$1" app/versao.json; }
           braia="$(campo .braia)"
-          [[ "$braia" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::versao invalida em app/versao.json: $braia"; exit 1; }
+          [[ "$braia" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "::error::versao invalida em app/versao.json: $braia"; exit 1; }
           [[ "$(campo .hermes.commit)" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::commit do Hermes invalido em app/versao.json"; exit 1; }
           linux='[{"arch":"x64","executor":"ubuntu-24.04","opcional":false}]'
           if [ "$LINUX_ARM64" = "true" ]; then
