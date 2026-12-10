@@ -28,7 +28,9 @@ case "$cmd" in
     [ -s "$tmp/lista" ] || { echo "::warning::nada para enviar em $nome"; exit 0; }
     while IFS= read -r rel; do
       i=$((i+1)); tam=$(wc -c < "$base/$rel" | tr -d " ")
-      if [ "$tam" -ge 1900000000 ]; then   # anexo de release tem limite de 2 GiB: vai em partes
+      if [ "$tam" -eq 0 ]; then   # o GitHub recusa anexo vazio (HTTP 400 Bad Content-Length): so no indice
+        printf "%s\t%s\tvazio\n" "$i" "$rel" >> "$tmp/ci.$nome.indice.txt"
+      elif [ "$tam" -ge 1900000000 ]; then   # anexo de release tem limite de 2 GiB: vai em partes
         split -b 1800m "$base/$rel" "$tmp/ci.$nome.$i.parte-"; printf "%s\t%s\tpartes\n" "$i" "$rel" >> "$tmp/ci.$nome.indice.txt"
       else
         cp "$base/$rel" "$tmp/ci.$nome.$i"; printf "%s\t%s\n" "$i" "$rel" >> "$tmp/ci.$nome.indice.txt"
@@ -43,7 +45,8 @@ case "$cmd" in
     gh release download "$tag" --repo "$repo" --pattern "ci.$nome.*" --dir "$tmp" --clobber
     while IFS=$'\t' read -r n rel partes; do
       mkdir -p "$dest/$(dirname "$rel")"
-      if [ "$partes" = partes ]; then cat "$tmp/ci.$nome.$n.parte-"* > "$dest/$rel"; rm -f "$tmp/ci.$nome.$n.parte-"*
+      if [ "$partes" = vazio ]; then : > "$dest/$rel"
+      elif [ "$partes" = partes ]; then cat "$tmp/ci.$nome.$n.parte-"* > "$dest/$rel"; rm -f "$tmp/ci.$nome.$n.parte-"*
       else mv "$tmp/ci.$nome.$n" "$dest/$rel"; fi
     done < "$tmp/ci.$nome.indice.txt"
     echo "recebido $nome em $dest"; rm -rf "$tmp" ;;
