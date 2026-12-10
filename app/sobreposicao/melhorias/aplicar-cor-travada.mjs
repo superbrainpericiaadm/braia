@@ -41,18 +41,22 @@ trocar('hermes-desktop-theme-v2', [
 
 // 3: configuracoes (settings-*.js): remove busca + cartoes de tema; mantem so o seletor claro/escuro/sistema
 {
-  const nome = achar('B.themeSearchPlaceholder')
+  const nome = achar(".themeSearchPlaceholder")
   if (nome) {
     const f = path.join(assets, nome); let t = fs.readFileSync(f, 'utf8')
     if (t.includes(MARCA + 'cfg')) console.log(`cfg: ja aplicado em ${nome}`)
     else {
       if (!fs.existsSync(f + '.sem-cor-travada')) fs.copyFileSync(f, f + '.sem-cor-travada')
-      const ini = t.indexOf('below:(0,Q.jsxs)(Q.Fragment,{children:[(0,Q.jsx)(so,{containerClassName:`mt-3 w-full`')
-      const fimTxt = 'children:B.themeProfileNote(we)})]}),description:B.themeDesc'
-      const fim = t.indexOf(fimTxt)
-      if (ini < 0 || fim < ini) { console.error('cfg: limites do bloco de temas nao achados'); falhas++ }
+      // nomes minificados mudam a cada compilacao do motor: acha o bloco pela forma, nao pelos nomes
+      const reIni = /below:\(0,([\w$]+)\.jsxs\)\(\1\.Fragment,\{children:\[\(0,\1\.jsx\)\([\w$]+,\{containerClassName:`mt-3 w-full`/g
+      const reFim = /children:([\w$]+)\.themeProfileNote\([\w$]+\)\}\)\]\}\),description:\1\.themeDesc/g
+      const inis = [...t.matchAll(reIni)], fins = [...t.matchAll(reFim)]
+      const ini = inis.length === 1 ? inis[0].index : -1
+      const fim = fins.length === 1 ? fins[0].index : -1
+      if (ini < 0 || fim < ini) { console.error(`cfg: limites do bloco de temas nao achados (inicio ${inis.length}x, fim ${fins.length}x)`); falhas++ }
       else {
-        t = t.slice(0, t.indexOf('below:(0,Q.jsxs)(Q.Fragment,{children:[(0,Q.jsx)(so,{containerClassName:`mt-3 w-full`')) + 'below:null,description:B.themeDesc' + t.slice(t.indexOf(fimTxt) + fimTxt.length) + `\n${MARCA}cfg*/\n`
+        const desc = `${fins[0][1]}.themeDesc`
+        t = t.slice(0, ini) + `below:null,description:${desc}` + t.slice(fim + fins[0][0].length) + `\n${MARCA}cfg*/\n`
         fs.writeFileSync(f, t, 'utf8'); console.log(`cfg: cartoes de tema removidos em ${nome}`)
       }
     }

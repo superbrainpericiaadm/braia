@@ -28,10 +28,9 @@ jobs:
           repo=$(jq -r .motor.repositorio versao.json); commit=$(jq -r .motor.commit versao.json)
           git clone --filter=blob:none "$repo" motor && git -C motor checkout -q "$commit"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v3
       - name: Imagem do motor
         run: |
-          docker buildx build --load -t braia-motor:local \
+          docker build -t braia-motor:local \
             --build-arg BRAIA_COMMIT=${{ steps.motor.outputs.commit }} \
             --build-arg BRAIA_IMAGEM=ghcr.io/superbrainpericiaadm/braia-${{ matrix.produto }} motor
       - name: Pacote de skills do produto (release privada do braia-skills)
@@ -43,7 +42,7 @@ jobs:
           mkdir pacote && tar --zstd -xf "baixado/skills-${{ matrix.produto }}-v$v.tar.zst" -C pacote
       - name: Imagem do produto
         run: |
-          docker buildx build --load -f servidor/Dockerfile.produto \
+          docker build -f servidor/Dockerfile.produto \
             --build-arg MOTOR_IMAGEM=braia-motor:local --build-arg PRODUTO=${{ matrix.produto }} \
             --build-arg VERSAO=${{ inputs.versao }} --build-arg MOTOR_COMMIT=${{ steps.motor.outputs.commit }} \
             -t ghcr.io/superbrainpericiaadm/braia-${{ matrix.produto }}:${{ inputs.versao }} .
