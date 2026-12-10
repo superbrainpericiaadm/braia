@@ -271,12 +271,19 @@ com canal e sem Google não lê e-mail nem agenda e o cliente acha que "não fun
 `braia-google-login` (já vem no pacote de todos os produtos); o cliente do app Google gravado pelo instalador
 (`cliente do app Google gravado`). Se o instalador avisou `cliente Google indisponivel`, rode `braia google` antes.
 
-**Comando**: peça à própria Braia, no aplicativo: **"conecte minha conta Google"**. Ela usa a skill `braia-google-login`
+**Comando**: peça à própria Braia, no aplicativo ou no WhatsApp: **"Braia, vamos conectar a conta Google do cliente"** (ou "conecte minha conta Google"). Ela usa a skill `braia-google-login`
 (no terminal, o equivalente é `python <pasta da Braia>/skills/base/braia-google-login/scripts/google_login.py start`).
 
-**O que aparece**: um link `accounts.google.com`. O cliente entra com a conta do escritório → aviso "o Google não
-verificou este app" → **Avançado → Acessar** → marcar **todas** as caixas (Gmail, Drive, Agenda, Contatos, Planilhas,
+**O que aparece**: um link `accounts.google.com` do app Google da Braia (o mesmo app, já em produção, para todos os
+clientes). O cliente entra com a conta do escritório → se aparecer o aviso "o Google não verificou este app":
+**Avançado → Acessar** → marcar **todas** as caixas (Gmail, Drive, Agenda, Contatos, Planilhas,
 Documentos) → **Permitir** → página **"Google conectado"**.
+
+**Como o código chega à Braia** (não há localhost nem copiar e colar): o Google devolve o navegador para
+`instalar.superbrainpericia.com.br/api/google/retorno`; o portal guarda o código por poucos minutos e a Braia, que
+ficou esperando em segundo plano, busca esse código pelo `state` e troca pelo token na própria máquina (o portal
+nunca vê o token: o código só vale com o verificador PKCE que fica na Braia). Plano B, só se o portal estiver fora:
+`setup.py --auth-code` com o endereço que o navegador mostrar.
 
 **Como conferir**: a Braia responde "Google conectado" e o comando de conferência
 (`setup.py --check` da skill google-workspace) mostra **AUTHENTICATED**. Teste: "liste meus 3 últimos e-mails",
