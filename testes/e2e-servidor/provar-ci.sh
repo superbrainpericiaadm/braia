@@ -25,6 +25,8 @@ saida=$(inst BRAIA-ERRADA ci-a 2>&1); grep -q "Chave de licen" <<<"$saida"; ok $
 saida=$(bash "$REPO/instalar.sh" --produto advogada --modo servidor --licenca X --cliente ci-a 2>&1); grep -q "nao e produto" <<<"$saida"; ok $? "advogada recusada"
 for c in ci-a ci-b; do S=$(date +%s); inst BRAIA-TESTE-E2E $c > "$T/servidor-$c.log" 2>&1; ok $? "VPS: cliente $c instalado ($(( $(date +%s) - S ))s)"; done
 pa=$(cat /srv/braia/ci-a/porta); pb=$(cat /srv/braia/ci-b/porta); ra=$(cat /srv/braia/ci-a/rede); rb=$(cat /srv/braia/ci-b/rede)
+espera() { for i in $(seq 120); do c=$(curl -s -o /dev/null -w %{http_code} http://127.0.0.1:$1/api/sessions); { [ "$c" = 401 ] || [ "$c" = 200 ]; } && return 0; sleep 2; done; return 1; }
+espera $pa && espera $pb; ok $? "painel das duas Braias respondendo (imagem pode demorar a subir)"
 [ "$pa" != "$pb" ] && [ "$ra" != "$rb" ]; ok $? "portas ($pa, $pb) e redes ($ra, $rb) diferentes"
 for p in $pa $pb; do ss -ltn | grep -q "127.0.0.1:$p " && ! ss -ltn | grep -Eq "(0.0.0.0|\[::\]|\*):$p "; ok $? "host: porta $p so em 127.0.0.1"; done
 ! grep -q "network_mode" /srv/braia/ci-a/docker-compose.yml; ok $? "compose sem rede do host"
@@ -34,7 +36,7 @@ inst BRAIA-TESTE-E2E ci-a >/dev/null 2>&1; ok $? "segunda execucao idempotente"
 # ---- isolamento de dentro do conteiner do cliente A
 gw_a=$(docker network inspect teste-ci-a -f '{{(index .IPAM.Config 0).Gateway}}')
 ip_b=$(docker inspect teste-ci-b -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
-tenta() { docker exec teste-ci-a python3 -c "import socket,sys;s=socket.socket();s.settimeout(4);sys.exit(0 if s.connect_ex(('$1',$2))==0 else 1)"; }
+tenta() { docker exec teste-ci-a sh -c 'P=/opt/hermes/.venv/bin/python; [ -x "$P" ] || P=python3; exec "$P" "$@"' py -c "import socket,sys;s=socket.socket();s.settimeout(4);sys.exit(0 if s.connect_ex(('$1',$2))==0 else 1)"; }
 ! tenta "$ip_b" 9119; ok $? "A nao alcanca o conteiner de B ($ip_b:9119)"
 ! tenta "$gw_a" "$pb"; ok $? "A nao alcanca a porta de B pelo host ($gw_a:$pb)"
 ! tenta "$gw_a" 59390; ok $? "A nao alcanca servico do host em 0.0.0.0:59390"
