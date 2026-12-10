@@ -11,6 +11,8 @@ set -u
 # Sem `pipefail`: um leitor que para cedo (grep -q) derrubaria por SIGPIPE o comando anterior e daria falso erro.
 
 AQUI="$(cd "$(dirname "$0")" && pwd)"; RAIZ="$(dirname "$AQUI")"
+# instaladores testados (padrao: os da raiz). O fluxo do executavel `braia` aponta para testes/legado/.
+INST="${BRAIA_INSTALADORES:-$RAIZ}"
 ATUAL="${1:?informe o executavel da versao atual}"; ANTERIOR="${2:?informe o executavel da versao anterior}"
 T="${3:-$(mktemp -d)}"; mkdir -p "$T"; T="$(cd "$T" && pwd)"
 PORTA_SRV="${PORTA_SRV:-59443}"; PORTA_BRAIA="${PORTA_BRAIA:-59265}"
@@ -49,7 +51,7 @@ TOKEN_TESTE="credencial-de-teste-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d
 ( umask 077; printf '%s\n' "$TOKEN_TESTE" > "$T/token.txt" )
 : > "$T/pedidos.log"
 python3 "$AQUI/servidor-https-local.py" --raiz "$R" --cert "$T/cert.pem" --chave "$T/chave.pem" --porta "$PORTA_SRV" \
-  --registro "$T/pedidos.log" --token-arquivo "$T/token.txt" --instaladores "$RAIZ" > "$T/servidor.out" 2>&1 &
+  --registro "$T/pedidos.log" --token-arquivo "$T/token.txt" --instaladores "$INST" > "$T/servidor.out" 2>&1 &
 PID_SRV=$!
 encerrar_tudo() {
   kill "$PID_SRV" 2>/dev/null
@@ -77,7 +79,7 @@ esperar 15 curl -fsS -o /dev/null "https://127.0.0.1:$PORTA_SRV/install.sh" || {
 
 instalar() {  # instalar <nome da saida> [opcoes do instalador...]
   SAIDA="$T/saidas/$1.txt"; shift
-  bash "$RAIZ/install.sh" "$@" > "$SAIDA" 2>&1 </dev/null; RC=$?
+  bash "$INST/install.sh" "$@" > "$SAIDA" 2>&1 </dev/null; RC=$?
 }
 responde()      { "$BIN" estado --json 2>/dev/null | grep -q '"http": 200'; }
 porta_fechada() { ! (exec 3<>"/dev/tcp/127.0.0.1/$PORTA_BRAIA") 2>/dev/null; }
@@ -112,7 +114,7 @@ echo "-- 3. modo local: inicia em primeiro plano"
 SAIDA="$T/saidas/03-iniciar.txt"
 # Com uma credencial de download no ambiente, como na variante de repositorio privado: ela nao pode
 # chegar ao motor (conferido na secao 14).
-GH_TOKEN="$TOKEN_TESTE" bash "$RAIZ/install.sh" --porta "$PORTA_BRAIA" > "$SAIDA" 2>&1 </dev/null &
+GH_TOKEN="$TOKEN_TESTE" bash "$INST/install.sh" --porta "$PORTA_BRAIA" > "$SAIDA" 2>&1 </dev/null &
 PID_INST=$!
 if esperar 60 responde; then ok "a Braia iniciou e responde em 127.0.0.1:$PORTA_BRAIA"; else nok "a Braia iniciou e responde" "veja $SAIDA"; fi
 esperar 15 test -s "$PROG/estado/ultima-partida.json"      # a tela e a marca saem logo depois da primeira resposta
@@ -173,7 +175,7 @@ confere "executavel instalado intacto" mesmo_bin
 : > "$T/vazou.txt"; : > "$T/amostrar"
 ( while [ -e "$T/amostrar" ]; do ps -eo args 2>/dev/null | grep -F -f "$T/token.txt" >> "$T/vazou.txt"; sleep 0.03; done ) &
 SAIDA="$T/saidas/08-com-credencial.txt"
-( unset BRAIA_URL_BASE; GH_TOKEN="$TOKEN_TESTE" bash "$RAIZ/install.sh" --versao "$V_ANT" --nao-iniciar > "$SAIDA" 2>&1 </dev/null ); RC=$?
+( unset BRAIA_URL_BASE; GH_TOKEN="$TOKEN_TESTE" bash "$INST/install.sh" --versao "$V_ANT" --nao-iniciar > "$SAIDA" 2>&1 </dev/null ); RC=$?
 rm -f "$T/amostrar"; sleep 0.2
 codigo "versao explicita ($V_ANT) com credencial no ambiente" 0
 confere "o executavel instalado agora informa $V_ANT" sh -c "'$BIN' versao | grep -qF ' $V_ANT '"
@@ -186,7 +188,7 @@ confere "a versao trocada fica guardada ao lado" test -x "$BIN.anterior"
 # quando (SIGPIPE com pipefail). Repete o caminho da API varias vezes para pegar qualquer volta dele.
 REPETICOES_OK=0
 for n in 1 2 3 4 5 6 7 8; do
-  ( unset BRAIA_URL_BASE; GH_TOKEN="$TOKEN_TESTE" bash "$RAIZ/install.sh" --versao "$V_ANT" --nao-iniciar > "$T/saidas/08-repeticao-$n.txt" 2>&1 </dev/null ) && REPETICOES_OK=$((REPETICOES_OK + 1))
+  ( unset BRAIA_URL_BASE; GH_TOKEN="$TOKEN_TESTE" bash "$INST/install.sh" --versao "$V_ANT" --nao-iniciar > "$T/saidas/08-repeticao-$n.txt" 2>&1 </dev/null ) && REPETICOES_OK=$((REPETICOES_OK + 1))
 done
 if [ "$REPETICOES_OK" = 8 ]; then ok "8 instalacoes seguidas pela API com credencial, todas com sucesso"; else nok "instalacoes seguidas pela API" "$REPETICOES_OK de 8 deram certo; veja $T/saidas/08-repeticao-*.txt"; fi
 
@@ -223,10 +225,10 @@ confere "instalacao anterior intacta apos artefatos incompativeis" intacto
 
 echo "-- 11. falha na partida devolve o executavel anterior"
 SAIDA="$T/saidas/11-preparo.txt"
-( unset BRAIA_URL_BASE; GH_TOKEN="$TOKEN_TESTE" bash "$RAIZ/install.sh" --versao "$V_ANT" --nao-iniciar > "$SAIDA" 2>&1 </dev/null ); RC=$?
+( unset BRAIA_URL_BASE; GH_TOKEN="$TOKEN_TESTE" bash "$INST/install.sh" --versao "$V_ANT" --nao-iniciar > "$SAIDA" 2>&1 </dev/null ); RC=$?
 codigo "preparo: voltar para a versao $V_ANT" 0
 SAIDA="$T/saidas/11-partida-falha.txt"
-MOTOR_SIMULADO_FALHA=cai bash "$RAIZ/install.sh" --porta "$PORTA_BRAIA" > "$SAIDA" 2>&1 </dev/null; RC=$?
+MOTOR_SIMULADO_FALHA=cai bash "$INST/install.sh" --porta "$PORTA_BRAIA" > "$SAIDA" 2>&1 </dev/null; RC=$?
 codigo "a versao nova nao inicia: o instalador devolve o codigo do braia" 20
 tem_texto "o resumo informa que NAO iniciou" "iniciou com sucesso: NAO"
 tem_texto "informa que o executavel anterior foi restaurado" "foi restaurado e continua valendo"
@@ -236,18 +238,18 @@ instalar 11-volta --nao-iniciar
 codigo "instalar de novo a versao atual depois da falha" 0
 
 echo "-- 12. limites e uso"
-SAIDA="$T/saidas/12-http.txt"; BRAIA_URL_BASE="http://127.0.0.1:$PORTA_SRV/releases/download" bash "$RAIZ/install.sh" --nao-iniciar > "$SAIDA" 2>&1 </dev/null; RC=$?
+SAIDA="$T/saidas/12-http.txt"; BRAIA_URL_BASE="http://127.0.0.1:$PORTA_SRV/releases/download" bash "$INST/install.sh" --nao-iniciar > "$SAIDA" 2>&1 </dev/null; RC=$?
 codigo "endereco sem HTTPS e recusado" 2
 tem_texto "explica a recusa" "so HTTPS"
 instalar 12-modo --modo outro;  codigo "modo invalido" 2
 instalar 12-versao --versao abc; codigo "versao invalida" 2
 SAIDA="$T/saidas/12-ambiente.txt"; CASA3="$T/casa3"; mkdir -p "$CASA3"
-HOME="$CASA3" BRAIA_SEM_PATH=1 BRAIA_PORTA=1 bash "$RAIZ/install.sh" --nao-iniciar > "$SAIDA" 2>&1 </dev/null; RC=$?
+HOME="$CASA3" BRAIA_SEM_PATH=1 BRAIA_PORTA=1 bash "$INST/install.sh" --nao-iniciar > "$SAIDA" 2>&1 </dev/null; RC=$?
 codigo "BRAIA_PORTA do ambiente e lida (porta invalida e recusada)" 2
-HOME="$CASA3" BRAIA_SEM_PATH=1 bash "$RAIZ/install.sh" --nao-iniciar > "$SAIDA" 2>&1 </dev/null; RC=$?
+HOME="$CASA3" BRAIA_SEM_PATH=1 bash "$INST/install.sh" --nao-iniciar > "$SAIDA" 2>&1 </dev/null; RC=$?
 codigo "BRAIA_SEM_PATH=1 instala" 0
 nega "BRAIA_SEM_PATH=1 nao mexe no arquivo do terminal" grep -qsF "braia (instalador)" "$CASA3/.bashrc"
-HOME="$CASA3" bash "$RAIZ/install.sh" --desinstalar --apagar-dados > "$T/saidas/12-ambiente-remover.txt" 2>&1 </dev/null
+HOME="$CASA3" bash "$INST/install.sh" --desinstalar --apagar-dados > "$T/saidas/12-ambiente-remover.txt" 2>&1 </dev/null
 if [ "$(id -u)" != 0 ]; then
   instalar 12-servidor-sem-root --modo servidor
   codigo "modo servidor sem elevacao e recusado antes de qualquer mudanca" 10
@@ -257,14 +259,14 @@ fi
 echo "-- 13. outro 'braia' ja existente nao e substituido"
 CASA2="$T/casa2"; mkdir -p "$CASA2" "$T/outro"; printf '#!/bin/sh\necho outro-braia\n' > "$T/outro/braia"; chmod +x "$T/outro/braia"
 SAIDA="$T/saidas/13-colisao.txt"
-HOME="$CASA2" PATH="$T/outro:$PATH" bash "$RAIZ/install.sh" --nao-iniciar > "$SAIDA" 2>&1 </dev/null; RC=$?
+HOME="$CASA2" PATH="$T/outro:$PATH" bash "$INST/install.sh" --nao-iniciar > "$SAIDA" 2>&1 </dev/null; RC=$?
 codigo "instala mesmo havendo outro 'braia' na maquina" 0
 tem_texto "avisa que o outro foi mantido" "ele foi mantido. Use o caminho completo:"
 nega "nao criou um segundo 'braia' em ~/.local/bin" test -e "$CASA2/.local/bin/braia"
 confere "o outro 'braia' continua sendo o que responde" sh -c "[ \"\$(PATH='$T/outro:$PATH' braia)\" = outro-braia ]"
 if [ "$SIS" = macos ]; then B2="$CASA2/Library/Application Support/braia"; else B2="$CASA2/.local/share/braia"; fi
 confere "o comando desta instalacao funciona pelo caminho completo" sh -c "'$B2/bin/braia' --help | grep -q 'braia iniciar'"
-HOME="$CASA2" bash "$RAIZ/install.sh" --desinstalar --apagar-dados > "$T/saidas/13-remover.txt" 2>&1 </dev/null
+HOME="$CASA2" bash "$INST/install.sh" --desinstalar --apagar-dados > "$T/saidas/13-remover.txt" 2>&1 </dev/null
 
 echo "-- 14. credenciais fora das telas e dos registros; so os enderecos esperados"
 TOKEN_SRV="$(sed -n 's/^HERMES_DASHBOARD_SESSION_TOKEN=//p' "$CONF/servidor.env" | tr -d '"')"
@@ -280,7 +282,7 @@ nega "nenhuma partida do motor recebeu a credencial de download" grep -rqF "cred
 ESPERADOS='^/(install\.sh|releases/download/v[0-9.]+/(SHA256SUMS\.txt|braia-[0-9.]+-[a-z]+-[a-z0-9]+)|api/repos/[^/]+/[^/]+/releases(/tags/v[0-9.]+|/assets/[0-9]+|\?per_page=100))$'
 FORA="$(awk '{print $3}' "$T/pedidos.log" | grep -Ev "$ESPERADOS" | sort -u | tr '\n' ' ')"
 if [ -z "$FORA" ]; then ok "todos os $(wc -l < "$T/pedidos.log" | tr -d ' ') pedidos foram aos enderecos esperados"; else nok "pedidos fora do esperado" "$FORA"; fi
-URLS="$(grep -v '^[[:space:]]*#' "$RAIZ/install.sh" | grep -oE "https?://[A-Za-z0-9./_-]+" | sed 's#\(https\{0,1\}://[^/]*\).*#\1#' | sort -u | tr '\n' ' ')"
+URLS="$(grep -v '^[[:space:]]*#' "$INST/install.sh" | grep -oE "https?://[A-Za-z0-9./_-]+" | sed 's#\(https\{0,1\}://[^/]*\).*#\1#' | sort -u | tr '\n' ' ')"
 if [ "$URLS" = "https://api.github.com https://github.com " ]; then ok "o codigo do install.sh so cita github.com e api.github.com"; else nok "enderecos citados no install.sh" "$URLS"; fi
 
 echo "-- 15. desinstalacao"
@@ -308,7 +310,7 @@ chmod +x "$AQUI/app-simulado.py"
 cliente() {  # cliente <nome da saida> [opcoes do instalador...]   (sem terminal: BRAIA_NAO_INTERATIVO=1)
   SAIDA="$T/saidas/$1.txt"; shift
   env -u BRAIA_MODO -u BRAIA_PRIMEIRO_PLANO HOME="$CASA4" BRAIA_NAO_INTERATIVO=1 BRAIA_SEM_PATH=1 BRAIA_APP_EXE="$AQUI/app-simulado.py" \
-    BRAIA_APP_DADOS="$DADOS_APP" APP_SIMULADO_SEGUNDOS=900 bash "$RAIZ/install.sh" "$@" > "$SAIDA" 2>&1 </dev/null; RC=$?
+    BRAIA_APP_DADOS="$DADOS_APP" APP_SIMULADO_SEGUNDOS=900 bash "$INST/install.sh" "$@" > "$SAIDA" 2>&1 </dev/null; RC=$?
 }
 braia4() { env -u BRAIA_MODO -u BRAIA_PRIMEIRO_PLANO HOME="$CASA4" BRAIA_NAO_INTERATIVO=1 BRAIA_APP_EXE="$AQUI/app-simulado.py" BRAIA_APP_DADOS="$DADOS_APP" APP_SIMULADO_SEGUNDOS=900 "$BIN4" "$@"; }
 responde4()      { braia4 estado --json 2>/dev/null | grep -q '"http": 200'; }

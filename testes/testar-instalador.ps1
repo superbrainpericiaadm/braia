@@ -25,6 +25,8 @@ $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 $Aqui = $PSScriptRoot
 $Raiz = Split-Path -Parent $Aqui
+# instaladores testados (padrao: os da raiz). O fluxo do executavel `braia` aponta para testes\legado\.
+$Inst = if ($env:BRAIA_INSTALADORES) { $env:BRAIA_INSTALADORES } else { $Raiz }
 $Atual = (Resolve-Path -LiteralPath $Atual).Path
 $Anterior = (Resolve-Path -LiteralPath $Anterior).Path
 if (-not $Pasta) { $Pasta = Join-Path $env:TEMP ('braia-bancada-' + [IO.Path]::GetRandomFileName().Replace('.', '')) }
@@ -125,7 +127,7 @@ $Pedidos = Join-Path $T 'pedidos.log'; [IO.File]::WriteAllText($Pedidos, '')
 $Srv = "https://127.0.0.1:$PortaSrv"
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $Python; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-$psi.Arguments = "`"$Aqui\servidor-https-local.py`" --raiz `"$R`" --cert `"$Cert`" --chave `"$Chave`" --porta $PortaSrv --registro `"$Pedidos`" --token-arquivo `"$T\token.txt`" --instaladores `"$Raiz`""
+$psi.Arguments = "`"$Aqui\servidor-https-local.py`" --raiz `"$R`" --cert `"$Cert`" --chave `"$Chave`" --porta $PortaSrv --registro `"$Pedidos`" --token-arquivo `"$T\token.txt`" --instaladores `"$Inst`""
 $ProcSrv = [System.Diagnostics.Process]::Start($psi)
 
 # Confianca no certificado de teste, valida so dentro de cada PowerShell filho (nada e instalado na maquina).
@@ -498,7 +500,7 @@ try {
   $caminhos = @(Get-Content -LiteralPath $Pedidos | ForEach-Object { ($_ -split ' ')[2] })
   $fora = @($caminhos | Where-Object { $_ -notmatch $esperados } | Sort-Object -Unique)
   if ($fora.Count -eq 0) { Ok "todos os $($caminhos.Count) pedidos foram aos enderecos esperados" } else { Nok 'pedidos fora do esperado' ($fora -join ' ') }
-  $urls = @(Get-Content -LiteralPath (Join-Path $Raiz 'install.ps1') | Where-Object { $_ -notmatch '^\s*#' } | ForEach-Object { [regex]::Matches($_, 'https?://[A-Za-z0-9.-]+') | ForEach-Object { $_.Value } } | Sort-Object -Unique)
+  $urls = @(Get-Content -LiteralPath (Join-Path $Inst 'install.ps1') | Where-Object { $_ -notmatch '^\s*#' } | ForEach-Object { [regex]::Matches($_, 'https?://[A-Za-z0-9.-]+') | ForEach-Object { $_.Value } } | Sort-Object -Unique)
   # Fora do GitHub, o instalador so fala com a propria maquina (espera o servidor local para abrir o aplicativo de mesa).
   $urls = @($urls | Where-Object { $_ -ne 'http://127.0.0.1' })
   if (($urls -join ' ') -eq 'https://api.github.com https://github.com') { Ok 'o codigo do install.ps1 so cita github.com, api.github.com e a propria maquina' } else { Nok 'enderecos citados no install.ps1' ($urls -join ' ') }
