@@ -31,8 +31,8 @@
     "versao": "0.1.0-rc.1"
   },
   "imagens": {
-    "contadora": "ghcr.io/superbrainpericiaadm/braia-contadora@sha256:PREENCHER-PELO-FLUXO",
-    "engenheira": "ghcr.io/superbrainpericiaadm/braia-engenheira@sha256:PREENCHER-PELO-FLUXO",
-    "pericial": "ghcr.io/superbrainpericiaadm/braia-pericial@sha256:PREENCHER-PELO-FLUXO"
+    "contadora": "ghcr.io/superbrainpericiaadm/braia-contadora@sha256:ac2913d023f4fb8554a9114514476d1a558519827e91c9bede45c318e90f62ad",
+    "engenheira": "ghcr.io/superbrainpericiaadm/braia-engenheira@sha256:e93768834815fd8783bf389518147d9b74a77bf065c57ba6f60878a9172fd61d",
+    "pericial": "ghcr.io/superbrainpericiaadm/braia-pericial@sha256:04c84dea5120721ab3c7eba5507a7a9829cc690aa3f4d41d07279e344c418263"
   }
 }
