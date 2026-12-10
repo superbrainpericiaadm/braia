@@ -37,6 +37,36 @@ def mesclar(base: dict, extra: dict) -> dict:
     return base
 
 
+
+class _RuamelSafe:
+    """PyYAML nao vem na imagem Docker do motor (so ruamel.yaml): mesma interface minima."""
+    def __init__(self, ruamel_yaml):
+        self._y = ruamel_yaml.YAML(typ="safe", pure=True)
+        self._y.default_flow_style = False
+        self._y.allow_unicode = True
+
+    def safe_load(self, texto):
+        return self._y.load(texto)
+
+    def safe_dump(self, dados, allow_unicode=True, sort_keys=False):
+        import io
+        buf = io.StringIO()
+        self._y.dump(dados, buf)
+        return buf.getvalue()
+
+
+def _yaml():
+    try:
+        import yaml
+        return yaml
+    except ImportError:
+        pass
+    try:
+        import ruamel.yaml as ry
+        return _RuamelSafe(ry)
+    except ImportError:
+        return None
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pacote", required=True, type=Path)
@@ -80,10 +110,7 @@ def main() -> int:
         shutil.copyfile(a.plugin / "plugin.js", plug / "plugin.js")
 
     # 4/5. skin e config
-    try:
-        import yaml
-    except ImportError:
-        yaml = None
+    yaml = _yaml()
     cfg_p = home / "config.yaml"
     if yaml is not None:
         cfg = (yaml.safe_load(cfg_p.read_text(encoding="utf-8")) if cfg_p.exists() else None) or {}
