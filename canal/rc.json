@@ -2,8 +2,8 @@
   "_": "Canal da SuperBrain (Fase 7 D / Fase 9). O instalador e o `braia atualizar` so aplicam o que estiver aqui. rc = release candidata (rascunho); producao.json so a SuperBrain publica depois do relatorio.",
   "canal": "rc",
   "versao": "0.5.0-rc.1",
-  "licencas_url": "https://licencas.PREENCHER-DOMINIO-SUPERBRAIN",
-  "downloads_url": "https://downloads.PREENCHER-DOMINIO-SUPERBRAIN",
+  "licencas_url": "https://licencas.superbrainpericia.com.br",
+  "downloads_url": "https://downloads.superbrainpericia.com.br",
   "github_espelho": "https://github.com/superbrainpericiaadm/braia/releases/download",
   "motor": {
     "repositorio": "https://github.com/superbrainpericiaadm/braia-motor.git",
