@@ -35,13 +35,17 @@ for p in contadora engenheira pericial advogada; do
     if [ -n "$win" ]; then
       eval "$(xdotool getwindowgeometry --shell "$win" 2>/dev/null)"
       xdotool windowactivate --sync "$win" 2>/dev/null
-      xdotool mousemove --window "$win" $((WIDTH*308/1000)) $((HEIGHT*670/1000)) click 1 2>/dev/null
+      xdotool mousemove --window "$win" $((WIDTH*308/1000)) $((HEIGHT*670/1000)) click 1 2>/dev/null; sleep 2
+      xdotool mousemove --window "$win" $((WIDTH*308/1000)) $((HEIGHT*636/1000)) click 1 2>/dev/null
       echo "clique no assistente de provedor: janela ${WIDTH}x${HEIGHT}" >> "$SAIDA/$p-$tema.log"
     fi
     sleep 5
-    if [ "$tema" = claro ] && [ -n "$win" ]; then   # o aplicativo abre no modo do sistema (escuro no Xvfb): alterna para claro com o atalho do proprio aplicativo (Shift+X), fora do campo de texto
-      xdotool mousemove --window "$win" $((WIDTH*500/1000)) $((HEIGHT*300/1000)) click 1 2>/dev/null; sleep 1
-      xdotool key --window "$win" shift+x 2>/dev/null; sleep 4
+    if [ "$tema" = claro ] && [ -n "$win" ]; then
+      # modo CLARO escolhido pelo proprio aplicativo: Configuracoes (engrenagem) > Appearance > Theme > Light (posicoes relativas da janela)
+      cl() { xdotool mousemove --window "$win" $((WIDTH*$1/1000)) $((HEIGHT*$2/1000)) click 1 2>/dev/null; sleep 3; }
+      cl 842 18; cl 130 283; cl 130 216; cl 777 137
+      import -display :99 -window root "$SAIDA/layout-$p-$tema-configuracao-tema.png" >/dev/null 2>&1
+      xdotool key --window "$win" Escape 2>/dev/null; sleep 4
     fi
     import -display :99 -window root "$SAIDA/layout-$p-$tema.png" >/dev/null 2>&1
     if grep -q "$esperado" <<<"$titulos"; then r=OK; else r=ERRO; falhas=$((falhas+1)); fi
