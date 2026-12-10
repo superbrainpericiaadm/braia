@@ -22,7 +22,8 @@ set -euo pipefail
 
 BRAIA_REF="${BRAIA_REF:-main}"                       # ramo/etiqueta do repositorio braia (canal e roteiros)
 BRAIA_CANAL="${BRAIA_CANAL:-producao}"               # producao | rc
-RAW="https://raw.githubusercontent.com/superbrainpericiaadm/braia/$BRAIA_REF"
+RAW="${BRAIA_RAW:-https://raw.githubusercontent.com/superbrainpericiaadm/braia/$BRAIA_REF}"   # BRAIA_RAW: so para teste
+PREFIXO="${BRAIA_PREFIXO:-braia}"                    # nome do conteiner/servico; testes usam teste
 DIR="${BRAIA_DIR:-$HOME/.braia}"
 CACHE="$DIR/cache"; LOG="$DIR/logs/instalar-$(date +%Y%m%d-%H%M%S).log"
 PRODUTO=""; MODO=""; LICENCA=""; CLIENTE=""; VPS=""; NOME="$(hostname 2>/dev/null || echo computador)"; PORTA=""
@@ -99,7 +100,7 @@ api() { # api ROTA JSON
 ativar() { # ativar TIPO
   local r msg
   r="$(api /v1/ativar "{\"chave\":\"$LICENCA\",\"maquina_id\":\"$(id_maquina)\",\"nome\":\"$NOME\",\"produto\":\"$PRODUTO\",\"tipo\":\"$1\"}")" || fail "servico de licencas fora do ar; tente de novo em instantes"
-  if ! printf '%s' "$r" | grep -q '"ok":true'; then msg="$(jcampo "$r" mensagem)"; fail "${msg:-ativacao recusada: $r}"; fi
+  if ! printf '%s' "$r" | grep -q '"ok": *true'; then msg="$(jcampo "$r" mensagem)"; fail "${msg:-ativacao recusada: $r}"; fi
   umask 077; printf '%s\n' "$r" > "$DIR/licenca.json"; printf '%s\n' "$LICENCA" > "$DIR/chave"
   say "licenca ok: $(printf '%s' "$r" | sed -n 's/.*"usadas":\([0-9]*\).*/\1/p') de $(printf '%s' "$r" | sed -n 's/.*"limite":\([0-9a-z]*\).*/\1/p') computadores em uso"
 }
@@ -184,23 +185,27 @@ modo_cliente() {
   # produto.json vem do proprio servidor (a Braia da VPS e a fonte); a marca e aplicada no app local
   etapa "lendo a Braia que ja existe na VPS $VPS"
   [ -f "$HOME/.ssh/braia_ed25519" ] || ssh-keygen -q -t ed25519 -N '' -C "braia-$NOME" -f "$HOME/.ssh/braia_ed25519"
-  porta_remota="$(ssh -o BatchMode=yes -o ConnectTimeout=15 "$VPS" "cat /srv/braia/$CLIENTE/porta" 2>>"$LOG")" || {
+  # o usuario de tunel nao tem shell: o unico comando que ele aceita e "braia-info" (porta, produto, token do app)
+  local SSHK=(ssh -i "$HOME/.ssh/braia_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new)
+  ( umask 077; "${SSHK[@]}" "$VPS" braia-info > "$DIR/vps-info.json" 2>>"$LOG" ) && grep -q '"porta"' "$DIR/vps-info.json" || {
+    rm -f "$DIR/vps-info.json"
     say "ACAO DO TECNICO: autorize este computador na VPS (uma vez), como root la:"
     say "  braia servidor autorizar --cliente $CLIENTE --chave '$(cat "$HOME/.ssh/braia_ed25519.pub")'"
     fail "sem acesso ao tunel ainda; rode de novo depois de autorizar"; }
-  ssh -o BatchMode=yes "$VPS" "cat /srv/braia/$CLIENTE/produto.json" > "$DIR/produto.json" 2>>"$LOG" || fail "nao achei a Braia do cliente $CLIENTE na VPS"
+  porta_remota="$(jget "$DIR/vps-info.json" porta)"
+  jget "$DIR/vps-info.json" produto > "$DIR/produto.json"
   marca_no_app "$home"
   etapa "criando o tunel SSH (127.0.0.1:$porta_local -> VPS 127.0.0.1:$porta_remota) como servico do usuario"
   tunel_servico "$porta_local" "$porta_remota"
   # conexao do aplicativo: gateway remoto pelo tunel
   local dados; dados="$( [ "$SO" = macos ] && echo "$HOME/Library/Application Support/Braia" || echo "${XDG_CONFIG_HOME:-$HOME/.config}/Braia")"
-  local tok; tok="$(ssh -o BatchMode=yes "$VPS" "cat /srv/braia/$CLIENTE/token-app" 2>>"$LOG")" || fail "nao li o token do aplicativo na VPS"
+  local tok; tok="$(jget "$DIR/vps-info.json" token)"; rm -f "$DIR/vps-info.json"
   mkdir -p "$dados"; ( umask 077; printf '{"mode":"remote","remote":{"url":"http://127.0.0.1:%s","label":"%s","authMode":"token","token":{"encoding":"plain","value":"%s"}},"profiles":{}}\n' "$porta_local" "$(nome_produto)" "$tok" > "$dados/connection.json" )
   instalar_app
 }
 
 tunel_servico() { # PORTA_LOCAL PORTA_REMOTA
-  local cmd="ssh -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -i $HOME/.ssh/braia_ed25519 -L 127.0.0.1:$1:127.0.0.1:$2 $VPS"
+  local cmd="ssh -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o BatchMode=yes -o IdentitiesOnly=yes -i $HOME/.ssh/braia_ed25519 -L 127.0.0.1:$1:127.0.0.1:$2 $VPS"
   if [ "$SO" = macos ]; then
     local pl="$HOME/Library/LaunchAgents/br.com.superbrain.braia.tunel.plist"; mkdir -p "$(dirname "$pl")"
     cat > "$pl" <<PL
@@ -220,29 +225,46 @@ PL
 modo_servidor() {
   [ "$(id -u)" = 0 ] || fail "modo servidor roda como root na VPS"
   command -v docker >/dev/null || { etapa "instalando o Docker"; curl -fsSL https://get.docker.com | sh >>"$LOG" 2>&1; }
+  docker compose version >/dev/null 2>&1 || { etapa "instalando o docker compose"
+    if command -v apt-get >/dev/null; then DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-compose-v2 >>"$LOG" 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-compose-plugin >>"$LOG" 2>&1
+    elif command -v dnf >/dev/null; then dnf install -y -q docker-compose-plugin >>"$LOG" 2>&1; fi
+    docker compose version >/dev/null 2>&1 || fail "nao consegui instalar o docker compose"; }
   [ -n "$CLIENTE" ] || fail "--cliente codigo-do-cliente e obrigatorio no modo servidor"
   local r; r="$(api /v1/servidor "{\"chave\":\"$LICENCA\",\"produto\":\"$PRODUTO\",\"cliente\":\"$CLIENTE\"}")"
-  printf '%s' "$r" | grep -q '"ok":true' || fail "$(jcampo "$r" mensagem)"
+  printf '%s' "$r" | grep -q '"ok": *true' || fail "$(jcampo "$r" mensagem)"
   local base="/srv/braia/$CLIENTE" img porta
   img="$(jget "$DIR/canal.json" "imagens.$PRODUTO")"; case "$img" in *@sha256:*PREENCHER*|"") fail "o canal $BRAIA_CANAL ainda nao tem imagem liberada para $PRODUTO";; *@sha256:*) ;; *) fail "imagem sem digest no canal: $img";; esac
   mkdir -p "$base"; chmod 700 "$base"
-  porta="${PORTA:-$(cat "$base/porta" 2>/dev/null || echo $(( 59300 + $(ls /srv/braia | wc -l) )))}"
+  porta="${PORTA:-$(cat "$base/porta" 2>/dev/null || true)}"
+  if [ -z "$porta" ]; then porta=59300; while ss -ltn 2>/dev/null | grep -q "[:.]$porta " || grep -qx "$porta" /srv/braia/*/porta 2>/dev/null; do porta=$((porta+1)); done; fi
   printf '%s\n' "$porta" > "$base/porta"
   # token do aplicativo = HERMES_DASHBOARD_SESSION_TOKEN (o app em modo "token" manda X-Hermes-Session-Token;
   # aceito so com painel em loopback + HERMES_DESKTOP=1, ver docker-compose.modelo.yml). So nesta pasta (700).
   [ -f "$base/token-app" ] || ( umask 077; head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40 > "$base/token-app" )
   [ -f "$base/segredos.env" ] || ( umask 077; printf 'HERMES_DASHBOARD_SESSION_TOKEN=%s\n' "$(cat "$base/token-app")" > "$base/segredos.env" )
-  curl -fsSL "$RAW/servidor/docker-compose.modelo.yml" | sed "s|<cliente>|$CLIENTE|g; s|ghcr.io/superbrainpericiaadm/braia-<produto>@sha256:<digest-liberado-pela-superbrain>|$img|; s|<porta-do-cliente>|$porta|g" > "$base/docker-compose.yml"
+  curl -fsSL "$RAW/servidor/docker-compose.modelo.yml" | sed "s|braia-<cliente>|$PREFIXO-$CLIENTE|g; s|<cliente>|$CLIENTE|g; s|ghcr.io/superbrainpericiaadm/braia-<produto>@sha256:<digest-liberado-pela-superbrain>|$img|; s|<porta-do-cliente>|$porta|g" > "$base/docker-compose.yml"
   if [ -n "${BRAIA_GHCR_TOKEN:-}" ]; then printf '%s' "$BRAIA_GHCR_TOKEN" | docker login ghcr.io -u "${BRAIA_GHCR_USUARIO:-superbrainpericiaadm}" --password-stdin >/dev/null; fi
   etapa "subindo a Braia $PRODUTO do cliente $CLIENTE (imagem por digest)"
   ( cd "$base" && docker compose pull -q && docker compose up -d ) >>"$LOG" 2>&1 || fail "docker compose falhou; veja $LOG"
-  for i in $(seq 1 60); do docker exec "braia-$CLIENTE" test -f /opt/data/.braia-produto.json 2>/dev/null && break; sleep 3; done
-  docker exec "braia-$CLIENTE" cat /opt/data/produto.json > "$base/produto.json"
-  id "braia-tunel-$CLIENTE" >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin "braia-tunel-$CLIENTE"
+  for i in $(seq 1 60); do docker exec "$PREFIXO-$CLIENTE" test -f /opt/data/.braia-produto.json 2>/dev/null && break; sleep 3; done
+  docker exec "$PREFIXO-$CLIENTE" cat /opt/data/produto.json > "$base/produto.json"
+  id "braia-tunel-$CLIENTE" >/dev/null 2>&1 || useradd -m -s /bin/sh "braia-tunel-$CLIENTE"   # shell valido so para o ForceCommand rodar; sem TTY e sem outro comando
+  usermod -s /bin/sh "braia-tunel-$CLIENTE"
   install -d -m 700 -o "braia-tunel-$CLIENTE" "/home/braia-tunel-$CLIENTE/.ssh"
-  printf 'Match User braia-tunel-%s\n    ForceCommand /usr/sbin/nologin\n    PermitTTY no\n    X11Forwarding no\n    AllowAgentForwarding no\n    AllowTcpForwarding local\n    PermitOpen 127.0.0.1:%s\n' "$CLIENTE" "$porta" > "/etc/ssh/sshd_config.d/braia-$CLIENTE.conf"
+  # info para o computador (so quem tem a chave autorizada le): dono = usuario do tunel, 400
+  ( umask 077; printf '{"porta":%s,"token":"%s","produto":%s}\n' "$porta" "$(cat "$base/token-app")" "$(cat "$base/produto.json")" > "/home/braia-tunel-$CLIENTE/braia-info.json" )
+  chown "braia-tunel-$CLIENTE" "/home/braia-tunel-$CLIENTE/braia-info.json"; chmod 400 "/home/braia-tunel-$CLIENTE/braia-info.json"
+  install -d -m 755 /usr/local/lib/braia
+  cat > /usr/local/lib/braia/tunel-comando <<'TC'
+#!/bin/sh
+# ForceCommand do usuario de tunel da Braia: sem shell; so "braia-info" (dados de conexao do aplicativo).
+if [ "${SSH_ORIGINAL_COMMAND:-}" = braia-info ]; then exec cat "$HOME/braia-info.json"; fi
+echo "This account is currently not available."; exit 1
+TC
+  chmod 755 /usr/local/lib/braia/tunel-comando
+  printf 'Match User braia-tunel-%s\n    ForceCommand /usr/local/lib/braia/tunel-comando\n    PermitTTY no\n    X11Forwarding no\n    AllowAgentForwarding no\n    AllowTcpForwarding local\n    PermitOpen 127.0.0.1:%s\n' "$CLIENTE" "$porta" > "/etc/ssh/sshd_config.d/braia-$CLIENTE.conf"
   sshd -t && (systemctl reload ssh 2>/dev/null || systemctl reload sshd)
-  ( crontab -l 2>/dev/null | grep -v "braia-backup-$CLIENTE"; echo "30 3 * * * mkdir -p /srv/braia/backup && docker run --rm -v braia-$CLIENTE-dados:/d -v /srv/braia/backup:/b alpine tar czf /b/$CLIENTE-\$(date +\\%F).tgz -C /d . # braia-backup-$CLIENTE" ) | crontab -
+  { crontab -l 2>/dev/null | grep -v "braia-backup-$CLIENTE" || true; echo "30 3 * * * mkdir -p /srv/braia/backup && docker run --rm -v $PREFIXO-$CLIENTE-dados:/d -v /srv/braia/backup:/b alpine tar czf /b/$CLIENTE-\$(date +\\%F).tgz -C /d . # braia-backup-$CLIENTE"; } | crontab -
   say "pronto na VPS. Para cada computador: braia conectar --vps braia-tunel-$CLIENTE@<ip> --licenca CHAVE --cliente $CLIENTE"
 }
 
@@ -263,7 +285,13 @@ relatorio() {
   local h="${HERMES_HOME:-$HOME/.hermes}"
   [ -f "$h/.braia-produto.json" ] && echo "pacote aplicado: $(cat "$h/.braia-produto.json")"
   [ -f "$h/hermes-agent/install-stamp.json" ] && echo "install-stamp: $(sed 's/"commit": *"\([0-9a-f]\{12\}\)[0-9a-f]*"/"commit": "\1"/' "$h/hermes-agent/install-stamp.json")"
-  [ -d "$h/skills" ] && echo "skills carregadas: $(find "$h/skills" -name SKILL.md | wc -l | tr -d ' ')"
+  if [ "${modo:-}" = servidor ]; then
+    local c="${PREFIXO}-${cliente:-}"
+    echo "servico $c: $(docker ps --filter "name=^$c\$" --format '{{.Status}}' 2>/dev/null || echo '?')  porta: $(cat "/srv/braia/${cliente:-x}/porta" 2>/dev/null)"
+    echo "pacote aplicado: $(docker exec "$c" cat /opt/data/.braia-produto.json 2>/dev/null)"
+    echo "skills carregadas: $(docker exec "$c" sh -c 'find /opt/data/skills -name SKILL.md | wc -l' 2>/dev/null)"
+    echo "imagem: $(docker inspect "$c" --format '{{.Config.Image}}' 2>/dev/null | sed 's/@sha256:\(.\{12\}\).*/@sha256:\1…/')"
+  elif [ -d "$h/skills" ]; then echo "skills carregadas: $(find "$h/skills" -name SKILL.md | wc -l | tr -d ' ')"; fi
   [ -f "$DIR/licenca.json" ] && { local r; r="$(api /v1/status "{\"token\":\"$(token)\"}" 2>/dev/null || true)"; echo "licenca: plano $(jcampo "$r" plano), $(printf '%s' "$r" | sed -n 's/.*"usadas":\([0-9]*\).*/\1/p') de $(printf '%s' "$r" | sed -n 's/.*"limite":\([0-9a-z]*\).*/\1/p') vagas"; }
   [ "${modo:-}" = cliente ] && { nc -z 127.0.0.1 59250 2>/dev/null && echo "tunel SSH: respondendo" || echo "tunel SSH: NAO responde (ver $DIR/logs/tunel.log)"; }
   echo "(sem segredos: chave, token, senhas e .env nunca aparecem aqui)"
@@ -281,7 +309,7 @@ remover() {
 }
 
 atualizar() {
-  [ -f "$DIR/instalacao.conf" ] && . "$DIR/instalacao.conf"; BRAIA_CANAL="${canal:-producao}"; BRAIA_REF="${ref:-main}"; RAW="https://raw.githubusercontent.com/superbrainpericiaadm/braia/$BRAIA_REF"
+  [ -f "$DIR/instalacao.conf" ] && . "$DIR/instalacao.conf"; BRAIA_CANAL="${canal:-producao}"; BRAIA_REF="${ref:-main}"; RAW="${BRAIA_RAW:-https://raw.githubusercontent.com/superbrainpericiaadm/braia/$BRAIA_REF}"
   local antes="$(jget "$DIR/canal.json" versao 2>/dev/null || echo ?)"; canal
   local depois="$(jget "$DIR/canal.json" versao)"
   [ "$antes" = "$depois" ] && { say "ja esta na versao liberada pela SuperBrain ($depois)"; return 0; }
@@ -297,8 +325,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --produto) PRODUTO="$2"; shift ;; --modo) MODO="$2"; shift ;; --licenca) LICENCA="$2"; shift ;;
     --cliente) CLIENTE="$2"; shift ;; --vps) VPS="$2"; shift ;; --nome) NOME="$2"; shift ;; --porta) PORTA="$2"; shift ;;
-    --canal) BRAIA_CANAL="$2"; RAW="https://raw.githubusercontent.com/superbrainpericiaadm/braia/$BRAIA_REF"; shift ;;
-    --ref) BRAIA_REF="$2"; RAW="https://raw.githubusercontent.com/superbrainpericiaadm/braia/$BRAIA_REF"; shift ;;
+    --canal) BRAIA_CANAL="$2"; shift ;;
+    --ref) BRAIA_REF="$2"; RAW="${BRAIA_RAW:-https://raw.githubusercontent.com/superbrainpericiaadm/braia/$BRAIA_REF}"; shift ;;
     --chave) CHAVE_PUB="$2"; shift ;;
     status|liberar|autorizar) ACAO="$1" ;;
     -h|--help) sed -n '2,22p' "$0" 2>/dev/null || true; exit 0 ;;

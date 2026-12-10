@@ -135,17 +135,19 @@ function ModoCliente {
   $k = Join-Path $env:USERPROFILE '.ssh\braia_ed25519'
   if (-not (Test-Path $k)) { New-Item -ItemType Directory -Force -Path (Split-Path $k) | Out-Null; & ssh-keygen.exe -q -t ed25519 -N '""' -C "braia-$Nome" -f $k }
   Etapa "lendo a Braia que ja existe na VPS $Vps"
-  $porta = & ssh.exe -i $k -o BatchMode=yes -o ConnectTimeout=15 $Vps "cat /srv/braia/$Cliente/porta" 2>>$Log
-  if ($LASTEXITCODE -ne 0) {
+  # o usuario de tunel nao tem shell: o unico comando aceito e "braia-info" (porta, produto, token do app)
+  $info = & ssh.exe -i $k -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new $Vps braia-info 2>>$Log
+  if ($LASTEXITCODE -ne 0 -or -not ("$info" -match '"porta"')) {
     Say 'ACAO DO TECNICO: autorize este computador na VPS (uma vez), como root la:'
     Say ("  braia servidor autorizar --cliente $Cliente --chave '" + (Get-Content "$k.pub") + "'")
     Fail 'sem acesso ao tunel ainda; rode de novo depois de autorizar'
   }
-  & ssh.exe -i $k -o BatchMode=yes $Vps "cat /srv/braia/$Cliente/produto.json" > (Join-Path $Dir 'produto.json')
-  $tok = & ssh.exe -i $k -o BatchMode=yes $Vps "cat /srv/braia/$Cliente/token-app"
+  $vi = ("$info" | ConvertFrom-Json)
+  $porta = "$($vi.porta)"; $tok = $vi.token
+  Set-Content -Path (Join-Path $Dir 'produto.json') -Value ($vi.produto | ConvertTo-Json -Depth 6) -Encoding UTF8
   MarcaNoApp
   Etapa "criando o tunel SSH (127.0.0.1:59250 -> VPS 127.0.0.1:$porta) que sobe com o Windows"
-  $cmd = "ssh.exe -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o BatchMode=yes -i `"$k`" -L 127.0.0.1:59250:127.0.0.1:$($porta.Trim()) $Vps"
+  $cmd = "ssh.exe -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -o BatchMode=yes -o IdentitiesOnly=yes -i `"$k`" -L 127.0.0.1:59250:127.0.0.1:$($porta.Trim()) $Vps"
   $vbs = Join-Path $Dir 'bin\tunel.vbs'
   Set-Content -Path $vbs -Encoding ASCII -Value ("Set s = CreateObject(""WScript.Shell"")`r`nDo`r`n  s.Run ""{0}"", 0, True`r`n  WScript.Sleep 5000`r`nLoop" -f $cmd.Replace('"', '""'))
   $acao = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$vbs`""

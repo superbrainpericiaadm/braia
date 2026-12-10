@@ -22,7 +22,7 @@ O aplicativo do cliente chega ao painel por **túnel SSH** com um usuário restr
 ```
 # /etc/ssh/sshd_config.d/braia-<cliente>.conf
 Match User braia-tunel-<cliente>
-    ForceCommand /usr/sbin/nologin
+    ForceCommand /usr/local/lib/braia/tunel-comando
     PermitTTY no
     X11Forwarding no
     AllowAgentForwarding no
@@ -65,3 +65,17 @@ menos o encaminhamento para a porta do cliente. Conferir: `ssh braia-tunel-<clie
   ("administratively prohibited"). Tudo de teste foi removido do sb-testes ao final.
 - O token do aplicativo fica só em `/srv/braia/<cliente>/token-app` e `segredos.env` (pasta 700, arquivos 600) e no
   `connection.json` do computador do cliente; nunca em repositório, log ou relatório.
+
+## Prova de ponta a ponta do modo servidor (10/12/2026, sb-testes)
+
+`instalar.sh --modo servidor` com registro local (imagem por digest), API de licenças de teste e canal de teste
+(`testes/e2e-servidor/`):
+- chave errada: para com "Chave de licença não encontrada.";
+- chave certa: instala o docker compose que faltava, sobe o serviço por digest, aplica o pacote (94 skills do produto,
+  160 no total com as do motor), cria o usuário de túnel, o ForceCommand e a cópia diária; 2ª execução é idempotente (2 s);
+- `braia servidor autorizar` grava a chave do computador com `restrict,port-forwarding,permitopen`;
+- do computador: `ssh braia-tunel-<cliente>@VPS braia-info` devolve porta, produto e token (só para chave autorizada);
+  qualquer outro comando ou shell: "This account is currently not available."; outra porta: "administratively prohibited";
+  pelo túnel, `/api/sessions` com o token 200, sem token 401.
+- O usuário de túnel tem shell `/bin/sh` só para o ForceCommand `/usr/local/lib/braia/tunel-comando` rodar.
+Tudo de teste foi removido do sb-testes ao final.
