@@ -83,7 +83,7 @@ Ao terminar, abra outro PowerShell e rode `braia relatorio`. Confira `canal: rc`
 
 ### Windows com VPS de teste pronta
 
-As três instâncias indicadas na tabela já estão na VPS de laboratório. Para conectar o primeiro Windows ou mais um computador à mesma instância, abra o PowerShell e rode:
+As três instâncias indicadas na tabela já estão na VPS de laboratório e têm o cliente OAuth preparado. Faça o login com a conta Google de teste ao seguir o capítulo 11. Para conectar o primeiro Windows ou mais um computador à mesma instância, abra o PowerShell e rode:
 
 ```powershell
 $ref = '945f98c5b258fb8c7b994ee5ef45569e134a8f65'
@@ -110,7 +110,7 @@ curl -fsSLo "$pasta/instalar.sh" "https://raw.githubusercontent.com/superbrainpe
   BRAIA_DIR="$pasta" bash "$pasta/instalar.sh" --ref "$ref" --canal rc --produto contadora --modo servidor --cliente "$cliente" --pedir-licenca
 ```
 
-Use a mesma chave de teste da Contadora. Na VPS, confira `docker ps`, a porta em `/srv/braia/$cliente/porta` e a escuta em `127.0.0.1`. Em seguida use o comando de modo `cliente` no Windows com esse código. Se precisar encerrar o ensaio da VPS, rode `docker compose down` na pasta da instância em `/srv/braia` e libere as vagas dos computadores com `braia remover`.
+Use a mesma chave de teste da Contadora. Na VPS, confira `docker ps`, a porta em `/srv/braia/$cliente/porta` e a escuta em `127.0.0.1`. Em seguida use o comando de modo `cliente` no Windows com esse código. Se for ensaiar o login do Google nessa nova instância, a SuperBrain prepara o cliente OAuth no perfil da VPS antes do capítulo 11. Se precisar encerrar o ensaio da VPS, rode `docker compose down` na pasta da instância em `/srv/braia` e libere as vagas dos computadores com `braia remover`.
 
 ### Acessos e entrega da chave
 
