@@ -25,6 +25,7 @@ BRAIA_CANAL="${BRAIA_CANAL:-producao}"               # producao | rc
 RAW="${BRAIA_RAW:-https://raw.githubusercontent.com/superbrainpericiaadm/braia/$BRAIA_REF}"   # BRAIA_RAW: so para teste
 PREFIXO="${BRAIA_PREFIXO:-braia}"                    # nome do conteiner/servico; testes usam teste
 DIR="${BRAIA_DIR:-$HOME/.braia}"
+CASA_MOTOR="${HERMES_HOME:-$HOME/.hermes-braia}"
 CACHE="$DIR/cache"; LOG="$DIR/logs/instalar-$(date +%Y%m%d-%H%M%S).log"
 PRODUTO=""; MODO=""; LICENCA=""; CLIENTE=""; VPS=""; NOME="$(hostname 2>/dev/null || echo computador)"; PORTA=""; PEDIR_LICENCA=0
 T0=$(date +%s)
@@ -116,6 +117,13 @@ instalar_comando() {
 }
 
 # ----------------------------------------------------------------------------------------- aplicativo
+pasta_dados_app() {
+  if [ "$SO" = macos ]; then
+    printf '%s\n' "$HOME/Library/Application Support/Braia-braia"
+  else
+    printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/Braia-braia"
+  fi
+}
 pasta_apps() { [ "$SO" = macos ] && echo /Applications || echo "$HOME/Applications"; }
 instalar_app() {
   local chave="$SO-$ARQ" nome esperado dest
@@ -167,8 +175,8 @@ google_cliente() { # grava o cliente OAuth do app Google da Braia (skill braia-g
 modo_local() {
   ativar computador; pacote_produto
   etapa "instalando o motor (instalador original do Hermes, copia da SuperBrain, com a trava de atualizacao)"
-  curl -fsSL "$RAW/install.sh" | bash -s -- --non-interactive >>"$LOG" 2>&1 || fail "o instalador do motor falhou; veja $LOG"
-  local home="${HERMES_HOME:-$HOME/.hermes}" py=""
+  curl -fsSL "$RAW/install.sh" | bash -s -- --non-interactive --hermes-home "$CASA_MOTOR" >>"$LOG" 2>&1 || fail "o instalador do motor falhou; veja $LOG"
+  local home="$CASA_MOTOR" py=""
   for c in "$home/hermes-agent/venv/bin/python" "$home/hermes-agent/.venv/bin/python"; do [ -x "$c" ] && py="$c" && break; done
   [ -n "$py" ] || py="$(command -v python3)"
   etapa "aplicando o pacote $PRODUTO (skills, SOUL antes da 1a abertura, skin, produto.json)"
@@ -180,7 +188,7 @@ modo_local() {
 modo_cliente() {
   [ -n "$VPS" ] || fail "modo cliente precisa de --vps usuario@ip (a Braia da VPS ja tem que existir)"
   ativar computador
-  local home="${HERMES_HOME:-$HOME/.hermes}" porta_local=59250 porta_remota
+  local home="$CASA_MOTOR" porta_local=59250 porta_remota
   mkdir -p "$home"; printf '%s' "$(cat "$DIR/licenca.json")" >/dev/null
   # produto.json vem do proprio servidor (a Braia da VPS e a fonte); a marca e aplicada no app local
   etapa "lendo a Braia que ja existe na VPS $VPS"
@@ -200,7 +208,7 @@ modo_cliente() {
   etapa "criando o tunel SSH (127.0.0.1:$porta_local -> VPS 127.0.0.1:$porta_remota) como servico do usuario"
   tunel_servico "$porta_local" "$porta_remota"
   # conexao do aplicativo: gateway remoto pelo tunel
-  local dados; dados="$( [ "$SO" = macos ] && echo "$HOME/Library/Application Support/Braia" || echo "${XDG_CONFIG_HOME:-$HOME/.config}/Braia")"
+  local dados; dados="$(pasta_dados_app)"
   local tok; tok="$(jget "$DIR/vps-info.json" token)"; rm -f "$DIR/vps-info.json"
   mkdir -p "$dados"; ( umask 077; printf '{"mode":"remote","remote":{"url":"http://127.0.0.1:%s","label":"%s","authMode":"token","token":{"encoding":"plain","value":"%s"}},"profiles":{}}\n' "$porta_local" "$(nome_produto)" "$tok" > "$dados/connection.json" )
   instalar_app
@@ -320,7 +328,7 @@ relatorio() {
   echo "== Braia - relatorio ($(date '+%d/%m/%Y %H:%M')) =="
   echo "produto: ${produto:-?}  modo: ${modo:-?}  canal: ${canal:-?}  sistema: $SO-$ARQ"
   [ -f "$DIR/canal.json" ] && echo "versao do canal: $(jget "$DIR/canal.json" versao)  motor: $(jget "$DIR/canal.json" motor.commit | cut -c1-12)"
-  local h="${HERMES_HOME:-$HOME/.hermes}"
+  local h="$CASA_MOTOR"
   [ -f "$h/.braia-produto.json" ] && echo "pacote aplicado: $(cat "$h/.braia-produto.json")"
   [ -f "$h/hermes-agent/install-stamp.json" ] && echo "install-stamp: $(sed 's/"commit": *"\([0-9a-f]\{12\}\)[0-9a-f]*"/"commit": "\1"/' "$h/hermes-agent/install-stamp.json")"
   if [ "${modo:-}" = servidor ]; then
@@ -336,11 +344,12 @@ relatorio() {
 }
 
 remover() {
-  local h="${HERMES_HOME:-$HOME/.hermes}" copia="$HOME/braia-copia-$(date +%Y%m%d-%H%M%S).tgz"
+  local h="$CASA_MOTOR" copia="$HOME/braia-copia-$(date +%Y%m%d-%H%M%S).tgz"
   [ -d "$h" ] && { say "copia dos dados em $copia"; tar czf "$copia" -C "$(dirname "$h")" "$(basename "$h")"; }
   [ -f "$DIR/licenca.json" ] && api /v1/liberar "{\"token\":\"$(token)\"}" >/dev/null || true
   launchctl unload "$HOME/Library/LaunchAgents/br.com.superbrain.braia.tunel.plist" 2>/dev/null || true; rm -f "$HOME/Library/LaunchAgents/br.com.superbrain.braia.tunel.plist"
   systemctl --user disable --now braia-tunel.service 2>/dev/null || true; rm -f "$HOME/.config/systemd/user/braia-tunel.service"
+  rm -f "$(pasta_dados_app)/connection.json"
   rm -rf "/Applications/Braia.app" "$HOME/Applications/Braia.app" "$HOME/Applications/Braia.AppImage" "$HOME/.local/share/applications/braia.desktop" "$h" "$DIR"
   for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do [ -f "$rc" ] && sed -i.bak '/# Braia$/d;/\.braia\/bin/d' "$rc" && rm -f "$rc.bak"; done
   say "Braia removida. Vaga da licenca liberada. Copia: $copia"
@@ -399,6 +408,6 @@ case "$SUB" in
   relatorio) relatorio ;;
   remover) remover ;;
   atualizar) atualizar ;;
-  google) google_cliente "${HERMES_HOME:-$HOME/.hermes}" ;;
+  google) google_cliente "$CASA_MOTOR" ;;
   servidor) [ "${ACAO:-}" = autorizar ] && servidor_autorizar || fail "uso: braia servidor autorizar --cliente C --chave 'ssh-ed25519 ...'" ;;
 esac

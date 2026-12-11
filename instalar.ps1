@@ -25,7 +25,8 @@ $Cache = Join-Path $Dir 'cache'
 New-Item -ItemType Directory -Force -Path (Join-Path $Dir 'logs'), $Cache, (Join-Path $Dir 'bin') | Out-Null
 $Log = Join-Path $Dir ("logs\instalar-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $T0 = Get-Date
-$HermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { Join-Path $env:LOCALAPPDATA 'hermes' }
+$HermesHome = if ($env:HERMES_HOME) { $env:HERMES_HOME } else { Join-Path $env:LOCALAPPDATA 'hermes-braia' }
+$DadosApp = Join-Path $env:APPDATA 'Braia-braia'
 
 function Say($m) { Write-Host "Braia " -ForegroundColor Red -NoNewline; Write-Host $m; Add-Content -Path $Log -Value ("{0} {1}" -f (Get-Date -Format T), $m) }
 function Fail($m) { Write-Host "Braia: ERRO $m" -ForegroundColor Red; Add-Content -Path $Log -Value "ERRO $m"; exit 1 }
@@ -139,7 +140,7 @@ function ModoLocal {
   Ativar 'computador'; PacoteProduto
   Etapa 'instalando o motor (instalador original do Hermes, copia da SuperBrain, com a trava de atualizacao)'
   $s = (Invoke-WebRequest -UseBasicParsing "$Raw/install.ps1").Content
-  & ([scriptblock]::Create($s)) -NonInteractive *>> $Log
+  & ([scriptblock]::Create($s)) -NonInteractive -HermesHome $HermesHome -InstallDir (Join-Path $HermesHome 'hermes-agent') *>> $Log
   $py = @((Join-Path $HermesHome 'hermes-agent\venv\Scripts\python.exe'), (Join-Path $HermesHome 'hermes-agent\.venv\Scripts\python.exe')) | Where-Object { Test-Path $_ } | Select-Object -First 1
   if (-not $py) { Fail "motor nao encontrado em $HermesHome; veja $Log" }
   Etapa "aplicando o pacote $Produto (skills, SOUL antes da 1a abertura, skin, produto.json)"
@@ -175,10 +176,9 @@ function ModoCliente {
   $acao = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$vbs`""
   Register-ScheduledTask -TaskName 'Braia - tunel SSH' -Action $acao -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME) -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0) -Force | Out-Null
   Start-ScheduledTask -TaskName 'Braia - tunel SSH'
-  $dados = Join-Path $env:APPDATA 'Braia'
-  New-Item -ItemType Directory -Force -Path $dados | Out-Null
+  New-Item -ItemType Directory -Force -Path $DadosApp | Out-Null
   $con = @{ mode = 'remote'; remote = @{ url = 'http://127.0.0.1:59250'; label = (Get-Content (Join-Path $Dir 'produto.json') -Raw | ConvertFrom-Json).atalho; authMode = 'token'; token = @{ encoding = 'plain'; value = "$tok".Trim() } }; profiles = @{} }
-  SalvarPrivado (Join-Path $dados 'connection.json') ($con | ConvertTo-Json -Depth 5 -Compress)
+  SalvarPrivado (Join-Path $DadosApp 'connection.json') ($con | ConvertTo-Json -Depth 5 -Compress)
   InstalarApp
 }
 
@@ -209,7 +209,8 @@ function Remover {
   Unregister-ScheduledTask -TaskName 'Braia - tunel SSH' -Confirm:$false -ErrorAction SilentlyContinue
   $un = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Uninstall Braia*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($un) { Start-Process $un.FullName -ArgumentList '/S' -Wait }
-  Remove-Item -Recurse -Force $HermesHome, (Join-Path $env:APPDATA 'Braia') -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath (Join-Path $DadosApp 'connection.json') -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $HermesHome -Recurse -Force -ErrorAction SilentlyContinue
   Say "Braia removida. Vaga da licenca liberada. Copia: $copia"
   Remove-Item -Recurse -Force $Dir -ErrorAction SilentlyContinue
 }
