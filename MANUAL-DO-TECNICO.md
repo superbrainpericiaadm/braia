@@ -57,6 +57,8 @@ Use o canal `rc` da Braia 0.5.0-rc.1 para ensaiar o mesmo fluxo de instalação.
 | Chave | Chave de teste do produto, entregue pela SuperBrain por canal privado. Digite ou cole quando aparecer `Chave de licenca` |
 | VPS | Só informe no modo `cliente`. Use `braia-tunel-<codigo>@<IP>`. As três instâncias iniciais de homologação usam o IP `179.199.139.199` |
 
+O instalador do aplicativo para Windows tem cerca de 1,9 GB. Depois do download, a etapa de instalação silenciosa pode levar vários minutos. Aguarde o relatório final antes de abrir a Braia pelo menu Iniciar.
+
 Cada produto tem uma chave reutilizável para ambos os cenários. O plano de teste permite computadores ilimitados e novos downloads sem cota. Cada link temporário vale 15 minutos. Se expirar, rode novamente o mesmo comando para gerar outro. A instalação da VPS não consome vaga.
 
 As instalações do Windows usam o mesmo aplicativo, diretórios e porta local. Para testar várias ao mesmo tempo, use VMs ou computadores distintos. Para repetir na mesma VM, volte ao snapshot inicial ou rode `braia remover` primeiro. Use contas de teste para Google, IA e WhatsApp ou Telegram.
@@ -72,7 +74,7 @@ As instalações do Windows usam o mesmo aplicativo, diretórios e porta local. 
 Abra o PowerShell na VM ou no computador de teste. Este exemplo instala a Contadora. Para outro produto, troque `contadora` e o código na última linha pelos valores da tabela.
 
 ```powershell
-$ref = '09066a2201f21c39099a0aafa5165a659c9e79fa'
+$ref = '945f98c5b258fb8c7b994ee5ef45569e134a8f65'
 $script = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/superbrainpericiaadm/braia/$ref/instalar.ps1").Content
 & ([scriptblock]::Create($script)) -Ref $ref -Canal rc -Produto contadora -Modo local -Cliente teste-contadora-local-01 -PedirLicenca
 ```
@@ -84,7 +86,7 @@ Ao terminar, abra outro PowerShell e rode `braia relatorio`. Confira `canal: rc`
 As três instâncias indicadas na tabela já estão na VPS de laboratório. Para conectar o primeiro Windows ou mais um computador à mesma instância, abra o PowerShell e rode:
 
 ```powershell
-$ref = '09066a2201f21c39099a0aafa5165a659c9e79fa'
+$ref = '945f98c5b258fb8c7b994ee5ef45569e134a8f65'
 $script = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/superbrainpericiaadm/braia/$ref/instalar.ps1").Content
 & ([scriptblock]::Create($script)) -Ref $ref -Canal rc -Produto contadora -Modo cliente -Cliente teste-contadora-vps-01 -Vps braia-tunel-teste-contadora-vps-01@179.199.139.199 -PedirLicenca
 ```
@@ -100,7 +102,7 @@ Em outro PowerShell, rode `braia relatorio`. Confira `modo: cliente` e `tunel SS
 Use este passo quando precisar ensaiar o modo servidor ou subir outra instância com código próprio. Quem tem o acesso de administrador executa na VPS de laboratório. O laboratório já tem as imagens dos três produtos. Em outra VPS, se a imagem daquele digest ainda não estiver disponível localmente, a SuperBrain fornece o acesso de leitura ao GitHub Container Registry.
 
 ```bash
-ref=09066a2201f21c39099a0aafa5165a659c9e79fa
+ref=945f98c5b258fb8c7b994ee5ef45569e134a8f65
 cliente=teste-contadora-vps-02
 pasta="/root/.config/braia-homologacao/$cliente"
 install -d -m 700 "$pasta"
@@ -329,7 +331,7 @@ aplicativo). Na VPS: `cd /srv/braia/<cliente> && docker compose down` (os dados 
 
 Fluxo do dia da entrega (siga com o cliente, de preferência em chamada com tela compartilhada):
 
-1. O aplicativo abre sozinho com **BRAIA + nome do produto** e as cores do produto.
+1. Abra a Braia pelo menu Iniciar ou pelo atalho. Confira **BRAIA + nome do produto** e as cores do produto.
 2. Na tela de boas-vindas, escolha o provedor de IA combinado com a SuperBrain (o login é do cliente, digitado por ele).
    > A tela de boas-vindas do provedor aparece em inglês ("Let's get you setup with Braia Agent"). É normal e não se altera: quem configura o provedor de IA na instalação é você, pelo Claude Code ou pelo Codex que conduz a instalação (capítulo 20); o cliente só digita o próprio login.
 3. **Google**: capítulo 11 — entra com a **conta do escritório** (a que vai ser atendida), recebe o código/página
