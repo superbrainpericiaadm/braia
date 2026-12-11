@@ -251,7 +251,13 @@ modo_servidor() {
   curl -fsSL "$RAW/servidor/docker-compose.modelo.yml" | sed "s|<rede-do-cliente>|$rede|g; s|braia-<cliente>|$PREFIXO-$CLIENTE|g; s|<cliente>|$CLIENTE|g; s|ghcr.io/superbrainpericiaadm/braia-<produto>@sha256:<digest-liberado-pela-superbrain>|$img|; s|<porta-do-cliente>|$porta|g" > "$base/docker-compose.yml"
   if [ -n "${BRAIA_GHCR_TOKEN:-}" ]; then printf '%s' "$BRAIA_GHCR_TOKEN" | docker login ghcr.io -u "${BRAIA_GHCR_USUARIO:-superbrainpericiaadm}" --password-stdin >/dev/null; fi
   etapa "subindo a Braia $PRODUTO do cliente $CLIENTE (imagem por digest)"
-  ( cd "$base" && docker compose pull -q && docker compose up -d ) >>"$LOG" 2>&1 || fail "docker compose falhou; veja $LOG"
+  (
+    cd "$base" || exit 1
+    if ! docker image inspect "$img" >/dev/null 2>&1; then
+      docker compose pull -q || exit 1
+    fi
+    docker compose up -d --pull never
+  ) >>"$LOG" 2>&1 || fail "docker compose falhou; veja $LOG"
   for i in $(seq 1 60); do docker exec "$PREFIXO-$CLIENTE" test -f /opt/data/.braia-produto.json 2>/dev/null && break; sleep 3; done
   docker exec "$PREFIXO-$CLIENTE" cat /opt/data/produto.json > "$base/produto.json"
   id "braia-tunel-$CLIENTE" >/dev/null 2>&1 || useradd -m -s /bin/sh "braia-tunel-$CLIENTE"   # shell valido so para o ForceCommand rodar; sem TTY e sem outro comando
