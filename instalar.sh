@@ -26,7 +26,7 @@ RAW="${BRAIA_RAW:-https://raw.githubusercontent.com/superbrainpericiaadm/braia/$
 PREFIXO="${BRAIA_PREFIXO:-braia}"                    # nome do conteiner/servico; testes usam teste
 DIR="${BRAIA_DIR:-$HOME/.braia}"
 CACHE="$DIR/cache"; LOG="$DIR/logs/instalar-$(date +%Y%m%d-%H%M%S).log"
-PRODUTO=""; MODO=""; LICENCA=""; CLIENTE=""; VPS=""; NOME="$(hostname 2>/dev/null || echo computador)"; PORTA=""
+PRODUTO=""; MODO=""; LICENCA=""; CLIENTE=""; VPS=""; NOME="$(hostname 2>/dev/null || echo computador)"; PORTA=""; PEDIR_LICENCA=0
 T0=$(date +%s)
 
 # ----------------------------------------------------------------------------------------- utilidades
@@ -349,6 +349,18 @@ atualizar() {
   case "$MODO" in local) modo_local ;; cliente) instalar_app ;; servidor) modo_servidor ;; esac
 }
 
+solicitar_licenca() {
+  if [ -z "$LICENCA" ] && [ "$PEDIR_LICENCA" = 1 ]; then
+    if [ -r /dev/tty ]; then
+      IFS= read -r -s -p 'Chave de licenca: ' LICENCA </dev/tty || fail "nao consegui ler a chave no terminal"
+      printf '\n' >&2
+    else
+      fail "abra um terminal interativo para usar --pedir-licenca"
+    fi
+  fi
+  [ -n "$LICENCA" ] || fail "--licenca CHAVE ou --pedir-licenca e obrigatoria"
+}
+
 # ----------------------------------------------------------------------------------------- entrada
 mkdir -p "$DIR/logs"; touch "$LOG"; chmod 600 "$LOG"
 SUB="instalar"
@@ -357,6 +369,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --produto) PRODUTO="$2"; shift ;; --modo) MODO="$2"; shift ;; --licenca) LICENCA="$2"; shift ;;
     --cliente) CLIENTE="$2"; shift ;; --vps) VPS="$2"; shift ;; --nome) NOME="$2"; shift ;; --porta) PORTA="$2"; shift ;;
+    --pedir-licenca) PEDIR_LICENCA=1; shift ;;
     --canal) BRAIA_CANAL="$2"; shift ;;
     --ref) BRAIA_REF="$2"; RAW="${BRAIA_RAW:-https://raw.githubusercontent.com/superbrainpericiaadm/braia/$BRAIA_REF}"; shift ;;
     --chave) CHAVE_PUB="$2"; shift ;;
@@ -368,11 +381,11 @@ done
 case "$SUB" in
   instalar)
     case "$PRODUTO" in contadora|engenheira|pericial) ;; advogada) fail "Advogada nao e produto (so teste de layout)";; *) fail "--produto contadora|engenheira|pericial";; esac
-    [ -n "$LICENCA" ] || fail "--licenca CHAVE e obrigatoria"
+    solicitar_licenca
     canal; etapa "Braia $PRODUTO, modo $MODO, canal $BRAIA_CANAL ($(jget "$DIR/canal.json" versao))"
     case "$MODO" in local) modo_local ;; cliente) modo_cliente ;; servidor) modo_servidor ;; *) fail "--modo local|cliente|servidor";; esac
     instalar_comando; etapa "concluido em $(( $(date +%s) - T0 ))s"; relatorio ;;
-  conectar) [ -f "$DIR/instalacao.conf" ] && . "$DIR/instalacao.conf"; PRODUTO="${PRODUTO:-${produto:-}}"; MODO=cliente; canal; modo_cliente; instalar_comando ;;
+  conectar) [ -f "$DIR/instalacao.conf" ] && . "$DIR/instalacao.conf"; PRODUTO="${PRODUTO:-${produto:-}}"; MODO=cliente; solicitar_licenca; canal; modo_cliente; instalar_comando ;;
   licenca) case "${ACAO:-status}" in
              status) api /v1/status "{\"token\":\"$(token)\"}"; echo ;;
              liberar) api /v1/liberar "{\"token\":\"$(token)\"}"; echo; rm -f "$DIR/licenca.json" ;;

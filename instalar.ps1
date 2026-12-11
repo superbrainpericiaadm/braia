@@ -13,7 +13,8 @@ param(
   [Parameter(Position = 1)][string]$Acao = '',
   [string]$Produto = '', [string]$Modo = '', [string]$Licenca = '', [string]$Cliente = '', [string]$Vps = '',
   [string]$Nome = $env:COMPUTERNAME, [string]$Canal = $(if ($env:BRAIA_CANAL) { $env:BRAIA_CANAL } else { 'producao' }),
-  [string]$Ref = $(if ($env:BRAIA_REF) { $env:BRAIA_REF } else { 'main' })
+  [string]$Ref = $(if ($env:BRAIA_REF) { $env:BRAIA_REF } else { 'main' }),
+  [switch]$PedirLicenca
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -39,6 +40,13 @@ function SalvarPrivado($p, $texto) {
   Set-Content -Path $p -Value $texto -Encoding ASCII
   & icacls $p /inheritance:r /grant:r "$($env:USERNAME):F" | Out-Null
 }
+function SolicitarLicenca {
+  if (-not $Licenca -and $PedirLicenca) {
+    $entrada = Read-Host 'Chave de licenca' -AsSecureString
+    $script:Licenca = (New-Object System.Net.NetworkCredential('', $entrada)).Password.Trim()
+  }
+  if (-not $Licenca) { Fail '-Licenca CHAVE e obrigatoria sem -PedirLicenca' }
+}
 function LerCanal {
   try { Invoke-WebRequest -UseBasicParsing "$Raw/canal/$Canal.json" -OutFile (Join-Path $Dir 'canal.json') } catch { Fail "nao consegui ler o canal $Canal" }
   $script:C = Get-Content (Join-Path $Dir 'canal.json') -Raw | ConvertFrom-Json
@@ -62,7 +70,7 @@ function Token { (Get-Content (Join-Path $Dir 'licenca.json') -Raw | ConvertFrom
 # baixar com cache por SHA, retomada (BITS) e conferencia de SHA-256
 function Baixar($url, $dest, $esperado) {
   $c = Join-Path $Cache $esperado
-  if ((Test-Path $c) -and ((Sha $c) -eq $esperado)) { Copy-Item $c $dest -Force; Say "  (cache) $(Split-Path $dest -Leaf)"; return }
+  if ((Test-Path $c) -and ((Sha $c) -eq $esperado)) { Copy-Item $c $dest -Force; Say "  (cache) $(Split-Path $dest -Leaf)"; return $true }
   $ok = $false
   try { Start-BitsTransfer -Source $url -Destination $dest -Priority Foreground -RetryInterval 60 -ErrorAction Stop; $ok = $true } catch { }
   if (-not $ok) { for ($i = 1; $i -le 3 -and -not $ok; $i++) { try { & curl.exe -fL --retry 5 -C - -o $dest $url 2>>$Log; if ($LASTEXITCODE -eq 0) { $ok = $true } } catch { } } }
@@ -125,6 +133,7 @@ function ModoLocal {
   $ap = Join-Path $Cache 'aplicar_pacote.py'
   Invoke-WebRequest -UseBasicParsing "$Raw/instalador/aplicar_pacote.py" -OutFile $ap
   & $py $ap --pacote (Join-Path $Cache "pacote-$Produto") --home $HermesHome --versao $C.skills.versao
+  if ($LASTEXITCODE -ne 0) { Fail 'falha ao aplicar o pacote do produto' }
   MarcaNoApp; GoogleCliente; InstalarApp
 }
 
@@ -136,7 +145,11 @@ function ModoCliente {
   if (-not (Test-Path $k)) { New-Item -ItemType Directory -Force -Path (Split-Path $k) | Out-Null; & ssh-keygen.exe -q -t ed25519 -N '""' -C "braia-$Nome" -f $k }
   Etapa "lendo a Braia que ja existe na VPS $Vps"
   # o usuario de tunel nao tem shell: o unico comando aceito e "braia-info" (porta, produto, token do app)
-  $info = & ssh.exe -i $k -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new $Vps braia-info 2>>$Log
+  $info = & {
+    # No Windows PowerShell, stderr do OpenSSH pode virar um erro do PowerShell.
+    $ErrorActionPreference = "Continue"
+    & ssh.exe -i $k -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new $Vps braia-info 2>>$Log
+  }
   if ($LASTEXITCODE -ne 0 -or -not ("$info" -match '"porta"')) {
     Say 'ACAO DO TECNICO: autorize este computador na VPS (uma vez), como root la:'
     Say ("  braia servidor autorizar --cliente $Cliente --chave '" + (Get-Content "$k.pub") + "'")
@@ -192,16 +205,25 @@ function Remover {
   Remove-Item -Recurse -Force $Dir -ErrorAction SilentlyContinue
 }
 
+if ($Comando -ne 'instalar') {
+  $instalacao = Conf
+  if ($instalacao) {
+    if (-not $PSBoundParameters.ContainsKey('Canal') -and $instalacao.canal) { $Canal = $instalacao.canal }
+    if (-not $PSBoundParameters.ContainsKey('Ref') -and $instalacao.ref) { $Ref = $instalacao.ref }
+    $Raw = "https://raw.githubusercontent.com/superbrainpericiaadm/braia/$Ref"
+  }
+}
+
 switch ($Comando) {
   'instalar' {
     if ($Produto -eq 'advogada') { Fail 'Advogada nao e produto (so teste de layout)' }
     if ($Produto -notin @('contadora', 'engenheira', 'pericial')) { Fail '-Produto contadora|engenheira|pericial' }
-    if (-not $Licenca) { Fail '-Licenca CHAVE e obrigatoria' }
+    SolicitarLicenca
     LerCanal; Etapa "Braia $Produto, modo $Modo, canal $Canal ($($C.versao))"
     switch ($Modo) { 'local' { ModoLocal } 'cliente' { ModoCliente } 'servidor' { Fail 'o modo servidor roda na VPS Linux (instalar.sh)' } default { Fail '-Modo local|cliente' } }
     InstalarComando; Etapa ("concluido em {0}s" -f [int]((Get-Date) - $T0).TotalSeconds); Relatorio
   }
-  'conectar' { $i = Conf; if (-not $Produto -and $i) { $Produto = $i.produto }; $Modo = 'cliente'; LerCanal; ModoCliente; InstalarComando }
+  'conectar' { $i = Conf; if (-not $Produto -and $i) { $Produto = $i.produto }; $Modo = 'cliente'; SolicitarLicenca; LerCanal; ModoCliente; InstalarComando }
   'licenca' { LerCanal; if ($Acao -eq 'liberar') { Api '/v1/liberar' @{ token = (Token) }; Remove-Item (Join-Path $Dir 'licenca.json') } else { Api '/v1/status' @{ token = (Token) } | ConvertTo-Json -Depth 5 } }
   'relatorio' { Relatorio }
   'remover' { LerCanal; Remover }
