@@ -47,6 +47,12 @@ function SolicitarLicenca {
   }
   if (-not $Licenca) { Fail '-Licenca CHAVE e obrigatoria sem -PedirLicenca' }
 }
+function RodarNativo {
+  param([string]$Executavel, [string[]]$Argumentos)
+  # O Windows PowerShell trata stderr como erro, inclusive progresso e avisos.
+  $ErrorActionPreference = 'Continue'
+  & $Executavel @Argumentos 2>>$Log
+}
 function LerCanal {
   try { Invoke-WebRequest -UseBasicParsing "$Raw/canal/$Canal.json" -OutFile (Join-Path $Dir 'canal.json') } catch { Fail "nao consegui ler o canal $Canal" }
   $script:C = Get-Content (Join-Path $Dir 'canal.json') -Raw | ConvertFrom-Json
@@ -73,7 +79,7 @@ function Baixar($url, $dest, $esperado) {
   if ((Test-Path $c) -and ((Sha $c) -eq $esperado)) { Copy-Item $c $dest -Force; Say "  (cache) $(Split-Path $dest -Leaf)"; return $true }
   $ok = $false
   try { Start-BitsTransfer -Source $url -Destination $dest -Priority Foreground -RetryInterval 60 -ErrorAction Stop; $ok = $true } catch { }
-  if (-not $ok) { for ($i = 1; $i -le 3 -and -not $ok; $i++) { try { & curl.exe -fL --retry 5 -C - -o $dest $url 2>>$Log; if ($LASTEXITCODE -eq 0) { $ok = $true } } catch { } } }
+  if (-not $ok) { for ($i = 1; $i -le 3 -and -not $ok; $i++) { try { RodarNativo curl.exe @("-fsSL", "--retry", "5", "-C", "-", "-o", $dest, $url); if ($LASTEXITCODE -eq 0) { $ok = $true } } catch { } } }
   if (-not $ok) { return $false }
   if ((Sha $dest) -ne $esperado) { Remove-Item $dest -Force; Fail "SHA-256 diferente em $(Split-Path $dest -Leaf): download corrompido ou adulterado" }
   Copy-Item $dest $c -Force
@@ -107,9 +113,9 @@ function MarcaNoApp {
 function PacoteProduto {
   Etapa "baixando o pacote do produto $Produto"
   $z = Join-Path $Cache "pacote-$Produto.tar.zst"; $d = Join-Path $Cache "pacote-$Produto"
-  & curl.exe -fL --retry 5 -o $z $Lic.download.url 2>>$Log; if ($LASTEXITCODE -ne 0) { Fail 'falha ao baixar o pacote do produto' }
+  RodarNativo curl.exe @("-fsSL", "--retry", "5", "-o", $z, $Lic.download.url); if ($LASTEXITCODE -ne 0) { Fail 'falha ao baixar o pacote do produto' }
   if (Test-Path $d) { Remove-Item -Recurse -Force $d }; New-Item -ItemType Directory -Force -Path $d | Out-Null
-  & tar.exe --zstd -xf $z -C $d 2>>$Log
+  RodarNativo tar.exe @("--zstd", "-xf", $z, "-C", $d)
   if ($LASTEXITCODE -ne 0) { Fail 'o tar do Windows nao abriu o pacote .tar.zst (Windows 10 1803+ / 11 necessario)' }
   Copy-Item (Join-Path $d 'produto\produto.json') (Join-Path $Dir 'produto.json') -Force
 }
@@ -145,11 +151,7 @@ function ModoCliente {
   if (-not (Test-Path $k)) { New-Item -ItemType Directory -Force -Path (Split-Path $k) | Out-Null; & ssh-keygen.exe -q -t ed25519 -N '""' -C "braia-$Nome" -f $k }
   Etapa "lendo a Braia que ja existe na VPS $Vps"
   # o usuario de tunel nao tem shell: o unico comando aceito e "braia-info" (porta, produto, token do app)
-  $info = & {
-    # No Windows PowerShell, stderr do OpenSSH pode virar um erro do PowerShell.
-    $ErrorActionPreference = "Continue"
-    & ssh.exe -i $k -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new $Vps braia-info 2>>$Log
-  }
+  $info = RodarNativo ssh.exe @("-i", $k, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "StrictHostKeyChecking=accept-new", $Vps, "braia-info")
   if ($LASTEXITCODE -ne 0 -or -not ("$info" -match '"porta"')) {
     Say 'ACAO DO TECNICO: autorize este computador na VPS (uma vez), como root la:'
     Say ("  braia servidor autorizar --cliente $Cliente --chave '" + (Get-Content "$k.pub") + "'")
