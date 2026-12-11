@@ -74,7 +74,7 @@ As instalações do Windows usam o mesmo aplicativo, diretórios e porta local. 
 Abra o PowerShell na VM ou no computador de teste. Este exemplo instala a Contadora. Para outro produto, troque `contadora` e o código na última linha pelos valores da tabela.
 
 ```powershell
-$ref = '945f98c5b258fb8c7b994ee5ef45569e134a8f65'
+$ref = '26d92c7a361aff471c7e71ca35a30155c5ec7119'
 $script = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/superbrainpericiaadm/braia/$ref/instalar.ps1").Content
 & ([scriptblock]::Create($script)) -Ref $ref -Canal rc -Produto contadora -Modo local -Cliente teste-contadora-local-01 -PedirLicenca
 ```
@@ -86,7 +86,7 @@ Ao terminar, abra outro PowerShell e rode `braia relatorio`. Confira `canal: rc`
 As três instâncias indicadas na tabela já estão na VPS de laboratório e têm o cliente OAuth preparado. Faça o login com a conta Google de teste ao seguir o capítulo 11. Para conectar o primeiro Windows ou mais um computador à mesma instância, abra o PowerShell e rode:
 
 ```powershell
-$ref = '945f98c5b258fb8c7b994ee5ef45569e134a8f65'
+$ref = '26d92c7a361aff471c7e71ca35a30155c5ec7119'
 $script = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/superbrainpericiaadm/braia/$ref/instalar.ps1").Content
 & ([scriptblock]::Create($script)) -Ref $ref -Canal rc -Produto contadora -Modo cliente -Cliente teste-contadora-vps-01 -Vps braia-tunel-teste-contadora-vps-01@179.199.139.199 -PedirLicenca
 ```
@@ -102,7 +102,7 @@ Em outro PowerShell, rode `braia relatorio`. Confira `modo: cliente` e `tunel SS
 Use este passo quando precisar ensaiar o modo servidor ou subir outra instância com código próprio. Quem tem o acesso de administrador executa na VPS de laboratório. O laboratório já tem as imagens dos três produtos. Em outra VPS, se a imagem daquele digest ainda não estiver disponível localmente, a SuperBrain fornece o acesso de leitura ao GitHub Container Registry.
 
 ```bash
-ref=945f98c5b258fb8c7b994ee5ef45569e134a8f65
+ref=26d92c7a361aff471c7e71ca35a30155c5ec7119
 cliente=teste-contadora-vps-02
 pasta="/root/.config/braia-homologacao/$cliente"
 install -d -m 700 "$pasta"
