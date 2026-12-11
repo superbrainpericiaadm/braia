@@ -369,7 +369,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --produto) PRODUTO="$2"; shift ;; --modo) MODO="$2"; shift ;; --licenca) LICENCA="$2"; shift ;;
     --cliente) CLIENTE="$2"; shift ;; --vps) VPS="$2"; shift ;; --nome) NOME="$2"; shift ;; --porta) PORTA="$2"; shift ;;
-    --pedir-licenca) PEDIR_LICENCA=1; shift ;;
+    --pedir-licenca) PEDIR_LICENCA=1 ;;
     --canal) BRAIA_CANAL="$2"; shift ;;
     --ref) BRAIA_REF="$2"; RAW="${BRAIA_RAW:-https://raw.githubusercontent.com/superbrainpericiaadm/braia/$BRAIA_REF}"; shift ;;
     --chave) CHAVE_PUB="$2"; shift ;;
