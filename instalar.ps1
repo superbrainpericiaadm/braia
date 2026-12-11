@@ -74,14 +74,18 @@ function Ativar($tipo) {
 }
 function Token { (Get-Content (Join-Path $Dir 'licenca.json') -Raw | ConvertFrom-Json).token }
 
-# baixar com cache por SHA, retomada (BITS) e conferencia de SHA-256
+# baixar com cache por SHA, retomada quando o servidor permite e conferencia de SHA-256
 function Baixar($url, $dest, $esperado) {
   $c = Join-Path $Cache $esperado
   if ((Test-Path $c) -and ((Sha $c) -eq $esperado)) { Copy-Item $c $dest -Force; Say "  (cache) $(Split-Path $dest -Leaf)"; return $true }
-  $ok = $false
-  try { Start-BitsTransfer -Source $url -Destination $dest -Priority Foreground -RetryInterval 60 -ErrorAction Stop; $ok = $true } catch { }
-  if (-not $ok) { for ($i = 1; $i -le 3 -and -not $ok; $i++) { try { RodarNativo curl.exe @("-fsSL", "--retry", "5", "-C", "-", "-o", $dest, $url); if ($LASTEXITCODE -eq 0) { $ok = $true } } catch { } } }
-  if (-not $ok) { return $false }
+  $argumentos = @('-fsSL', '--retry', '3', '--connect-timeout', '15', '-o', $dest, $url)
+  if (Test-Path $dest) {
+    RodarNativo curl.exe (@('-C', '-') + $argumentos)
+    if ($LASTEXITCODE -ne 0) { RodarNativo curl.exe $argumentos }
+  } else {
+    RodarNativo curl.exe $argumentos
+  }
+  if ($LASTEXITCODE -ne 0) { return $false }
   if ((Sha $dest) -ne $esperado) { Remove-Item $dest -Force; Fail "SHA-256 diferente em $(Split-Path $dest -Leaf): download corrompido ou adulterado" }
   Copy-Item $dest $c -Force
   return $true
