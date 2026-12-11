@@ -93,7 +93,7 @@ Troque o produto e as duas ocorrências de `teste-contadora-vps-01` se for testa
 
 Na primeira tentativa de cada computador, aparece `ACAO DO TECNICO` com a linha `braia servidor autorizar --cliente ... --chave 'ssh-ed25519 ...'`. Envie **essa linha com a chave pública** ao responsável pela VPS de teste. Após a autorização, rode o mesmo bloco outra vez e cole a mesma licença. A segunda tentativa usa o mesmo registro de máquina.
 
-Em outro PowerShell, rode `braia relatorio`. Confira `modo: cliente` e `tunel SSH: respondendo`. Abra a Braia e confirme que ela mostra o produto da VPS.
+Em outro PowerShell, rode `braia relatorio`. Confira `modo: cliente` e `tunel SSH: respondendo`. Abra a Braia e confirme que ela mostra o produto da VPS. O nome exibido pela edição Pericial é **BRAIA PERITA**.
 
 ### Subir mais uma Braia na VPS de laboratório (SuperBrain)
 
@@ -213,8 +213,7 @@ do produto (menos de 1 MB) → instalação do motor (o instalador original do H
 atualização) → `aplicando o pacote …` (skills, SOUL, cores e nome do produto **antes** da primeira abertura) →
 `cliente do app Google gravado` → download e instalação do aplicativo → relatório final.
 
-**Como conferir**: o relatório final mostra `pacote aplicado: {"produto": "contadora" …}` e `skills carregadas: 94`
-(contadora), 39 (engenheira) ou 45 (pericial). O atalho na Área de Trabalho/Iniciar se chama **BRAIA CONTADORA**
+**Como conferir**: em `pacote aplicado`, confira o produto e a contagem de skills do pacote (94 na Contadora, 39 na Engenheira e 45 na Pericial). A linha `skills carregadas` pode incluir também skills do motor. O atalho na Área de Trabalho/Iniciar se chama **BRAIA CONTADORA**
 (ou do produto). Abra: a janela mostra BRAIA com o subnome do produto.
 
 **Se falhar**: capítulo 18. O log fica em `%USERPROFILE%\.braia\logs` (Windows) ou `~/.braia/logs`.
@@ -618,16 +617,5 @@ MAIÚSCULAS; **não cole a chave de licença em chat de IA** — digite-a direto
 
 Para entrega comercial, depois da publicação do canal `producao`, a SuperBrain envia os dados já preenchidos. O técnico deixa os arquivos na Área de Trabalho e acompanha a instalação:
 
-1. **`COMANDO-INSTALAR-BRAIA.txt`** — as linhas do cenário do cliente já com produto, modo, código e IP preenchidos
-   (a chave de licença fica como `CHAVE-DO-CLIENTE`: o cliente substitui na hora, copiando do e-mail/WhatsApp da
-   SuperBrain). Modelo:
-
-   ```text
-   BRAIA <PRODUTO> - comando de instalacao (cliente <codigo>)
-   Windows (PowerShell):  powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/instalar.ps1))) -Produto <produto> -Modo <modo> -Licenca CHAVE-DO-CLIENTE -Cliente <codigo> [-Vps braia-tunel-<codigo>@<ip>]"
-   Mac/Linux (Terminal, modo local ou cliente):  curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/instalar.sh | bash -s -- --produto <produto> --modo <modo> --licenca CHAVE-DO-CLIENTE --cliente <codigo> [--vps braia-tunel-<codigo>@<ip>]
-   VPS (root):            curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/instalar.sh | bash -s -- --produto <produto> --modo servidor --licenca CHAVE-DO-CLIENTE --cliente <codigo>
-   ```
-
-2. **Manual do produto** (`MANUAL-BRAIA-<PRODUTO>.pdf`) — o manual de uso para o cliente.
-3. Depois de pronto, apague do `COMANDO-INSTALAR-BRAIA.txt` qualquer chave que o cliente tenha colado nele.
+1. **`COMANDO-INSTALAR-BRAIA.txt`**. Use as linhas dos capítulos 3, 4 e 7. Preencha o produto e o código do cliente antes de entregar. No modo cliente, preencha também o destino `braia-tunel-<codigo>@<IP>` e confirme que o código coincide com o cadastro na VPS. Em um computador sem VPS, o comando termina no código do cliente. Entregue a licença em canal privado, separada do arquivo.
+2. **`MANUAL-BRAIA-<PRODUTO>.pdf`**. Inclua o manual de uso do produto instalado.
