@@ -72,7 +72,7 @@ As instalações do Windows usam o mesmo aplicativo, diretórios e porta local. 
 Abra o PowerShell na VM ou no computador de teste. Este exemplo instala a Contadora. Para outro produto, troque `contadora` e o código na última linha pelos valores da tabela.
 
 ```powershell
-$ref = '53ce04e8c33d15cbf386364bce95970cd83e19bf'
+$ref = '09066a2201f21c39099a0aafa5165a659c9e79fa'
 $script = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/superbrainpericiaadm/braia/$ref/instalar.ps1").Content
 & ([scriptblock]::Create($script)) -Ref $ref -Canal rc -Produto contadora -Modo local -Cliente teste-contadora-local-01 -PedirLicenca
 ```
@@ -84,7 +84,7 @@ Ao terminar, abra outro PowerShell e rode `braia relatorio`. Confira `canal: rc`
 As três instâncias indicadas na tabela já estão na VPS de laboratório. Para conectar o primeiro Windows ou mais um computador à mesma instância, abra o PowerShell e rode:
 
 ```powershell
-$ref = '53ce04e8c33d15cbf386364bce95970cd83e19bf'
+$ref = '09066a2201f21c39099a0aafa5165a659c9e79fa'
 $script = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/superbrainpericiaadm/braia/$ref/instalar.ps1").Content
 & ([scriptblock]::Create($script)) -Ref $ref -Canal rc -Produto contadora -Modo cliente -Cliente teste-contadora-vps-01 -Vps braia-tunel-teste-contadora-vps-01@179.199.139.199 -PedirLicenca
 ```
@@ -97,10 +97,10 @@ Em outro PowerShell, rode `braia relatorio`. Confira `modo: cliente` e `tunel SS
 
 ### Subir mais uma Braia na VPS de laboratório (SuperBrain)
 
-Use este passo quando precisar ensaiar o modo servidor ou subir outra instância com código próprio. Quem tem o acesso de administrador executa na VPS de laboratório. As imagens do GitHub Container Registry são privadas. Em VPS nova, a SuperBrain fornece o acesso de leitura ao registro ou prepara a imagem por digest.
+Use este passo quando precisar ensaiar o modo servidor ou subir outra instância com código próprio. Quem tem o acesso de administrador executa na VPS de laboratório. O laboratório já tem as imagens dos três produtos. Em outra VPS, se a imagem daquele digest ainda não estiver disponível localmente, a SuperBrain fornece o acesso de leitura ao GitHub Container Registry.
 
 ```bash
-ref=53ce04e8c33d15cbf386364bce95970cd83e19bf
+ref=09066a2201f21c39099a0aafa5165a659c9e79fa
 cliente=teste-contadora-vps-02
 pasta="/root/.config/braia-homologacao/$cliente"
 install -d -m 700 "$pasta"
