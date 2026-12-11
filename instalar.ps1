@@ -106,7 +106,9 @@ function InstalarApp {
   # Sem assinatura digital (decisao 6): tira a marca da internet SO deste arquivo; SmartScreen continua ligado.
   Unblock-File -Path $dest
   Etapa 'instalando o aplicativo (instalador silencioso por usuario)'
-  $p = Start-Process -FilePath $dest -ArgumentList '/S' -PassThru -Wait
+  $p = Start-Process -FilePath $dest -ArgumentList '/S' -PassThru
+  # O aplicativo pode abrir ao final. A espera termina com a saida do instalador.
+  $p.WaitForExit()
   if ($p.ExitCode -ne 0) { Fail "o instalador do aplicativo terminou com codigo $($p.ExitCode); veja o capitulo 1 do manual (SmartScreen/antivirus)" }
 }
 function MarcaNoApp {
