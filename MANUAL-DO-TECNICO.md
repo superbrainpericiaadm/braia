@@ -57,7 +57,7 @@ Use o canal `rc` da Braia 0.5.0-rc.1 para ensaiar o mesmo fluxo de instalação.
 | Chave | Chave de teste do produto, entregue pela SuperBrain por canal privado. Digite ou cole quando aparecer `Chave de licenca` |
 | VPS | Só informe no modo `cliente`. Use `braia-tunel-<codigo>@<IP>`. As três instâncias iniciais de homologação usam o IP `179.199.139.199` |
 
-O instalador do aplicativo para Windows tem cerca de 1,9 GB. Depois do download, a etapa de instalação silenciosa pode levar vários minutos. Aguarde o relatório final antes de abrir a Braia pelo menu Iniciar.
+O instalador do aplicativo para Windows tem cerca de 1,9 GB. Depois do download, a etapa de instalação silenciosa pode levar vários minutos. Na prova da Contadora, o Windows local levou cerca de 18 minutos e o Windows com VPS já pronta levou cerca de 6 minutos. Aguarde o relatório final antes de abrir a Braia pelo menu Iniciar.
 
 Cada produto tem uma chave reutilizável para ambos os cenários. O plano de teste permite computadores ilimitados e novos downloads sem cota. Cada link temporário vale 15 minutos. Se expirar, rode novamente o mesmo comando para gerar outro. A instalação da VPS não consome vaga.
 
