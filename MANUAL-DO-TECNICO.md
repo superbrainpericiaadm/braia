@@ -1,12 +1,12 @@
 # Manual do técnico — instalação da Braia (plano único)
 
-Versão rc de 10/12/2026 (Fase 10 do plano único). Substitui, para as instalações novas, o GUIA-DIEGO v1.3 e o
+Revisão de 11/12/2026 para a versão candidata 0.5.0-rc.1. Substitui, para as instalações novas, o GUIA-DIEGO v1.3 e o
 manual de implantação de 28/11. Escrito para quem instala: técnico da SuperBrain ou parceiro.
 
 **Regras que valem em todo o manual**
 
 - Nenhuma senha, chave, token ou código vai para documento, print, mensagem de grupo ou repositório. A chave de
-  licença chega ao cliente por e-mail ou WhatsApp da SuperBrain e é digitada só no comando de instalação.
+  licença chega por um canal privado da SuperBrain. Use o campo de entrada do instalador para colar a chave.
 - Nunca rode `hermes update`, `braia update` nem `git pull` dentro da Braia. Quem atualiza é a SuperBrain, pelo canal
   (`braia atualizar`). A Braia recusa esses comandos de propósito.
 - Antes de começar, confirme com o cliente: produto (contadora, engenheira ou pericial), quantos computadores, se terá
@@ -18,6 +18,7 @@ Todo capítulo segue o mesmo formato: **Pré-requisitos · Comando · O que apar
 
 ## Sumário
 
+0. Instalação de teste (homologação)
 1. Liberar a instalação (SmartScreen, antivírus, Gatekeeper)
 2. Escolher o cenário (A–G)
 3. Cenário A — um computador, sem VPS (modo local)
@@ -41,6 +42,82 @@ Todo capítulo segue o mesmo formato: **Pré-requisitos · Comando · O que apar
 21. Arquivos que ficam na Área de Trabalho do cliente
 
 ---
+
+## 0. Instalação de teste (homologação)
+
+Use o canal `rc` da Braia 0.5.0-rc.1 para ensaiar o mesmo fluxo de instalação. Os comandos deste capítulo já selecionam o canal e a revisão do instalador. O capítulo 21 tem o modelo de entrega comercial para quando o canal `producao` for publicado.
+
+### Dados que o técnico precisa
+
+| Campo | O que informar |
+| --- | --- |
+| Produto | `contadora`, `engenheira` ou `pericial`, exatamente como escrito aqui |
+| Modo | `local` no Windows sem VPS, `servidor` na VPS Linux, `cliente` no Windows que vai se conectar à VPS |
+| Código do cliente | Identificador sem espaços, em minúsculas, como `teste-contadora-local-01` ou `teste-contadora-vps-01`. Para Windows + VPS, use o mesmo código nos dois lados. Para outro ensaio independente, use outro código, por exemplo `teste-contadora-vps-02` |
+| Chave | Chave de teste do produto, entregue pela SuperBrain por canal privado. Digite ou cole quando aparecer `Chave de licenca` |
+| VPS | Só informe no modo `cliente`. Use `braia-tunel-<codigo>@<IP>`. As três instâncias iniciais de homologação usam o IP `179.199.139.199` |
+
+Cada produto tem uma chave reutilizável para ambos os cenários. O plano de teste permite computadores ilimitados e novos downloads sem cota. Cada link temporário vale 15 minutos. Se expirar, rode novamente o mesmo comando para gerar outro. A instalação da VPS não consome vaga.
+
+As instalações do Windows usam o mesmo aplicativo, diretórios e porta local. Para testar várias ao mesmo tempo, use VMs ou computadores distintos. Para repetir na mesma VM, volte ao snapshot inicial ou rode `braia remover` primeiro. Use contas de teste para Google, IA e WhatsApp ou Telegram.
+
+| Produto | Windows local | Windows conectado à VPS |
+| --- | --- | --- |
+| Contadora | `teste-contadora-local-01` | `teste-contadora-vps-01` |
+| Engenheira | `teste-engenheira-local-01` | `teste-engenheira-vps-01` |
+| Pericial | `teste-pericial-local-01` | `teste-pericial-vps-01` |
+
+### Windows local
+
+Abra o PowerShell na VM ou no computador de teste. Este exemplo instala a Contadora. Para outro produto, troque `contadora` e o código na última linha pelos valores da tabela.
+
+```powershell
+$ref = 'codex/braia-homologacao-20261211'
+$script = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/superbrainpericiaadm/braia/$ref/instalar.ps1").Content
+& ([scriptblock]::Create($script)) -Ref $ref -Canal rc -Produto contadora -Modo local -Cliente teste-contadora-local-01 -PedirLicenca
+```
+
+Ao terminar, abra outro PowerShell e rode `braia relatorio`. Confira `canal: rc`, `modo: local` e o produto no aplicativo. Use `braia licenca status` para conferir a licença.
+
+### Windows com VPS de teste pronta
+
+As três instâncias indicadas na tabela já estão na VPS de laboratório. Para conectar o primeiro Windows ou mais um computador à mesma instância, abra o PowerShell e rode:
+
+```powershell
+$ref = 'codex/braia-homologacao-20261211'
+$script = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/superbrainpericiaadm/braia/$ref/instalar.ps1").Content
+& ([scriptblock]::Create($script)) -Ref $ref -Canal rc -Produto contadora -Modo cliente -Cliente teste-contadora-vps-01 -Vps braia-tunel-teste-contadora-vps-01@179.199.139.199 -PedirLicenca
+```
+
+Troque o produto e as duas ocorrências de `teste-contadora-vps-01` se for testar outro produto. Use o IP do servidor que hospeda aquela instância.
+
+Na primeira tentativa de cada computador, aparece `ACAO DO TECNICO` com a linha `braia servidor autorizar --cliente ... --chave 'ssh-ed25519 ...'`. Envie **essa linha com a chave pública** ao responsável pela VPS de teste. Após a autorização, rode o mesmo bloco outra vez e cole a mesma licença. A segunda tentativa usa o mesmo registro de máquina.
+
+Em outro PowerShell, rode `braia relatorio`. Confira `modo: cliente` e `tunel SSH: respondendo`. Abra a Braia e confirme que ela mostra o produto da VPS.
+
+### Subir mais uma Braia na VPS de laboratório (SuperBrain)
+
+Use este passo quando precisar ensaiar o modo servidor ou subir outra instância com código próprio. Quem tem o acesso de administrador executa na VPS de laboratório. As imagens do GitHub Container Registry são privadas. Em VPS nova, a SuperBrain fornece o acesso de leitura ao registro ou prepara a imagem por digest.
+
+```bash
+ref=codex/braia-homologacao-20261211
+cliente=teste-contadora-vps-02
+pasta="/root/.config/braia-homologacao/$cliente"
+install -d -m 700 "$pasta"
+curl -fsSLo "$pasta/instalar.sh" "https://raw.githubusercontent.com/superbrainpericiaadm/braia/$ref/instalar.sh" &&
+  BRAIA_DIR="$pasta" bash "$pasta/instalar.sh" --ref "$ref" --canal rc --produto contadora --modo servidor --cliente "$cliente" --pedir-licenca
+```
+
+Use a mesma chave de teste da Contadora. Na VPS, confira `docker ps`, a porta em `/srv/braia/$cliente/porta` e a escuta em `127.0.0.1`. Em seguida use o comando de modo `cliente` no Windows com esse código. Se precisar encerrar o ensaio da VPS, rode `docker compose down` na pasta da instância em `/srv/braia` e libere as vagas dos computadores com `braia remover`.
+
+### Acessos e entrega da chave
+
+- O técnico usa PowerShell, a chave de teste do produto e, no cenário com VPS, a autorização da chave pública do computador. O instalador lê o canal do GitHub e baixa o aplicativo e os pacotes pelo Cloudflare.
+- A SuperBrain guarda uma chave por produto na VPS administrativa da SB, em `/root/.config/braia-homologacao/chaves/`, com acesso restrito ao administrador. O nome do arquivo é o produto. Entregue a chave ao técnico em canal privado, separada do manual e do comando. Para os ensaios, vale a mesma chave quantas vezes for preciso.
+- Os cadastros de licença são manuais e identificáveis como testes no serviço de licenças da Braia. A validação usa o fluxo real de licença e download. Os testes de pagamento ficam fora deste roteiro.
+
+---
+
 
 ## 1. Liberar a instalação
 
@@ -90,6 +167,8 @@ digite *Terminal*). Cole a linha do arquivo `COMANDO-INSTALAR-BRAIA.txt` e tecle
 
 ## 2. Escolher o cenário
 
+O produto, o código do cliente, a licença e o cenário vêm da ficha de entrega da SuperBrain. O técnico escolhe a linha pelo dispositivo em que está rodando o comando. `local` e `cliente` rodam no computador. `servidor` roda na VPS Linux. Use os comandos do capítulo 0 para a versão candidata; os exemplos comerciais dos capítulos 3 a 7 dependem da publicação do canal `producao`.
+
 | Situação do cliente | Cenário | Modo do comando | Conta vaga da licença? |
 |---|---|---|---|
 | Um computador, sem VPS | A | `local` | 1 por computador |
@@ -104,7 +183,7 @@ digite *Terminal*). Cole a linha do arquivo `COMANDO-INSTALAR-BRAIA.txt` e tecle
 > comando do cenário B instala **outra** Braia na VPS se for repetido no segundo computador. Do segundo computador em
 > diante é sempre o cenário E: só o computador, o túnel SSH e a conexão pelo gateway remoto.
 
-O limite de computadores vem do plano (3, 5, 10, 20 ou ilimitado). Se passar do limite, o instalador para e mostra o
+O limite de computadores comerciais vem do plano (3, 5, 10, 20 ou ilimitado). Se passar do limite, o instalador para e mostra o
 link para contratar o adicional; não tente contornar.
 
 ---
@@ -537,8 +616,7 @@ MAIÚSCULAS; **não cole a chave de licença em chat de IA** — digite-a direto
 
 ## 21. Arquivos que ficam na Área de Trabalho do cliente
 
-O técnico deixa na Área de Trabalho do cliente, antes de começar, e acompanha pelo link de download enviado pela
-SuperBrain:
+Para entrega comercial, depois da publicação do canal `producao`, a SuperBrain envia os dados já preenchidos. O técnico deixa os arquivos na Área de Trabalho e acompanha a instalação:
 
 1. **`COMANDO-INSTALAR-BRAIA.txt`** — as linhas do cenário do cliente já com produto, modo, código e IP preenchidos
    (a chave de licença fica como `CHAVE-DO-CLIENTE`: o cliente substitui na hora, copiando do e-mail/WhatsApp da
@@ -547,7 +625,7 @@ SuperBrain:
    ```text
    BRAIA <PRODUTO> - comando de instalacao (cliente <codigo>)
    Windows (PowerShell):  powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/instalar.ps1))) -Produto <produto> -Modo <modo> -Licenca CHAVE-DO-CLIENTE -Cliente <codigo> [-Vps braia-tunel-<codigo>@<ip>]"
-   Mac/Linux (Terminal):  curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/instalar.sh | bash -s -- --produto <produto> --modo <modo> --licenca CHAVE-DO-CLIENTE --cliente <codigo> [--vps braia-tunel-<codigo>@<ip>]
+   Mac/Linux (Terminal, modo local ou cliente):  curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/instalar.sh | bash -s -- --produto <produto> --modo <modo> --licenca CHAVE-DO-CLIENTE --cliente <codigo> [--vps braia-tunel-<codigo>@<ip>]
    VPS (root):            curl -fsSL https://raw.githubusercontent.com/superbrainpericiaadm/braia/main/instalar.sh | bash -s -- --produto <produto> --modo servidor --licenca CHAVE-DO-CLIENTE --cliente <codigo>
    ```
 
