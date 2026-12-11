@@ -43,9 +43,10 @@ function SalvarPrivado($p, $texto) {
 function SolicitarLicenca {
   if (-not $Licenca -and $PedirLicenca) {
     $entrada = Read-Host 'Chave de licenca' -AsSecureString
-    $script:Licenca = (New-Object System.Net.NetworkCredential('', $entrada)).Password.Trim()
+    $Licenca = (New-Object System.Net.NetworkCredential('', $entrada)).Password.Trim()
   }
   if (-not $Licenca) { Fail '-Licenca CHAVE e obrigatoria sem -PedirLicenca' }
+  return $Licenca
 }
 function RodarNativo {
   param([string]$Executavel, [string[]]$Argumentos)
@@ -220,12 +221,12 @@ switch ($Comando) {
   'instalar' {
     if ($Produto -eq 'advogada') { Fail 'Advogada nao e produto (so teste de layout)' }
     if ($Produto -notin @('contadora', 'engenheira', 'pericial')) { Fail '-Produto contadora|engenheira|pericial' }
-    SolicitarLicenca
+    $Licenca = SolicitarLicenca
     LerCanal; Etapa "Braia $Produto, modo $Modo, canal $Canal ($($C.versao))"
     switch ($Modo) { 'local' { ModoLocal } 'cliente' { ModoCliente } 'servidor' { Fail 'o modo servidor roda na VPS Linux (instalar.sh)' } default { Fail '-Modo local|cliente' } }
     InstalarComando; Etapa ("concluido em {0}s" -f [int]((Get-Date) - $T0).TotalSeconds); Relatorio
   }
-  'conectar' { $i = Conf; if (-not $Produto -and $i) { $Produto = $i.produto }; $Modo = 'cliente'; SolicitarLicenca; LerCanal; ModoCliente; InstalarComando }
+  'conectar' { $i = Conf; if (-not $Produto -and $i) { $Produto = $i.produto }; $Modo = 'cliente'; $Licenca = SolicitarLicenca; LerCanal; ModoCliente; InstalarComando }
   'licenca' { LerCanal; if ($Acao -eq 'liberar') { Api '/v1/liberar' @{ token = (Token) }; Remove-Item (Join-Path $Dir 'licenca.json') } else { Api '/v1/status' @{ token = (Token) } | ConvertTo-Json -Depth 5 } }
   'relatorio' { Relatorio }
   'remover' { LerCanal; Remover }
