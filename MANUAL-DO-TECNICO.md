@@ -61,7 +61,7 @@ O instalador do aplicativo para Windows tem cerca de 1,9 GB. Depois do download,
 
 Cada produto tem uma chave reutilizável para ambos os cenários. O plano de teste permite computadores ilimitados e novos downloads sem cota. Cada link temporário vale 15 minutos. Se expirar, rode novamente o mesmo comando para gerar outro. A instalação da VPS não consome vaga.
 
-As instalações do Windows usam o mesmo aplicativo, diretórios e porta local. Para testar várias ao mesmo tempo, use VMs ou computadores distintos. Para repetir na mesma VM, volte ao snapshot inicial ou rode `braia remover` primeiro. Use contas de teste para Google, IA e WhatsApp ou Telegram.
+As instalações do Windows usam o mesmo aplicativo, diretórios e porta local. Para testar várias ao mesmo tempo, use VMs ou computadores distintos. Para repetir do zero na mesma VM, volte ao snapshot inicial. Use `braia remover` para encerrar o ensaio e liberar a vaga. Use contas de teste para Google, IA e WhatsApp ou Telegram.
 
 | Produto | Windows local | Windows conectado à VPS |
 | --- | --- | --- |
@@ -556,7 +556,7 @@ parado (é o esperado); `ssh braia-tunel-<cliente>@IP` deve fechar na hora ("Thi
 | `Seu plano permite N computadores…` | limite da licença: liberar uma máquina antiga (cap. 8) ou contratar o adicional pelo link mostrado |
 | `Esta licença está suspensa` | pagamento pendente/estornado: SuperBrain |
 | `SHA-256 diferente` | download corrompido ou interceptado (Wi-Fi público, proxy). Rodar de novo em outra rede; não instalar o arquivo |
-| `servidor rapido indisponivel; usando o espelho do GitHub` | normal; só fica mais lento |
+| `servidor rapido indisponivel; usando o espelho do GitHub` | no canal de teste, repita o comando mais tarde se o aplicativo não baixar: o Cloudflare serve os arquivos da RC e o espelho no GitHub ainda é rascunho |
 | `docker compose falhou` | `cat` no log indicado; falta de disco (`df -h`) ou de memória |
 | `imagem sem digest` / `ainda nao tem imagem liberada` | o canal ainda não liberou este produto: SuperBrain |
 | A Braia diz que não pode se atualizar | correto: a SuperBrain atualiza. Use `braia atualizar` só quando a SuperBrain avisar |
