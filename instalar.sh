@@ -172,13 +172,30 @@ google_cliente() { # grava o cliente OAuth do app Google da Braia (skill braia-g
 }
 
 # ----------------------------------------------------------------------------------------- modos
+python_motor() {
+  local home="$1" motor="$2" entrada ambiente candidato projeto
+  projeto="$(cd "$motor" && pwd -P)" || return 1
+  for entrada in "$home"/installs/*/inputs/.project-root; do
+    [ -f "$entrada" ] && [ "$(cat "$entrada")" = "$projeto" ] || continue
+    ambiente="$(jget "${entrada%/inputs/.project-root}/facts.json" packages.venv.environment)" || return 1
+    [ -x "$ambiente/bin/python" ] || return 1
+    printf '%s\n' "$ambiente/bin/python"
+    return 0
+  done
+  for candidato in "$motor/venv/bin/python" "$motor/.venv/bin/python"; do
+    [ -x "$candidato" ] || continue
+    printf '%s\n' "$candidato"
+    return 0
+  done
+  return 1
+}
 modo_local() {
   ativar computador; pacote_produto
   etapa "instalando o motor (instalador original do Hermes, copia da SuperBrain, com a trava de atualizacao)"
   curl -fsSL "$RAW/install.sh" | bash -s -- --non-interactive --hermes-home "$CASA_MOTOR" >>"$LOG" 2>&1 || fail "o instalador do motor falhou; veja $LOG"
-  local home="$CASA_MOTOR" py=""
-  for c in "$home/hermes-agent/venv/bin/python" "$home/hermes-agent/.venv/bin/python"; do [ -x "$c" ] && py="$c" && break; done
-  [ -n "$py" ] || py="$(command -v python3)"
+  local home="$CASA_MOTOR" motor="$CASA_MOTOR/hermes-agent" py
+  py="$(python_motor "$home" "$motor")" || fail "Python do motor nao encontrado em $home; veja $LOG"
+  "$py" "$motor/scripts/braia_travar_instalacao.py" "$motor" "$home" "$(jget "$DIR/canal.json" motor.ramo)" "$(jget "$DIR/canal.json" motor.commit)" >>"$LOG" 2>&1 || fail "falha ao aplicar a trava de atualizacao"
   etapa "aplicando o pacote $PRODUTO (skills, SOUL antes da 1a abertura, skin, produto.json)"
   curl -fsSL "$RAW/instalador/aplicar_pacote.py" -o "$CACHE/aplicar_pacote.py"
   "$py" "$CACHE/aplicar_pacote.py" --pacote "$CACHE/pacote-$PRODUTO" --home "$home" --versao "$(jget "$DIR/canal.json" skills.versao)" | tee -a "$LOG"

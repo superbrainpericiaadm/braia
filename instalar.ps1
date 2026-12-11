@@ -136,13 +136,33 @@ function GoogleCliente {
   } catch { Say "AVISO: cliente Google indisponivel agora; rode 'braia google' depois" }
 }
 
+function PythonMotor($motor) {
+  # O PM guarda o ambiente ativo fora do checkout nas instalacoes novas.
+  foreach ($registro in (Get-ChildItem -Path (Join-Path $HermesHome 'installs') -Directory -ErrorAction SilentlyContinue)) {
+    $raiz = Join-Path $registro.FullName 'inputs\.project-root'
+    $fatos = Join-Path $registro.FullName 'facts.json'
+    if ((Test-Path $raiz) -and (Test-Path $fatos) -and (Get-Content $raiz -Raw).Trim() -eq (Resolve-Path $motor).Path) {
+      $estado = Get-Content $fatos -Raw | ConvertFrom-Json
+      if ($estado.packages.venv.environment) {
+        $python = Join-Path $estado.packages.venv.environment 'Scripts\python.exe'
+        if (Test-Path $python) { return $python }
+      }
+    }
+  }
+  return @((Join-Path $motor 'venv\Scripts\python.exe'), (Join-Path $motor '.venv\Scripts\python.exe')) |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+}
 function ModoLocal {
   Ativar 'computador'; PacoteProduto
   Etapa 'instalando o motor (instalador original do Hermes, copia da SuperBrain, com a trava de atualizacao)'
   $s = (Invoke-WebRequest -UseBasicParsing "$Raw/install.ps1").Content
-  & ([scriptblock]::Create($s)) -NonInteractive -HermesHome $HermesHome -InstallDir (Join-Path $HermesHome 'hermes-agent') *>> $Log
-  $py = @((Join-Path $HermesHome 'hermes-agent\venv\Scripts\python.exe'), (Join-Path $HermesHome 'hermes-agent\.venv\Scripts\python.exe')) | Where-Object { Test-Path $_ } | Select-Object -First 1
-  if (-not $py) { Fail "motor nao encontrado em $HermesHome; veja $Log" }
+  $motor = Join-Path $HermesHome 'hermes-agent'
+  & ([scriptblock]::Create($s)) -NonInteractive -HermesHome $HermesHome -InstallDir $motor *>> $Log
+  if (-not (Test-Path $motor)) { Fail "motor nao encontrado em $HermesHome; veja $Log" }
+  $py = PythonMotor $motor
+  if (-not $py) { Fail "Python do motor nao encontrado em $HermesHome; veja $Log" }
+  & $py (Join-Path $motor 'scripts\braia_travar_instalacao.py') $motor $HermesHome $C.motor.ramo $C.motor.commit
+  if ($LASTEXITCODE -ne 0) { Fail 'falha ao aplicar a trava de atualizacao' }
   Etapa "aplicando o pacote $Produto (skills, SOUL antes da 1a abertura, skin, produto.json)"
   $ap = Join-Path $Cache 'aplicar_pacote.py'
   Invoke-WebRequest -UseBasicParsing "$Raw/instalador/aplicar_pacote.py" -OutFile $ap
