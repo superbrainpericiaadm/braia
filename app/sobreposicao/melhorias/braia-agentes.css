@@ -293,7 +293,7 @@ svg[data-bot-face][data-braia-acab='riscado'] [data-hb-body] {
   --dt-accent: color-mix(in srgb, #D4142C 16%, var(--ui-bg-chrome, #0d0d0e)) !important;
 }
 
-/* Tema claro: o "IA" da logo usa a cor escura (inverso do tema escuro), para a logo nao ficar toda vermelha. */
-:root[data-hermes-mode='light'] [data-slot='bot_chat_empty'] .wordmark > span:not([aria-hidden]) > span::after {
-  background: #141414 !important;
+/* Tema claro (15/12/2026): o "BRA" fica no azul escuro da Super Brain (#0A1C28); o "IA" continua na cor de sempre. */
+:root[data-hermes-mode='light'] [data-slot='bot_chat_empty'] .wordmark > span:not([aria-hidden]) > span::before {
+  background: #0A1C28 !important;
 }

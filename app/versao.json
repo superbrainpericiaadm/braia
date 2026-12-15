@@ -1,19 +1,19 @@
 {
   "_": "Fonte unica de versao da BRAIA. Os scripts de compilacao e o fluxo do GitHub Actions leem daqui.",
-  "braia": "0.5.0-rc.1",
+  "braia": "0.6.0-rc.1",
   "ambiente": "producao",
   "marca": "braia",
   "hermes": {
     "repositorio": "https://github.com/superbrainpericiaadm/braia-motor.git",
-    "commit": "27c0d2b8389b2d360017edf01a420db7f5e31f16",
-    "ramo": "braia-prod",
-    "base": "6d42313deee63b13dbf2f262d9a31cf603d3f1bc",
-    "data": "2026-11-27",
-    "observacao": "Hermes de 28/09/2026 (commit base, o mesmo do aplicativo 0.3.1) mais DOIS commits da Super Brain no braia-motor: a Braia se apresenta como Braia (SOUL de fabrica) e ja vem com a equipe da Braia Base (Juliana, Fernanda, Paulo, Angelica e Davi) em skills/braia-base. Textos de superbrainpericiaadm/Braia-Base-Hermes v1.0.12; a secretaria, que no kit se chama Isaura, aqui se chama Fernanda (decisao do Guilherme em 27/11/2026).",
-    "_consolidacao": "Plano unico 10/12/2026 (Fase 7): aplicativo, terminal e imagem Docker saem do MESMO commit do motor (27c0d2b), com a trava de atualizacao, no ramo braia-prod (criado em 10/12/2026 depois da revisao do PR braia-motor #1)."
+    "commit": "5977e2d7148cfa2ff7e2ec0c8b9bb94b95c43492",
+    "ramo": "sync/hermes-v1.0.5",
+    "base": "e84079c39520fd83a678a41cbeaab2c01dc4c114",
+    "data": "2026-12-16",
+    "observacao": "Hermes v1.0.5 (16/12/2026) com as customizacoes da Braia reaplicadas.",
+    "_consolidacao": "Ramo sync/hermes-v1.0.5 do braia-motor."
   },
-  "node": "26.7.0",
-  "electron": "40.10.2",
+  "node": "26.12.1",
+  "electron": "44.10.2",
   "electronBuilder": "27.0.0-alpha.6",
   "variante": "bundled",
   "servidorPadrao": "",

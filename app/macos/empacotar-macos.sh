@@ -14,7 +14,7 @@
 # continua no lugar e se encerra sozinho quando as credenciais nao existem.
 #
 # Com certificado: definir CSC_LINK/CSC_KEY_PASSWORD e APPLE_API_KEY/APPLE_API_KEY_ID/
-# APPLE_API_ISSUER no fluxo e trocar este roteiro por "npm run builder -- --mac dmg zip".
+# APPLE_API_ISSUER no fluxo e trocar este roteiro por "pnpm run builder --mac dmg zip".
 set -euo pipefail
 
 [ "$#" -eq 4 ] || { echo "uso: bash empacotar-macos.sh FONTE ARQUITETURA SAIDA INFO" >&2; exit 2; }
@@ -37,7 +37,7 @@ cd "$FONTE/apps/desktop"
 echo "== montando o Braia.app =="
 # Sem certificado: o Electron Builder nao procura identidade no chaveiro.
 export CSC_IDENTITY_AUTO_DISCOVERY=false
-npm run builder -- --mac --dir "-c.extraMetadata.version=$VERSAO"
+pnpm run builder --mac --dir "-c.extraMetadata.version=$VERSAO"
 
 APP="$(find "$PWD/release" -maxdepth 2 -type d -name 'Braia.app' | head -1)"
 [ -n "$APP" ] && [ -d "$APP" ] || { echo "Braia.app nao encontrado em release/" >&2; ls -la release >&2; exit 4; }

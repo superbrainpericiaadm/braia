@@ -15,6 +15,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
+import { createRequire } from 'node:module'
 
 const { values } = parseArgs({ options: { fonte: { type: 'string' }, arch: { type: 'string', default: process.arch }, alvos: { type: 'string', default: 'nsis' } } })
 if (!values.fonte) {
@@ -65,7 +66,11 @@ for (const nome of ['sevenZip', 'icons', 'winCodeSign']) {
 //      e aparece na descompactacao, ja com a posicao certa; dali em diante so avanca;
 //   c) sem a faixa do SpiderBanner: aparece a janela do instalador.
 // Cada troca exige o trecho exato; se o modelo mudar, a compilacao para aqui.
-const modeloNsis = relativo => path.join(fonte, 'node_modules', 'app-builder-lib', 'templates', 'nsis', relativo)
+// pnpm nao deixa os pacotes na raiz: resolve a partir do apps/desktop
+const requireApp = createRequire(path.join(app, 'package.json'))
+const raizBuilder = fs.realpathSync(path.dirname(requireApp.resolve('electron-builder/package.json')))
+const raizLib = path.dirname(createRequire(path.join(raizBuilder, 'package.json')).resolve('app-builder-lib/package.json'))
+const modeloNsis = relativo => path.join(raizLib, 'templates', 'nsis', relativo)
 function remendar(relativo, de, para) {
   const texto = fs.readFileSync(modeloNsis(relativo), 'utf8').replace(/\r\n/g, '\n')
   if (texto.includes(para)) return
@@ -93,7 +98,7 @@ remendar('installSection.nsh', '!insertmacro installApplicationFiles\n',
 }
 
 // 4. Electron Builder na versao travada pelo package-lock do Hermes
-const builder = path.join(fonte, 'node_modules', 'electron-builder')
+const builder = raizBuilder
 const pacote = JSON.parse(fs.readFileSync(path.join(builder, 'package.json'), 'utf8'))
 if (pacote.version !== versao.electronBuilder) throw new Error(`electron-builder ${pacote.version}; versao.json pede ${versao.electronBuilder}`)
 rodar(

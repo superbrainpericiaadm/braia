@@ -36,12 +36,12 @@ atual="$(git -C "$FONTE" rev-parse HEAD)"
   echo "braia: $(valor braia)"
   echo "hermes: $atual"
   echo "node: $(node -v)"
-  echo "npm: $(npm -v)"
+  echo "pnpm: $(pnpm -v)"
   echo "sistema: $(uname -srm)"
 } | tee "$INFO/ambiente.txt"
 
-echo "== dependencias (npm ci) =="
-( cd "$FONTE" && npm ci --no-audit --no-fund )
+echo "== dependencias (pnpm, lock do Hermes) =="
+( cd "$FONTE" && pnpm install --frozen-lockfile --filter "{./apps/desktop}..." )
 
 echo "== sobreposicao da Braia =="
 node "$AQUI/sobreposicao/aplicar-sobreposicao.mjs" --fonte "$FONTE"
@@ -49,11 +49,11 @@ git -C "$FONTE" status --porcelain > "$INFO/arquivos-alterados-na-fonte.txt"
 
 if [ "$HERMES_DESKTOP_VARIANT" != "light" ]; then
   echo "== motor embutido (payload: Python + Hermes) =="
-  ( cd "$FONTE/apps/desktop" && npm run payload )
+  ( cd "$FONTE/apps/desktop" && pnpm run payload )
 fi
 
 echo "== compilacao (npm run build) =="
-( cd "$FONTE/apps/desktop" && rm -rf dist release build/packager && npm run build )
+( cd "$FONTE/apps/desktop" && rm -rf dist release build/packager && pnpm run build )
 
 echo "== melhorias da Braia sobre o dist =="
 node "$AQUI/sobreposicao/melhorias/aplicar-melhorias.mjs" --dist "$FONTE/apps/desktop/dist" --relatorio "$INFO/melhorias.txt"

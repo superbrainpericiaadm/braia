@@ -31,16 +31,25 @@ const ALTERACOES = [
   {
     arquivo: 'apps/desktop/product-identity.cjs',
     motivo: 'identidade da Braia so com BRAIA_DESKTOP_BRAND definida',
-    de: `module.exports = request
-  ? Object.freeze({ ...request.identity, store: false, light: false, channel: request.channel })
-  : identity
+    // Hermes 1.0.2: o export ganhou o caso "canal oficial" (officialChannel); a Braia continua so embrulhando o export.
+    de: `module.exports = !request
+  ? identity
+  : Object.freeze(
+      officialChannel
+        ? { ...identity, channel: request.channel }
+        : { ...request.identity, store: false, light: false, channel: request.channel }
+    )
 `,
     para: `// ${MARCA}: identidade do cliente remoto de testes. So entra com
 // BRAIA_DESKTOP_BRAND definida; sem ela este arquivo se comporta como o original.
 const braia = process.env.BRAIA_DESKTOP_BRAND ? require('./braia/identidade.cjs')(identity) : null
-module.exports = braia || (request
-  ? Object.freeze({ ...request.identity, store: false, light: false, channel: request.channel })
-  : identity)
+module.exports = braia || (!request
+  ? identity
+  : Object.freeze(
+      officialChannel
+        ? { ...identity, channel: request.channel }
+        : { ...request.identity, store: false, light: false, channel: request.channel }
+    ))
 `
   },
   {
@@ -88,10 +97,11 @@ function windowsSigning() {
   {
     arquivo: 'apps/desktop/scripts/write-build-stamp.mjs',
     motivo: 'a Braia completa (motor embutido) tambem nao usa o atualizador do Hermes: versao nova = instalador novo',
-    de: `    bundled: { win32: 'app-installer', darwin: 'electron-updater' }[platform] || 'external',
+    // Hermes 1.0.2: o Linux completo passou a usar electron-updater; a Braia desliga nos tres.
+    de: `    bundled: { win32: 'app-installer', darwin: 'electron-updater', linux: 'electron-updater' }[platform] || 'external',
 `,
     para: `    // ${MARCA}: sem atualizador automatico tambem na variante completa (versao nova = instalador novo).
-    bundled: (!env.BRAIA_DESKTOP_BRAND && { win32: 'app-installer', darwin: 'electron-updater' }[platform]) || 'external',
+    bundled: (!env.BRAIA_DESKTOP_BRAND && { win32: 'app-installer', darwin: 'electron-updater', linux: 'electron-updater' }[platform]) || 'external',
 `
   },
   {
@@ -164,19 +174,9 @@ const HERMES_PROTOCOL = DEV_SERVER ? 'hermes-dev' : PRODUCT_IDENTITY.protocolSch
   if (backend.kind === 'bootstrap-needed' && installShape() === 'bundled') {
 `
   },
-  {
-    arquivo: 'apps/desktop/electron/main.ts',
-    motivo: 'primeira abertura sem credencial: mensagem do cliente somente remoto, com o nome da marca',
-    de: `      'Remote Hermes gateway is selected, but no session token is saved. ' +
-        'Open Settings → Gateway and save a token, or switch back to Local.'
-`,
-    para: `      // ${MARCA}: no cliente somente remoto nao existe "voltar para Local".
-      PRODUCT_IDENTITY.defaultRemoteUrl
-        ? \`\${PRODUCT_IDENTITY.displayName} is not connected yet: no access token is saved for the server. Open Gateway settings and save your token.\`
-        : 'Remote Hermes gateway is selected, but no session token is saved. ' +
-            'Open Settings → Gateway and save a token, or switch back to Local.'
-`
-  },
+  // Hermes 1.0.2: a ancora 'primeira abertura sem credencial' saiu. O texto mudou para
+  // apps/desktop/electron/shell-wording.ts e so valia no cliente somente remoto (servidorPadrao
+  // preenchido); a Braia completa usa servidorPadrao vazio. Ver docs/mapa-de-diferencas.md (item APP-3).
   {
     arquivo: 'apps/desktop/electron/connection-registry.ts',
     motivo: 'a conexao padrao aparece com o nome da marca em vez do endereco',

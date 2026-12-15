@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 15/12/2026 — aplicativo 0.3.4: tema claro com as cores da Super Brain
+
+Feito a partir da 0.3.3 publicada (ramo `app-0.3.4`); não traz nada do trabalho 0.5.0 do `main`.
+
+- **Tema claro.** O "BRA" da logo passa a usar o azul escuro da Super Brain (`#0A1C28`), e o "IA"
+  continua vermelho (`#D4142C`), como no tema escuro. Antes, no tema claro, o "IA" ficava preto.
+- **Ícone.** Continua o ícone Super Brain já usado desde a 0.3.1 (programa, atalho, barra de
+  tarefas e notificações). Motor, identificador do Windows (AUMID) e dados do cliente não mudam.
+
 ## 27/11/2026 — um motor só: a Braia de terminal (VPS) igual à do aplicativo
 
 O comando de uma linha instalava o Hermes 0.21.7 só com a skin: quem instalava numa VPS recebia
