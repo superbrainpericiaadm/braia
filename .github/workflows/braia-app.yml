@@ -159,6 +159,7 @@ jobs:
           toolchain: all
           cache: false
           cache-python: false
+          cache-node: false
       - name: Compilar (aplicativo completo, com o motor dentro)
         env:
           HERMES_PYTHON: ${{ steps.pm.outputs.python-path }}
@@ -316,6 +317,7 @@ jobs:
           toolchain: all
           cache: false
           cache-python: false
+          cache-node: false
       - name: Compilar (aplicativo completo, com o motor dentro)
         env:
           HERMES_PYTHON: ${{ steps.pm.outputs.python-path }}
@@ -399,6 +401,7 @@ jobs:
           toolchain: all
           cache: false
           cache-python: false
+          cache-node: false
       - name: Compilar (aplicativo completo, com o motor dentro)
         env:
           HERMES_PYTHON: ${{ steps.pm.outputs.python-path }}
