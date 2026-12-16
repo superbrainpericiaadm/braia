@@ -102,6 +102,10 @@ trocar('themes/context.tsx', 'setPreview(resolveTheme(name) ? { name, mode: prev
   gravar(f, t.slice(0, ini) + '      below={null}\n' + t.slice(fim))
   console.log('ok', f, '(cartoes de tema removidos)')
 }
+// ---------- 7. tela inicial volta a escrever o nome (o 1.0.5 trocou por um desenho de asa); a marca veste este nome ----------
+trocar('components/chat/intro.tsx', "import { Wing } from './wing'", "import { Wordmark } from './wordmark'")
+trocar('components/chat/intro.tsx', '<Wing className="mb-3" />', '<Wordmark className="mb-1" text="HERMES AGENT" />')
+
 console.log('personalizacoes aplicadas na fonte')
 
 // ---------- 6. avisos do sistema como "Braia" (Windows: nome e icone vem do AppUserModelID) ----------
