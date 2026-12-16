@@ -37,7 +37,7 @@ cd "$FONTE/apps/desktop"
 echo "== montando o Braia.app =="
 # Sem certificado: o Electron Builder nao procura identidade no chaveiro.
 export CSC_IDENTITY_AUTO_DISCOVERY=false
-pnpm run builder --mac --dir "-c.extraMetadata.version=$VERSAO"
+pnpm run builder --mac --dir "-c.extraMetadata.version=$VERSAO" "-c.afterPack=$AQUI/../depois-de-empacotar.mjs"
 
 APP="$(find "$PWD/release" -maxdepth 2 -type d -name 'Braia.app' | head -1)"
 [ -n "$APP" ] && [ -d "$APP" ] || { echo "Braia.app nao encontrado em release/" >&2; ls -la release >&2; exit 4; }

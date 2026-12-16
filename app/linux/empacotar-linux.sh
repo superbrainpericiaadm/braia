@@ -32,7 +32,7 @@ VERSAO="$(cd "$AQUI/.." && node -p "require('./versao.json').braia")"
 
 cd "$FONTE/apps/desktop"
 echo "== empacotando (AppImage, deb, rpm) =="
-pnpm run builder --linux AppImage deb rpm "-c.extraMetadata.version=$VERSAO"
+pnpm run builder --linux AppImage deb rpm "-c.extraMetadata.version=$VERSAO" "-c.afterPack=$AQUI/../depois-de-empacotar.mjs"
 
 echo "== trava de glibc sobre a pasta montada =="
 montada="$(ls -d "$PWD"/release/linux*-unpacked 2>/dev/null | head -1)"
