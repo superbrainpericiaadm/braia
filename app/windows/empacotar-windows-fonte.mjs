@@ -104,7 +104,7 @@ if (pacote.version !== versao.electronBuilder) throw new Error(`electron-builder
 rodar(
   [path.join(builder, pacote.bin['electron-builder']), '--win', ...alvos, `--${values.arch}`,
     '--config', 'electron-builder.config.cjs', '--publish', 'never',
-    `-c.nsis.include=${path.join(import.meta.dirname, 'instalador.nsh')}`, `-c.extraMetadata.version=${versao.braia}`, `-c.extraMetadata.author.name=SuperBrain`, `-c.copyright=Copyright 2026 SuperBrain. Baseado no Hermes Agent - Copyright 2026 Nous Research - licenca MIT`, `-c.electronDist=${preparado.electron}`, '-c.toolsets.nsis=0.0.0', `-c.afterPack=${path.join(import.meta.dirname, '..', 'depois-de-empacotar.mjs')}`, ...ferramentas],
+    `-c.nsis.include=${path.join(import.meta.dirname, 'instalador.nsh')}`, `-c.extraMetadata.version=${versao.braia}`, `-c.extraMetadata.author.name=SuperBrain`, `-c.copyright=Copyright 2026 SuperBrain. Baseado no Hermes Agent - Copyright 2026 Nous Research - licenca MIT`, `-c.electronDist=${preparado.electron}`, '-c.toolsets.nsis=0.0.0', ...ferramentas],
   {
     ...process.env,
     HERMES_DESKTOP_VARIANT: versao.variante,

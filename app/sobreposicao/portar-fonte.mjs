@@ -106,6 +106,18 @@ trocar('themes/context.tsx', 'setPreview(resolveTheme(name) ? { name, mode: prev
 trocar('components/chat/intro.tsx', "import { Wing } from './wing'", "import { Wordmark } from './wordmark'")
 trocar('components/chat/intro.tsx', '<Wing className="mb-3" />', '<Wordmark className="mb-1" text="HERMES AGENT" />')
 
+// ---------- 8. motor embutido: recria os itens vazios antes da conferencia (app/depois-de-empacotar.mjs) ----------
+{
+  const desk = path.join(path.resolve(values.fonte), 'apps', 'desktop')
+  fs.copyFileSync(path.join(aqui, '..', 'depois-de-empacotar.mjs'), path.join(desk, 'scripts', 'braia-depois-de-empacotar.mjs'))
+  const f = path.join(desk, 'electron-builder.config.cjs')
+  const t = fs.readFileSync(f, 'utf8')
+  const de = "afterPack: 'scripts/after-pack.mjs'"
+  if (t.split(de).length !== 2) throw new Error('electron-builder.config.cjs: afterPack nao encontrado')
+  fs.writeFileSync(f, t.replace(de, () => "afterPack: 'scripts/braia-depois-de-empacotar.mjs'"))
+  console.log('ok electron-builder.config.cjs (itens vazios do motor embutido)')
+}
+
 console.log('personalizacoes aplicadas na fonte')
 
 // ---------- 6. avisos do sistema como "Braia" (Windows: nome e icone vem do AppUserModelID) ----------
