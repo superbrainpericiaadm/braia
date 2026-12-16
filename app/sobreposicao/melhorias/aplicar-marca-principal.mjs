@@ -1,46 +1,50 @@
-// aplicar-marca-principal.mjs - Etapa 2/3 da revisao de identidade: textos visiveis do PROCESSO PRINCIPAL (electron-main.mjs).
-// O aplicar-textos-braia.mjs cobre so o renderer (dist/assets). Aqui entram os textos que o usuario ve fora dele: progresso de
-// inicializacao, pagina de erro, avisos de atualizacao, dica da bandeja, titulo padrao de avisos, janelas de login, mensagens de saida.
-// NAO toca: identificadores (hermesHome, hermes:ipc, HERMES_*), comandos (`hermes serve`), caminhos, appId/appNamePascal/artifactName/
-// windowsExecutableName (identidade tecnica: pasta de dados, atualizacao, nome do executavel), "Hermes Cloud" (servico de terceiro),
-// git user.name, TERM_PROGRAM e comentarios. Cada troca e a palavra "Hermes" solta em literal de texto.
-// Rode DEPOIS de aplicar-ptbr.mjs e aplicar-notificacoes-braia.mjs (ambos regravam electron-main.mjs a partir de copias). Repetivel.
-// uso: node aplicar-marca-principal.mjs [pasta-dist]
-import fs from 'fs'; import path from 'path';
-const dist = process.argv[2] || path.join(process.env.LOCALAPPDATA || '', 'BRAIA-Desktop-Teste', 'app', 'resources', 'app', 'dist');
-const arq = path.join(dist, 'electron-main.mjs');
-if (!fs.existsSync(arq)) { console.error('electron-main.mjs nao encontrado em', dist); process.exit(2); }
-
-// (1) frase de personalidade "hype" do renderer (texto visivel). aplicar-textos so cobre "Hermes" com so a inicial maiuscula.
-let fr = 0;
-for (const f of fs.readdirSync(path.join(dist, 'assets')).filter(n => /^index-.*\.js$/.test(n))) {
-  const p = path.join(dist, 'assets', f); const x = fs.readFileSync(p, 'utf8');
-  if (x.includes('HERMES ONLINE.')) { fs.writeFileSync(p, x.split('HERMES ONLINE.').join('BRAIA ONLINE.')); fr++; }
+// aplicar-marca-principal.mjs - "Hermes" -> "Braia" nos textos do PROCESSO PRINCIPAL (electron-*.mjs).
+// Desde o Hermes 1.0.5 o pacote e compactado e dividido em partes: le a estrutura do codigo e so mexe em
+// FRASES (textos com espaco), titulo padrao de aviso e rotulos de menu. Identificadores, caminhos e valores
+// comparados pelo codigo ficam como estao.  uso: BRAIA_TS_DE=<package.json> node aplicar-marca-principal.mjs <dist>
+import fs from 'fs'; import path from 'path'; import { createRequire } from 'module'
+const dist = process.argv[2]
+const ts = createRequire(process.env.BRAIA_TS_DE)('typescript')
+const MENU = {
+  'Check for Updates…': 'Verificar atualizações…', File: 'Arquivo', 'New Window': 'Nova janela', 'Open Folder…': 'Abrir pasta…',
+  Close: 'Fechar', Edit: 'Editar', Substitutions: 'Substituições', View: 'Exibir', Reload: 'Recarregar',
+  'Toggle Developer Tools': 'Alternar ferramentas do desenvolvedor', 'Actual Size': 'Tamanho real', 'Zoom In': 'Ampliar',
+  'Zoom Out': 'Reduzir', Window: 'Janela', Help: 'Ajuda', 'Show Hermes': 'Mostrar Braia', 'Quit Hermes': 'Sair do Braia'
 }
-console.log('frases do renderer ajustadas:', fr);
-
-// (2) processo principal
-let t = fs.readFileSync(arq, 'utf8');
-if (t.includes('/*braia-marca-principal*/')) { console.log('processo principal: ja estava aplicado'); process.exit(0); }
-fs.writeFileSync(arq + '.sem-marca', t);
-const RX = /(?<![A-Za-z0-9_$.\-\/\\:@])Hermes(?![A-Za-z0-9_$\-:(])(?!\.[A-Za-z_$])/g;
-const EXCECAO = [/user\.name=Hermes/, /TERM_PROGRAM/, /artifactNamePascal/, /windowsExecutableName/, /^\s*\/\//, /\/\*|\*\//, /Unsafe remote Hermes home/];
-let n = 0;
-t = t.split('\n').map(l => {
-  if (!l.includes('Hermes')) return l;
-  if (EXCECAO.some(r => r.test(l))) return l;
-  // "Hermes Cloud" e servico de terceiro: protegido por marcador; o resto da linha continua tratado
-  const m = l.replace(/Hermes Cloud/g, 'Hermes\u0001Cloud').replace(RX, () => { n++; return 'Braia'; });
-  return m.replace(/Hermes\u0001Cloud/g, 'Hermes Cloud');
-}).join('\n');
-// nome mostrado no menu/painel "Sobre"/titulo do HUD (APP_NAME vem da identidade tecnica "Hermes", que nao muda)
-for (const [de, para] of [
-  ['label: APP_NAME,', 'label: "Braia",'],
-  ['label: `Sobre ${APP_NAME}`', 'label: "Sobre Braia"'],
-  ['label: `About ${APP_NAME}`', 'label: "About Braia"'],
-  ['applicationName: APP_NAME,', 'applicationName: "Braia",'],
-  ['HUD_WINDOW_TITLE = `${APP_NAME} HUD`', 'HUD_WINDOW_TITLE = "Braia HUD"'],
-]) { if (t.includes(de)) { t = t.split(de).join(para); n++; } }
-t += '\n/*braia-marca-principal*/\n';
-fs.writeFileSync(arq, t);
-console.log('textos do processo principal trocados:', n);
+const RX = /(?<![A-Za-z0-9_$.\-\/\\:@=])Hermes(?![A-Za-z0-9_$\-(\\\/])(?!\.[A-Za-z_$])(?! Cloud)/g
+const FORA = /user\.name|TERM_PROGRAM|Unsafe remote Hermes home|You are Hermes/
+let frases = 0, menus = 0
+for (const nome of fs.readdirSync(dist).filter(n => /^electron-.*\.mjs$/.test(n))) {
+  const arq = path.join(dist, nome)
+  const texto = fs.readFileSync(arq, 'utf8')
+  const sf = ts.createSourceFile(nome, texto, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+  const trocas = []
+  const visitar = no => {
+    const pai = no.parent
+    const literal = ts.isStringLiteral(no) || ts.isNoSubstitutionTemplateLiteral(no) || ts.isTemplateHead(no) || ts.isTemplateMiddle(no) || ts.isTemplateTail(no)
+    if (literal) {
+      const ini = no.getStart(sf), bruto = texto.slice(ini, no.end)
+      const ehRotulo = pai && ts.isPropertyAssignment(pai) && pai.name.getText(sf) === 'label' && pai.initializer === no
+      if (ehRotulo && Object.hasOwn(MENU, no.text)) { trocas.push([ini, no.end, JSON.stringify(MENU[no.text])]); menus++ }
+      else if (/\s/.test(no.text) && !FORA.test(bruto)) {
+        const novo = bruto.replace(RX, 'Braia')
+        if (novo !== bruto) { trocas.push([ini, no.end, novo]); frases++ }
+      } else if (no.text === 'Hermes' && pai && ts.isBinaryExpression(pai) && pai.operatorToken.kind === ts.SyntaxKind.BarBarToken && /title/.test(pai.left.getText(sf))) {
+        trocas.push([ini, no.end, '"Braia"']); frases++
+      }
+    }
+    ts.forEachChild(no, visitar)
+  }
+  visitar(sf)
+  if (!trocas.length) continue
+  let saida = texto
+  for (const [a, b, por] of trocas.sort((x, y) => y[0] - x[0])) saida = saida.slice(0, a) + por + saida.slice(b)
+  fs.writeFileSync(arq, saida)
+}
+// frase de personalidade "hype" da interface (maiusculas, fora do padrao dos demais textos)
+const assets = path.join(dist, 'assets')
+for (const n of fs.readdirSync(assets).filter(x => x.endsWith('.js'))) {
+  const p = path.join(assets, n); const x = fs.readFileSync(p, 'utf8')
+  if (x.includes('HERMES ONLINE.')) fs.writeFileSync(p, x.split('HERMES ONLINE.').join('BRAIA ONLINE.'))
+}
+console.log('processo principal: frases', frases, '| rotulos de menu', menus)

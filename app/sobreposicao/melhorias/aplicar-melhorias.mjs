@@ -49,18 +49,14 @@ fs.cpSync(dist, distFase, { recursive: true })
 log(`dist de entrada: ${dist}`)
 log(`area temporaria: ${area}`)
 
-const env = { ...process.env, LOCALAPPDATA: area }
+const env = { ...process.env, LOCALAPPDATA: area, BRAIA_TS_DE: path.join(dist, '..', 'package.json') }
 const passos = [
   ['1 textos Hermes -> Braia', 'aplicar-textos-braia.mjs', []],
   ['2 idioma pt-BR', 'aplicar-ptbr.mjs', ['--dist', distFase]],
   ['3 dicionario dinamico pt-BR', 'montar-dinamicos.mjs', []],
-  ['4 Kanban ligado por padrao', 'aplicar-kanban-padrao.mjs', [distFase]],
-  ['5 solicitante no cartao do Kanban', 'aplicar-kanban-solicitante.mjs', [distFase]],
-  ['6 Ctrl+T na sessao do perfil ativo', 'aplicar-nova-sessao-perfil.mjs', [distFase]],
   ['7 identidade visual e agentes', 'aplicar-identidade.mjs', [distFase]],
   ['8 avisos do sistema como Braia', 'aplicar-notificacoes-braia.mjs', [distFase, ico, '--so-pacote']],
   ['8b textos visiveis do processo principal (Hermes -> Braia)', 'aplicar-marca-principal.mjs', [distFase]],
-  ['9 cor travada no vermelho da marca (sem cor por perfil, sem escolha de tema)', 'aplicar-cor-travada.mjs', [distFase]],
 ]
 let falhou = null
 for (const [nome, script, args] of passos) {
@@ -82,20 +78,16 @@ if (!falhou) {
   const assets = fs.readdirSync(path.join(distFase, 'assets')).filter(n => n.endsWith('.js'))
   const todos = assets.map(n => ler('assets/' + n))
   const html = ler('index.html')
-  const main = ler('electron-main.mjs')
+  const partes = fs.readdirSync(distFase).filter(n => /^electron-.*\.mjs$/.test(n))
+  const main = partes.map(ler).join('\n')
   conferencias.push(['titulo Braia', html.includes('<title>Braia</title>')])
   conferencias.push(['identidade e agentes no index.html', html.includes('id="braia-identidade"') && html.includes('id="braia-agentes-js"') && html.includes('id="braia-ptbr-js"')])
-  conferencias.push(['Kanban ligado por padrao', todos.some(s => /\{id:`kanban`,name:`Kanban`,description:`[^`]*`,defaultEnabled:!0/.test(s))])
-  conferencias.push(['solicitante no cartao', todos.some(s => s.includes('/*braia-solicitante*/'))])
-  conferencias.push(['Ctrl+T no perfil ativo', todos.some(s => s.includes('/*braia-nova-sessao-perfil*/'))])
-  conferencias.push(['pt-BR presente', assets.some(n => n.startsWith('i18n-') && ler('assets/' + n).includes('Portugu'))])
-  conferencias.push(['aviso como Braia (AUMID + registro embutido)', main.includes('SuperBrain.Braia.Desktop') && main.includes('/*braia-aviso-boot*/')])
-  conferencias.push(['cor travada (tema e configuracoes)', todos.some(s => s.includes('/*braia-cor-travada:tema*/')) && todos.some(s => s.includes('/*braia-cor-travada:cfg*/'))])
+  conferencias.push(['aviso como Braia (AUMID)', main.includes('SuperBrain.Braia.Desktop')])
+  conferencias.push(['pt-BR registrado', todos.some(x => x.includes('Portuguese (Brazil)'))])
   conferencias.push(['sem seletor de cor por perfil', html.includes('cor travada') && html.includes('limparCor: function (perfil) { return;')])
-  conferencias.push(['marca no processo principal', main.includes('/*braia-marca-principal*/')])
   try { execFileSync(process.execPath, [path.join(aqui, 'verificar-marca.mjs'), distFase, '--estrito'], { stdio: 'pipe' }); conferencias.push(['verificacao de marca (sem Hermes comercial fora das excecoes)', true]) } catch { conferencias.push(['verificacao de marca (sem Hermes comercial fora das excecoes)', false]) }
   conferencias.push(['icone dentro do dist', fs.existsSync(path.join(distFase, 'braia.ico'))])
-  for (const n of [...assets, 'electron-main.mjs']) {
+  for (const n of [...assets, ...partes]) {
     const arq = path.join(distFase, n.endsWith('.mjs') ? n : 'assets/' + n)
     try { execFileSync(process.execPath, ['--check', arq], { stdio: 'ignore' }) } catch { conferencias.push([`sintaxe ${n}`, false]) }
   }
@@ -113,7 +105,7 @@ if (falhou) {
 
 // devolve ao dist: arquivos novos e alterados (inclui os .original-notif/.sem-ptbr/.original de apoio, que ficam fora do pacote final)
 fs.cpSync(distFase, dist, { recursive: true, force: true })
-for (const sobra of ['index.html.original', 'electron-main.mjs.original-notif']) fs.rmSync(path.join(dist, sobra), { force: true })
+for (const sobra of ['index.html.original']) fs.rmSync(path.join(dist, sobra), { force: true })
 for (const n of fs.readdirSync(path.join(dist, 'assets'))) if (/\.(sem-ptbr|sem-cor-travada)$/.test(n)) fs.rmSync(path.join(dist, 'assets', n), { force: true })
 log(`\nmelhorias aplicadas em ${dist}`)
 if (values.relatorio) fs.writeFileSync(values.relatorio, linhas.join('\n') + '\n')

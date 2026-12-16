@@ -45,6 +45,7 @@ echo "== dependencias (pnpm, lock do Hermes) =="
 
 echo "== sobreposicao da Braia =="
 node "$AQUI/sobreposicao/aplicar-sobreposicao.mjs" --fonte "$FONTE"
+node "$AQUI/sobreposicao/portar-fonte.mjs" --fonte "$FONTE"
 git -C "$FONTE" status --porcelain > "$INFO/arquivos-alterados-na-fonte.txt"
 
 if [ "$HERMES_DESKTOP_VARIANT" != "light" ]; then

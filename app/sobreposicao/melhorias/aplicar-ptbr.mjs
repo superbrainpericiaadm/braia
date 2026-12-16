@@ -10,68 +10,8 @@ const dist = process.argv.includes('--dist') ? process.argv[process.argv.indexOf
 const BS = String.fromCharCode(92);
 const assets = path.join(dist, 'assets');
 const alvo = fs.readdirSync(assets).find(f => /^i18n-.*\.js$/.test(f) && fs.readFileSync(path.join(assets, f), 'utf8').includes('Q={en:po'));
-if (!alvo) { console.error('bundle de idiomas nao encontrado em', assets); process.exit(2); }
-const arq = path.join(assets, alvo), bak = arq + '.sem-ptbr';
-if (!fs.existsSync(bak)) fs.copyFileSync(arq, bak);
-let s = fs.readFileSync(bak, 'utf8');
-
-// --- objeto pt-BR (aninhado) a partir das chaves "a.b.c" ---
-const lerJ = n => JSON.parse(fs.readFileSync(path.join(aqui, 'ptbr', n), 'utf8'));
-const strs = lerJ('strings-pt.json'), funcs = lerJ('funcs-pt.json');
-const esc = t => t.split(BS).join(BS + BS).split('`').join(BS + '`').split('${').join(BS + '${');
-const raiz = {};
-function poe(chave, valor) {
-  const p = chave.split('.'); let o = raiz;
-  for (let i = 0; i < p.length - 1; i++) o = (o[p[i]] = (typeof o[p[i]] === 'object' && o[p[i]]) || {});
-  o[p[p.length - 1]] = valor;
-}
-for (const [k, v] of Object.entries(strs)) poe(k, { t: v });
-for (const [k, v] of Object.entries(funcs)) poe(k, { f: v });
-// rotulos/descricoes dos campos de configuracao: no app sao tabelas passadas por uma funcao (co=J({...}), lo=J({...}))
-const campos = lerJ('fields-pt.json');
-const mJ = /,co=([A-Za-z_$][\w$]*)\(\{/.exec(s);
-if (mJ) {
-  const flat = pre => '{' + Object.entries(campos).filter(([k]) => k.startsWith(pre)).map(([k, v]) => JSON.stringify(k.slice(pre.length)) + ':`' + esc(v) + '`').join(',') + '}';
-  poe('settings.fieldLabels', { r: mJ[1] + '(' + flat('co.') + ')' });
-  poe('settings.fieldDescriptions', { r: mJ[1] + '(' + flat('lo.') + ')' });
-} else console.error('aviso: tabelas de campos (co/lo) nao encontradas');
-function ser(o) {
-  return '{' + Object.entries(o).map(([k, v]) => {
-    const chave = JSON.stringify(k);
-    if (v && typeof v === 'object' && ('t' in v) && Object.keys(v).length === 1) return chave + ':`' + esc(v.t) + '`';
-    if (v && typeof v === 'object' && ('f' in v) && Object.keys(v).length === 1) return chave + ':' + v.f;
-    if (v && typeof v === 'object' && ('r' in v) && Object.keys(v).length === 1) return chave + ':' + v.r;
-    return chave + ':' + ser(v);
-  }).join(',') + '}';
-}
-const objPt = ser(raiz);
-
-// --- injecao ---
-const mY = /zh:([A-Za-z_$][\w$]*)\(\{/.exec(s);
-if (!mY) { console.error('funcao de mesclagem (zh:Y) nao encontrada'); process.exit(3); }
-const Y = mY[1];
-if (!s.includes('Q={en:po,')) { console.error('Q={en:po, nao encontrado'); process.exit(3); }
-s = s.replace('Q={en:po,', 'Q={en:po,pt:' + Y + '(' + objPt + '),');
-// lista de idiomas do seletor
-const rotulo = 'id:`es`,name:g.es,englishName:`Spanish`,configValue:`es`}';
-if (!s.includes(rotulo)) { console.error('lista de idiomas (xo) nao encontrada'); process.exit(3); }
-s = s.replace(rotulo, rotulo + ',{id:`pt`,name:g.pt,englishName:`Portuguese (Brazil)`,configValue:`pt`}');
-// reconhecimento de codigos de idioma (pt, pt-br, pt_br, pt-pt, portugues)
-const co = 'Co={en:`en`,';
-if (!s.includes(co)) { console.error('tabela de idiomas (Co) nao encontrada'); process.exit(3); }
-s = s.replace(co, co + 'pt:`pt`,"pt-br":`pt`,pt_br:`pt`,"pt-pt":`pt`,pt_pt:`pt`,portuguese:`pt`,"português":`pt`,portugues:`pt`,');
-// padrao: portugues quando nada foi escolhido
-if (!process.argv.includes('--padrao-en')) {
-  const n0 = s;
-  s = s.replace('function wo(e){return typeof e==`string`?Co[R(e)]??`en`:`en`}', 'function wo(e){return typeof e==`string`?Co[R(e)]??`pt`:`pt`}');
-  s = s.replace('function Do(e,t){return To(e)?wo(e):Eo(t)??`en`}', 'function Do(e,t){return To(e)?wo(e):Eo(t)??`pt`}');
-  s = s.replace('Ho=(0,K.createContext)({configLoadError:null,isLoadingConfig:!1,isSavingLocale:!1,locale:`en`,saveError:null,setLocale:async()=>{},t:Q.en})',
-                'Ho=(0,K.createContext)({configLoadError:null,isLoadingConfig:!1,isSavingLocale:!1,locale:`pt`,saveError:null,setLocale:async()=>{},t:Q.pt})');
-  s = s.replace('d(Vo(t)),a(`en`),r<10', 'd(Vo(t)),a(`pt`),r<10');
-  if (s === n0) console.error('aviso: nenhum ponto de padrao alterado');
-}
-s += '\n/*ptbr*/';
-fs.writeFileSync(arq, s);
+// Ate o 0.21.5 o idioma era injetado no pacote compilado. Desde o 1.0.5 ele entra na fonte
+// (portar-fonte.mjs); aqui ficam so o menu nativo e os textos fixos.
 // --- menu nativo e bandeja (processo principal): rotulos fixos em ingles ---
 const main = path.join(dist, 'electron-main.mjs'), mbak = main + '.sem-ptbr';
 if (fs.existsSync(main)) {
@@ -119,8 +59,7 @@ if (fs.existsSync(fixosArq)) {
   let total = 0, arquivos = 0;
   for (const f of fs.readdirSync(assets).filter(n => n.endsWith('.js') && !lib.test(n))) {
     const fa = path.join(assets, f), fb = fa + '.sem-ptbr';
-    if (f === alvo) continue;
-    let t = fs.readFileSync(fs.existsSync(fb) ? fb : fa, 'utf8'), n = 0;
+        let t = fs.readFileSync(fs.existsSync(fb) ? fb : fa, 'utf8'), n = 0;
     for (const [en, pt] of multi) {
       const a = '`' + en + '`', b = '"' + en + '"';
       if (t.includes(a)) { t = t.split(a).join('`' + escT(pt) + '`'); n++; }
@@ -137,4 +76,4 @@ if (fs.existsSync(fixosArq)) {
   }
   console.log('textos fixos:', total, 'trocas em', arquivos, 'arquivos');
 }
-console.log('pt-BR aplicado em', alvo, '| strings', Object.keys(strs).length, '| funcoes', Object.keys(funcs).length);
+console.log('pt-BR: menu e textos fixos aplicados');
