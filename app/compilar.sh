@@ -43,6 +43,9 @@ atual="$(git -C "$FONTE" rev-parse HEAD)"
 echo "== dependencias (pnpm, lock do Hermes) =="
 ( cd "$FONTE" && pnpm install --frozen-lockfile --filter "{./apps/desktop}..." )
 
+# Desde o 1.0.5 o Electron nao e baixado sozinho: o empacotamento recusa sem este preparo.
+node "$FONTE/scripts/build/electron-runtime.mjs" --source "$FONTE"
+
 echo "== sobreposicao da Braia =="
 node "$AQUI/sobreposicao/aplicar-sobreposicao.mjs" --fonte "$FONTE"
 node "$AQUI/sobreposicao/portar-fonte.mjs" --fonte "$FONTE"
