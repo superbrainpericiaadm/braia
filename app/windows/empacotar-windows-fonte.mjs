@@ -15,7 +15,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
-import { createRequire } from 'node:module'
 
 const { values } = parseArgs({ options: { fonte: { type: 'string' }, arch: { type: 'string', default: process.arch }, alvos: { type: 'string', default: 'nsis' } } })
 if (!values.fonte) {
@@ -67,9 +66,9 @@ for (const nome of ['sevenZip', 'icons', 'winCodeSign']) {
 //   c) sem a faixa do SpiderBanner: aparece a janela do instalador.
 // Cada troca exige o trecho exato; se o modelo mudar, a compilacao para aqui.
 // pnpm nao deixa os pacotes na raiz: resolve a partir do apps/desktop
-const requireApp = createRequire(path.join(app, 'package.json'))
-const raizBuilder = fs.realpathSync(path.dirname(requireApp.resolve('electron-builder/package.json')))
-const raizLib = path.dirname(createRequire(path.join(raizBuilder, 'package.json')).resolve('app-builder-lib/package.json'))
+// (o campo "exports" do pacote nao deixa pedir o package.json pelo nome: vai pelo caminho)
+const raizBuilder = fs.realpathSync(path.join(app, 'node_modules', 'electron-builder'))
+const raizLib = fs.realpathSync(path.join(raizBuilder, '..', 'app-builder-lib'))
 const modeloNsis = relativo => path.join(raizLib, 'templates', 'nsis', relativo)
 function remendar(relativo, de, para) {
   const texto = fs.readFileSync(modeloNsis(relativo), 'utf8').replace(/\r\n/g, '\n')
@@ -97,6 +96,7 @@ remendar('installSection.nsh', '!insertmacro installApplicationFiles\n',
   }
 }
 
+// NSIS "0.0.0": o gerador novo passa por um makensis.cmd que embaralha as aspas do VIAddVersionKey.
 // 4. Electron Builder na versao travada pelo package-lock do Hermes
 const builder = raizBuilder
 const pacote = JSON.parse(fs.readFileSync(path.join(builder, 'package.json'), 'utf8'))
@@ -104,7 +104,7 @@ if (pacote.version !== versao.electronBuilder) throw new Error(`electron-builder
 rodar(
   [path.join(builder, pacote.bin['electron-builder']), '--win', ...alvos, `--${values.arch}`,
     '--config', 'electron-builder.config.cjs', '--publish', 'never',
-    `-c.nsis.include=${path.join(import.meta.dirname, 'instalador.nsh')}`, `-c.extraMetadata.version=${versao.braia}`, `-c.extraMetadata.author.name=SuperBrain`, `-c.copyright=Copyright (c) 2026 SuperBrain. Baseado no Hermes Agent, Copyright (c) 2026 Nous Research (licenca MIT)`, `-c.electronDist=${preparado.electron}`, ...ferramentas],
+    `-c.nsis.include=${path.join(import.meta.dirname, 'instalador.nsh')}`, `-c.extraMetadata.version=${versao.braia}`, `-c.extraMetadata.author.name=SuperBrain`, `-c.copyright=Copyright 2026 SuperBrain. Baseado no Hermes Agent - Copyright 2026 Nous Research - licenca MIT`, `-c.electronDist=${preparado.electron}`, '-c.toolsets.nsis=0.0.0', ...ferramentas],
   {
     ...process.env,
     HERMES_DESKTOP_VARIANT: versao.variante,
