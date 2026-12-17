@@ -118,6 +118,42 @@ trocar('components/chat/intro.tsx', '<Wing className="mb-3" />', '<Wordmark clas
   console.log('ok electron-builder.config.cjs (itens vazios do motor embutido)')
 }
 
+// ---------- 9. visual: o 1.0.5 liga um desenho novo por padrao; a marca veste o desenho anterior ----------
+{
+  const f = path.join(path.resolve(values.fonte), 'apps', 'shared', 'src', 'portal-shell-flag.ts')
+  const t = fs.readFileSync(f, 'utf8')
+  const de = 'PORTAL_SHELL_RELEASE_ENABLED: boolean = true'
+  if (t.split(de).length !== 2) throw new Error('portal-shell-flag.ts: chave do visual novo nao encontrada')
+  fs.writeFileSync(f, t.replace(de, () => 'PORTAL_SHELL_RELEASE_ENABLED: boolean = false'))
+  console.log('ok portal-shell-flag.ts (visual anterior)')
+}
+
+// ---------- 10. tela de carregamento: nome da marca no lugar da asa ----------
+{
+  const f = 'components/gateway-connecting-overlay.tsx'
+  const t = ler(f)
+  const ini = t.indexOf('<div className="portal-connecting-wing">')
+  const fim = t.indexOf('</div>', ini)
+  if (ini < 0 || fim < 0 || !t.slice(ini, fim).includes('<WingBreeze')) throw new Error(`${f}: asa nao encontrada`)
+  gravar(f, t.slice(0, ini) + '<div className="w-[min(34rem,80vw)]" data-slot="aui_intro">\n            <Wordmark className="mb-1" text="HERMES AGENT" />\n          ' + t.slice(fim))
+  trocar(f, "import './gateway-connecting-overlay.css'\n", "import './gateway-connecting-overlay.css'\nimport { Wordmark } from '@/components/chat/wordmark'\n")
+}
+
+// ---------- 11. nenhuma imagem do Hermes: mascote e icones passam a ser o icone da Braia ----------
+{
+  const desk = path.join(path.resolve(values.fonte), 'apps', 'desktop')
+  const icone = path.join(desk, 'assets', 'icon.png') // ja e o da Braia (copiado pela sobreposicao)
+  const publico = path.join(desk, 'public')
+  const alvos = ['apple-touch-icon.png', 'hermes.png', 'hermes-sprite.png', 'nous-girl.png', 'nous-girl-dark.png',
+    ...fs.readdirSync(path.join(publico, 'hermes-frames')).map(n => path.join('hermes-frames', n))]
+  for (const n of alvos) fs.copyFileSync(icone, path.join(publico, n))
+  console.log('ok public/ (icone da Braia em', alvos.length, 'imagens)')
+}
+
+// ---------- 12. primeiro uso sem o destaque "Nous Portal - recomendado" ----------
+trocar('components/onboarding/index.tsx', 'const featured = ordered.find(p => p.id === FEATURED_ID) ?? null', 'const featured = null as (typeof ordered)[number] | null // Braia: sem provedor em destaque')
+trocar('components/onboarding/index.tsx', 'const rest = featured ? ordered.filter(p => p.id !== FEATURED_ID) : ordered', 'const rest = ordered.filter(p => p.id !== FEATURED_ID)')
+
 console.log('personalizacoes aplicadas na fonte')
 
 // ---------- 6. avisos do sistema como "Braia" (Windows: nome e icone vem do AppUserModelID) ----------
